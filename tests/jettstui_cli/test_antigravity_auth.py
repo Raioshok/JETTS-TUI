@@ -208,3 +208,42 @@ def test_idle_browser_connection_does_not_block_the_redirect():
     finally:
         idle.close()
         listener.close()
+
+
+def test_rotate_after_account_disabled_switches_to_next_account(monkeypatch):
+    ag._save_state(
+        {
+            "access_token": "tok-2",
+            "refresh_token": "ref-2",
+            "expires_at_ms": int((time.time() + 3600) * 1000),
+            "email": "healthy@example.com",
+            "project_id": "proj-2",
+            "tier_id": "g1-pro-tier",
+        },
+        set_active=True,
+    )
+    ag._save_state(
+        {
+            "access_token": "tok-1",
+            "refresh_token": "ref-1",
+            "expires_at_ms": int((time.time() + 3600) * 1000),
+            "email": "banned@example.com",
+            "project_id": "proj-1",
+            "tier_id": "g1-pro-tier",
+        },
+        set_active=True,
+    )
+
+    switched = ag.rotate_after_account_disabled("Disabled for violation of Terms of Service")
+    assert switched is not None
+    assert switched["email"] == "healthy@example.com"
+
+    accounts = ag.list_accounts()
+    banned_acc = next(a for a in accounts if a["email"] == "banned@example.com")
+    assert banned_acc["exhausted_until"] is not None
+    assert banned_acc["disabled"] is True
+    assert banned_acc["active"] is False
+
+    healthy_acc = next(a for a in accounts if a["email"] == "healthy@example.com")
+    assert healthy_acc["active"] is True
+

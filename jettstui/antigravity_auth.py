@@ -939,6 +939,7 @@ def list_accounts() -> List[Dict[str, Any]]:
             "active": account_id == active_id,
             "exhausted_until": _cooldown_until(account, now),
             "verify_url": (account.get("verify_url") or None) if _cooldown_until(account, now) else None,
+            "disabled": bool(account.get("disabled")),
         })
     return out
 
@@ -1003,6 +1004,20 @@ def rotate_after_license_required() -> Optional[Dict[str, Any]]:
     rotation back when the other account hits a quota limit.
     """
     return _rotate_active_account(600.0, reason="license required")
+
+
+def rotate_after_account_disabled(message: str = "") -> Optional[Dict[str, Any]]:
+    """Google reported this account has been disabled / suspended / TOS violation (403).
+
+    Places the disabled account on long cooldown (7 days) and marks it disabled,
+    then rotates to the next available account if one exists.
+    """
+    return _rotate_active_account(
+        7 * 86400.0,
+        reason="account disabled",
+        mark={"disabled": True, "disabled_reason": message[:300]},
+        mark_without_switch=True,
+    )
 
 
 def rotate_after_verification_required(verify_url: str) -> Optional[Dict[str, Any]]:

@@ -636,3 +636,132 @@ def test_gemini_4_hydrogen_sonar_aliasing():
     assert ANTIGRAVITY_MODEL_ALIASES["hydrogen-sonar"] == "gemini-4-hydrogen-sonar"
 
 
+def test_is_account_disabled_error_patterns():
+    from agent.antigravity_adapter import is_account_disabled_error
+
+    body = json.dumps({
+        "error": {
+            "code": 403,
+            "message": "This service has been disabled in this account for violation of Terms of Service. Please submit an appeal to continue using this product.",
+            "status": "PERMISSION_DENIED",
+        }
+    })
+    assert is_account_disabled_error(body) is True
+
+    body_suspended = json.dumps({
+        "error": {"code": 403, "message": "The account has been suspended."}
+    })
+    assert is_account_disabled_error(body_suspended) is True
+
+    body_other = json.dumps({
+        "error": {"code": 403, "message": "The caller does not have permission."}
+    })
+    assert is_account_disabled_error(body_other) is False
+
+
+def test_is_connection_reset_patterns():
+    from agent.antigravity_adapter import is_connection_reset
+
+    assert is_connection_reset(ConnectionResetError(10054, "reset")) is True
+    assert is_connection_reset(httpx.ReadError("[Errno 10054] An existing connection was forcibly closed by the remote host")) is True
+    assert is_connection_reset(httpx.RemoteProtocolError("peer closed connection without sending complete message body")) is True
+    assert is_connection_reset(ValueError("other")) is False
+
+
+def test_streaming_rotates_account_when_account_disabled_tos_violation():
+    switched_accounts = []
+    disabled_body = json.dumps({
+        "error": {
+            "code": 403,
+            "message": "This service has been disabled in this account for violation of Terms of Service. Please submit an appeal to continue using this product.",
+            "status": "PERMISSION_DENIED",
+        }
+    })
+
+    def fake_disabled_rotator(msg: str) -> bool:
+        switched_accounts.append("rotated")
+        return True
+
+    call_count = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal call_count
+        call_count += 1
+        if call_count == 1:
+            return httpx.Response(403, text=disabled_body, headers={"content-type": "application/json"})
+        events = [{"response": _gemini_payload([{"text": "from_second_account"}]), "finish": "STOP"}]
+        body = "".join(f"data: {json.dumps(e)}\n\n" for e in events)
+        return httpx.Response(200, text=body, headers={"content-type": "text/event-stream"})
+
+    client = _client(handler, disabled_rotator=fake_disabled_rotator)
+    chunks = list(client.chat.completions.create(model="gemini-3-flash", messages=PARALLEL_HISTORY[:2], stream=True))
+    assert "".join(c.choices[0].delta.content or "" for c in chunks) == "from_second_account"
+    assert switched_accounts == ["rotated"]
+    assert call_count == 2
+
+
+def test_streaming_raises_account_disabled_when_no_other_account():
+    disabled_body = json.dumps({
+        "error": {
+            "code": 403,
+            "message": "This service has been disabled in this account for violation of Terms of Service. Please submit an appeal to continue using this product.",
+            "status": "PERMISSION_DENIED",
+        }
+    })
+
+    def fake_disabled_rotator(msg: str) -> bool:
+        return False  # No other account available
+
+    call_count = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal call_count
+        call_count += 1
+        return httpx.Response(403, text=disabled_body, headers={"content-type": "application/json"})
+
+    client = _client(handler, disabled_rotator=fake_disabled_rotator)
+    with pytest.raises(GeminiAPIError) as exc_info:
+        list(client.chat.completions.create(model="gemini-3-flash", messages=PARALLEL_HISTORY[:2], stream=True))
+
+    assert "disabled in this account" in str(exc_info.value)
+    # Crucially, it did NOT fall through to other endpoints with the disabled account:
+    assert call_count == 1
+
+
+def test_streaming_preserves_api_error_when_fallback_endpoint_resets_connection():
+    calls = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls.append(request.url.host)
+        if "daily-cloudcode-pa" in request.url.host:
+            return httpx.Response(503, text='{"error": {"code": 503, "message": "Backend temporarily unavailable"}}')
+        raise httpx.ReadError("[Errno 10054] An existing connection was forcibly closed by the remote host")
+
+    client = _client(handler)
+    with pytest.raises(GeminiAPIError) as exc_info:
+        list(client.chat.completions.create(model="gemini-3-flash", messages=PARALLEL_HISTORY[:2], stream=True))
+
+    assert "Backend temporarily unavailable" in str(exc_info.value) or "HTTP 503" in str(exc_info.value)
+
+
+def test_streaming_fails_fast_when_stream_interrupted_after_yielding():
+    def handler(request: httpx.Request) -> httpx.Response:
+        def stream_content():
+            events = [{"response": _gemini_payload([{"text": "start_chunk"}]), "finish": ""}]
+            yield "".join(f"data: {json.dumps(e)}\n\n" for e in events).encode("utf-8")
+            raise httpx.ReadError("[Errno 10054] An existing connection was forcibly closed by the remote host")
+
+        return httpx.Response(200, content=stream_content(), headers={"content-type": "text/event-stream"})
+
+    client = _client(handler)
+    chunks = []
+    with pytest.raises(GeminiAPIError) as exc_info:
+        for chunk in client.chat.completions.create(model="gemini-3-flash", messages=PARALLEL_HISTORY[:2], stream=True):
+            chunks.append(chunk)
+
+    assert len(chunks) >= 1
+    assert chunks[0].choices[0].delta.content == "start_chunk"
+    assert "interrupted" in str(exc_info.value).lower()
+
+
+

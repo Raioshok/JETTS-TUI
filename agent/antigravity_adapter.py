@@ -556,6 +556,43 @@ def is_license_error(body_text: str) -> bool:
     return "valid license" in msg or ("license" in msg and "product" in msg)
 
 
+def is_account_disabled_error(body_text: str) -> bool:
+    """Return True when Google reports the account was disabled or suspended for TOS violation."""
+    try:
+        payload = json.loads(body_text or "")
+    except ValueError:
+        return False
+    if isinstance(payload, list) and payload and isinstance(payload[0], dict):
+        payload = payload[0]
+    error = payload.get("error") if isinstance(payload, dict) else None
+    if not isinstance(error, dict):
+        return False
+    msg = str(error.get("message") or "").lower()
+    return (
+        "disabled in this account" in msg
+        or "violation of terms of service" in msg
+        or "terms of service" in msg
+        or "account has been suspended" in msg
+        or "account is disabled" in msg
+    )
+
+
+def is_connection_reset(exc: Exception) -> bool:
+    """Return True if exc represents a TCP connection reset (e.g. WinError 10054 / WSAECONNRESET)."""
+    if isinstance(exc, (ConnectionResetError, ConnectionAbortedError, BrokenPipeError)):
+        return True
+    errno = getattr(exc, "errno", None)
+    if errno in (10054, 10053, 54, 104):
+        return True
+    msg = str(exc).lower()
+    return (
+        "10054" in msg
+        or "forcibly closed" in msg
+        or "connection reset" in msg
+        or "peer closed connection" in msg
+    )
+
+
 def verification_url(body_text: str) -> Optional[str]:
     """The "Verify your account" link from a 403 VALIDATION_REQUIRED body, if any.
 
@@ -607,6 +644,15 @@ def _default_account_rotator(retry_after_seconds: Optional[float]) -> bool:
     return rotate_after_quota_exhausted(retry_after_seconds) is not None
 
 
+def _default_disabled_rotator(message: str) -> bool:
+    try:
+        from jettstui.antigravity_auth import rotate_after_account_disabled
+
+        return rotate_after_account_disabled(message) is not None
+    except Exception:
+        return False
+
+
 def _default_credential_source(**kwargs: Any) -> Dict[str, Any]:
     from jettstui.antigravity_auth import resolve_antigravity_runtime_credentials
 
@@ -634,6 +680,7 @@ class AntigravityClient(GeminiNativeClient):
         credential_source: Optional[CredentialSource] = None,
         account_rotator: Optional[Callable[[Optional[float]], bool]] = None,
         verification_rotator: Optional[Callable[[str], bool]] = None,
+        disabled_rotator: Optional[Callable[[str], bool]] = None,
         **_: Any,
     ) -> None:
         from jettstui.antigravity_auth import ANTIGRAVITY_INFERENCE_ENDPOINTS, DEFAULT_ANTIGRAVITY_BASE_URL
@@ -648,6 +695,7 @@ class AntigravityClient(GeminiNativeClient):
         self._credential_source = credential_source or _default_credential_source
         self._account_rotator = account_rotator or _default_account_rotator
         self._verification_rotator = verification_rotator or _default_verification_rotator
+        self._disabled_rotator = disabled_rotator or _default_disabled_rotator
         self._project_id = project_id
         self._fallback_token = api_key
         endpoints = [self.base_url] + [e for e in ANTIGRAVITY_INFERENCE_ENDPOINTS if e != self.base_url]
@@ -748,6 +796,31 @@ class AntigravityClient(GeminiNativeClient):
             return True
         raise verification_required_error(url, response)
 
+    def _handle_account_disabled(self, body_text: str, response: Optional[httpx.Response]) -> bool:
+        """403 ACCOUNT_DISABLED / TOS_VIOLATION: switch accounts (True) or raise.
+
+        Returns False when the 403 is something else. Never falls through to
+        the other endpoints: the block is on the account, not the endpoint.
+        """
+        if not is_account_disabled_error(body_text):
+            return False
+        try:
+            switched = self._disabled_rotator(body_text)
+        except Exception as exc:  # pragma: no cover - rotation is best-effort
+            logger.debug("antigravity disabled account rotation failed: %s", exc)
+            switched = False
+        if switched:
+            self._session_id = str(uuid.uuid4().int % 10**19)
+            self._fallback_token = ""
+            self._refresh_credentials(force=True)
+            return True
+        if response is not None:
+            raise gemini_http_error(response, body_text=body_text)
+        raise GeminiAPIError(
+            f"Antigravity account disabled: {body_text}",
+            code="antigravity_account_disabled",
+        )
+
     def _headers(self) -> Dict[str, str]:
         from jettstui.antigravity_auth import antigravity_headers
 
@@ -842,7 +915,7 @@ class AntigravityClient(GeminiNativeClient):
             try:
                 _global_throttle.wait()
                 response = self._http.post(url, json=self._body(model, request), headers=self._headers(), timeout=timeout)
-            except httpx.HTTPError as exc:
+            except (httpx.HTTPError, OSError) as exc:
                 last_exc = exc
                 index += 1
                 continue
@@ -876,12 +949,20 @@ class AntigravityClient(GeminiNativeClient):
                     index = 0
                     _global_throttle.clear_backoff()
                     continue
+                if self._handle_account_disabled(response.text, response):
+                    rotations += 1
+                    refreshed = False
+                    index = 0
+                    _global_throttle.clear_backoff()
+                    continue
                 if is_license_error(response.text) and self._rotate_account_for_license():
                     rotations += 1
                     refreshed = False
                     index = 0
                     _global_throttle.clear_backoff()
                     continue
+            elif response.status_code == 403 and is_account_disabled_error(response.text):
+                raise gemini_http_error(response)
             last_response = response
             if response.status_code not in _FALLBACK_STATUSES:
                 if response.status_code == 200:
@@ -908,6 +989,7 @@ class AntigravityClient(GeminiNativeClient):
                 headers["Accept"] = "text/event-stream"
                 # self._stream_http has max_keepalive_connections=0 so every attempt
                 # opens a fresh socket — never picks up a stale pooled connection.
+                yielded_any = False
                 try:
                     _global_throttle.wait()
                     with self._stream_http.stream("POST", url, json=self._body(model, request), headers=headers, timeout=timeout) as response:
@@ -943,6 +1025,13 @@ class AntigravityClient(GeminiNativeClient):
                                     _global_throttle.clear_backoff()
                                     endpoint_attempts.clear()
                                     continue
+                                if self._handle_account_disabled(body_text, response):
+                                    rotations += 1
+                                    refreshed = False
+                                    index = 0
+                                    _global_throttle.clear_backoff()
+                                    endpoint_attempts.clear()
+                                    continue
                                 if is_license_error(body_text) and self._rotate_account_for_license():
                                     rotations += 1
                                     refreshed = False
@@ -950,6 +1039,8 @@ class AntigravityClient(GeminiNativeClient):
                                     _global_throttle.clear_backoff()
                                     endpoint_attempts.clear()
                                     continue
+                            elif response.status_code == 403 and is_account_disabled_error(body_text):
+                                raise gemini_http_error(response, body_text=body_text)
                             error = gemini_http_error(response, body_text=body_text)
                             if response.status_code in _FALLBACK_STATUSES and index + 1 < len(endpoints):
                                 last_error = error
@@ -960,9 +1051,15 @@ class AntigravityClient(GeminiNativeClient):
                         tool_call_indices: Dict[str, Dict[str, Any]] = {}
                         for event in _iter_sse_events(response):
                             for chunk in translate_stream_event(unwrap_response(event), model, tool_call_indices):
+                                yielded_any = True
                                 yield chunk
                         return
                 except (httpx.TransportError, httpx.HTTPError, OSError) as exc:
+                    if yielded_any:
+                        raise GeminiAPIError(
+                            f"Antigravity stream interrupted: {exc}",
+                            code="gemini_stream_interrupted",
+                        ) from exc
                     # Fresh socket per attempt means every exception here is a genuine
                     # network error, not a stale-pool reuse.  Retry once on the same
                     # endpoint (covers a transient RST) then fall back to the next.
@@ -970,17 +1067,21 @@ class AntigravityClient(GeminiNativeClient):
                     endpoint_attempts[index] = attempt + 1
                     is_autopush = "autopush" in str(endpoints[index])
                     if attempt == 0 and not is_autopush:
+                        if is_connection_reset(exc):
+                            _time.sleep(0.1)
                         logger.warning(
                             "Antigravity streaming connection error on %s: %s — retrying",
                             endpoints[index], exc,
                         )
-                        last_error = exc
+                        if not isinstance(last_error, GeminiAPIError):
+                            last_error = exc
                         continue  # retry same endpoint
                     logger.warning(
                         "Antigravity streaming connection error on %s: %s — falling back",
                         endpoints[index], exc,
                     )
-                    last_error = exc
+                    if not isinstance(last_error, GeminiAPIError):
+                        last_error = exc
                     index += 1
                     continue
             if isinstance(last_error, GeminiAPIError):
