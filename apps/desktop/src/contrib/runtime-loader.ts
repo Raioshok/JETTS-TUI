@@ -30,6 +30,9 @@
 import { getStatus } from '@/jettstui'
 import { installPluginSdk, sdkImportMap } from '@/sdk/runtime'
 import { notifyError } from '@/store/notifications'
+import { $activeGatewayProfile } from '@/store/profile'
+import { $connection } from '@/store/session'
+import { pollsPaused } from '@/store/window-hidden'
 
 import { createPluginContext, type JettsTUIPlugin } from './plugin'
 import { dropPlugin, pluginActive, type PluginKind, publishPlugin } from './plugins-store'
@@ -234,6 +237,21 @@ async function loadDiskPlugin(name: string, file: string): Promise<void> {
   }
 }
 
+let home: { connection: unknown; path: string; profile: string } | null = null
+
+/** The folder only moves with the profile or the connection, so the 5s scan
+ *  does not have to ask the backend for its whole status each time. */
+async function pluginHome(): Promise<string> {
+  const connection = $connection.get()
+  const profile = $activeGatewayProfile.get()
+
+  if (home?.connection !== connection || home?.profile !== profile) {
+    home = { connection, path: (await getStatus()).jettstui_home, profile }
+  }
+
+  return home.path
+}
+
 async function scanDiskPlugins(): Promise<void> {
   const desktop = window.jettstuiDesktop
 
@@ -246,8 +264,7 @@ async function scanDiskPlugins(): Promise<void> {
   scanning = true
 
   try {
-    const { jettstui_home } = await getStatus()
-    const { entries } = await desktop.readDir(`${jettstui_home}/desktop-plugins`)
+    const { entries } = await desktop.readDir(`${await pluginHome()}/desktop-plugins`)
     const seen = new Set<string>()
 
     for (const dir of entries.filter(e => e.isDirectory)) {
@@ -329,7 +346,7 @@ export function watchRuntimePlugins(): void {
 
   void scanDiskPlugins()
   window.setInterval(() => {
-    if (document.visibilityState === 'visible') {
+    if (document.visibilityState === 'visible' && !pollsPaused()) {
       void scanDiskPlugins()
     }
   }, DISK_POLL_MS)

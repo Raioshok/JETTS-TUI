@@ -123,6 +123,9 @@ _ENDPOINT_MODEL_CACHE_TTL = 300
 # Values are (server_type, monotonic_timestamp).
 _ENDPOINT_PROBE_TTL_SECONDS = 3600.0
 _endpoint_probe_path_cache: Dict[str, tuple] = {}
+# An unreachable server costs about 8 s of timeouts per probe, so remember a
+# miss too, but briefly: the user may be starting the server right now.
+_ENDPOINT_PROBE_MISS_TTL_SECONDS = 60.0
 
 
 def _get_model_metadata_cache_path() -> Path:
@@ -781,8 +784,10 @@ def detect_local_server_type(base_url: str, api_key: str = "") -> Optional[str]:
     lmstudio_url = _lmstudio_server_root(normalized)
 
     cached = _endpoint_probe_path_cache.get(server_url)
-    if cached is not None and (time.monotonic() - cached[1]) < _ENDPOINT_PROBE_TTL_SECONDS:
-        return cached[0]
+    if cached is not None:
+        ttl = _ENDPOINT_PROBE_TTL_SECONDS if cached[0] else _ENDPOINT_PROBE_MISS_TTL_SECONDS
+        if (time.monotonic() - cached[1]) < ttl:
+            return cached[0]
 
     headers = _auth_headers(api_key)
 
@@ -834,8 +839,7 @@ def detect_local_server_type(base_url: str, api_key: str = "") -> Optional[str]:
     except Exception:
         pass
 
-    if result is not None:
-        _endpoint_probe_path_cache[server_url] = (result, time.monotonic())
+    _endpoint_probe_path_cache[server_url] = (result, time.monotonic())
     return result
 
 

@@ -73,13 +73,6 @@ export function SpecsView(props: React.ComponentProps<'section'>) {
   const [sending, setSending] = useState<Record<string, true>>({})
   const connected = gatewayState === 'open' && Boolean(cwd)
 
-  const list = useQuery({
-    queryKey: ['specs', cwd],
-    queryFn: () => requestGateway<{ specs: SpecSummary[] }>('spec.list', { cwd }),
-    enabled: connected,
-    refetchInterval: REFRESH_MS
-  })
-
   const runsQuery = useQuery({
     queryKey: ['spec-runs', cwd],
     queryFn: () => requestGateway<{ runs: SpecRun[] }>('spec.runs', { cwd }),
@@ -88,9 +81,21 @@ export function SpecsView(props: React.ComponentProps<'section'>) {
       query.state.data?.runs.some(run => run.status === 'running') ? RUN_REFRESH_MS : REFRESH_MS
   })
 
+  const latestRuns = latestRunBySpec(runsQuery.data?.runs ?? [])
+  // The agent writes the spec's files in the background; while one is
+  // running, follow its edits closer to the run's pace.
+  const anyRunning = Object.values(latestRuns).some(run => run.status === 'running')
+  const refetchInterval = anyRunning ? RUN_REFRESH_MS * 2 : REFRESH_MS
+
+  const list = useQuery({
+    queryKey: ['specs', cwd],
+    queryFn: () => requestGateway<{ specs: SpecSummary[] }>('spec.list', { cwd }),
+    enabled: connected,
+    refetchInterval
+  })
+
   const specs = list.data?.specs ?? []
   const active = specs.find(spec => spec.name === selected) ?? specs[0]
-  const latestRuns = latestRunBySpec(runsQuery.data?.runs ?? [])
 
   const detail = useQuery({
     queryKey: ['spec', cwd, active?.name],
@@ -99,7 +104,7 @@ export function SpecsView(props: React.ComponentProps<'section'>) {
     // Keep painting the previous spec while the next loads, instead of
     // dropping the panel to a placeholder and remounting it.
     placeholderData: keepPreviousData,
-    refetchInterval: REFRESH_MS
+    refetchInterval
   })
 
   // A file-mutating tool just finished somewhere — re-read now, not in 3s.
@@ -112,23 +117,6 @@ export function SpecsView(props: React.ComponentProps<'section'>) {
       void refetchDetail()
     }
   }, [tick, refetchList, refetchDetail])
-
-  // The agent writes the spec's files in the background; while one is
-  // running, follow its edits at the run's pace.
-  const anyRunning = Object.values(latestRuns).some(run => run.status === 'running')
-
-  useEffect(() => {
-    if (!anyRunning) {
-      return
-    }
-
-    const timer = window.setInterval(() => {
-      void refetchList()
-      void refetchDetail()
-    }, RUN_REFRESH_MS * 2)
-
-    return () => window.clearInterval(timer)
-  }, [anyRunning, refetchList, refetchDetail])
 
   // Every action runs here, headlessly — no chat is opened and the page stays.
   const send = async (args: string, specName?: string) => {

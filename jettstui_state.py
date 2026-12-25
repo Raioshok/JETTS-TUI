@@ -1424,6 +1424,11 @@ CREATE INDEX IF NOT EXISTS idx_sessions_gateway_peer
     ON sessions(source, user_id, chat_id, chat_type, thread_id, started_at DESC);
 CREATE INDEX IF NOT EXISTS idx_sessions_handoff_state
     ON sessions(handoff_state, started_at);
+-- Covers the session lists and counts. Without it every scan walks past each
+-- row's system_prompt, which is stored before the columns they filter on.
+CREATE INDEX IF NOT EXISTS idx_sessions_listing
+    ON sessions(archived, message_count, source, parent_session_id, started_at,
+                id, model_config, ended_at, end_reason);
 """
 
 # ── Deferred FTS rebuild bookkeeping (schema v23) ──

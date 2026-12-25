@@ -9,6 +9,7 @@ import {
   SESSION_WATCHDOG_TIMEOUT_MS,
   setSessionStalled
 } from '@/store/session-states'
+import { $windowHidden, pollsPaused, watchWindowHidden } from '@/store/window-hidden'
 
 import type { GatewayRequester } from '../types'
 
@@ -171,15 +172,18 @@ interface BackgroundSyncParams {
  *  re-focus. Returns nothing — meant to live inside an effect. */
 function visiblePoll(intervalMs: number, tick: () => void): () => void {
   const run = () => {
-    if (document.visibilityState === 'visible') {
+    if (document.visibilityState === 'visible' && !pollsPaused()) {
       tick()
     }
   }
 
   const intervalId = window.setInterval(run, intervalMs)
   document.addEventListener('visibilitychange', run)
+  // Catch up at once when a minimised window comes back.
+  const offHidden = $windowHidden.listen(run)
 
   return () => {
+    offHidden()
     window.clearInterval(intervalId)
     document.removeEventListener('visibilitychange', run)
   }
@@ -230,6 +234,8 @@ export function useBackgroundSync({
         .catch(() => undefined)
     }
   }, [gatewayState, refreshCurrentModel, refreshSessions, requestGateway])
+
+  useEffect(() => watchWindowHidden(), [])
 
   // A reconnect loses renderer-only working/attention atoms while the backend
   // keeps the actual turns alive. Re-seed from the gateway's in-memory session

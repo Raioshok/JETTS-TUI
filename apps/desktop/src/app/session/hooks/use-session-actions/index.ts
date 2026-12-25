@@ -668,7 +668,7 @@ export function useSessionActions({
           publishSessionState(cachedRuntimeId, cachedViewState)
         }
 
-        if (sessionShouldHaveTranscript(stored) && cachedViewState.messages.length === 0) {
+        if (cachedState.released || (sessionShouldHaveTranscript(stored) && cachedViewState.messages.length === 0)) {
           runtimeIdByStoredSessionIdRef.current.delete(storedSessionId)
           sessionStateByRuntimeIdRef.current.delete(cachedRuntimeId)
           dropSessionState(cachedRuntimeId)

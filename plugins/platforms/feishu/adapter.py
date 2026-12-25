@@ -52,6 +52,7 @@ import collections
 import concurrent.futures
 import hashlib
 import hmac
+import importlib.util
 import itertools
 import json
 import logging
@@ -85,45 +86,16 @@ try:
 except ImportError:
     websockets = None  # type: ignore[assignment]
 
-try:
-    import lark_oapi as lark
-    from lark_oapi.api.application.v6 import GetApplicationRequest
-    from lark_oapi.api.im.v1 import (
-        CreateFileRequest,
-        CreateFileRequestBody,
-        CreateImageRequest,
-        CreateImageRequestBody,
-        CreateMessageRequest,
-        CreateMessageRequestBody,
-        GetChatRequest,
-        GetMessageRequest,
-        GetMessageResourceRequest,
-        P2ImMessageMessageReadV1,
-        ReplyMessageRequest,
-        ReplyMessageRequestBody,
-        UpdateMessageRequest,
-        UpdateMessageRequestBody,
-    )
-    from lark_oapi.core import AccessTokenType, HttpMethod
-    from lark_oapi.core.const import FEISHU_DOMAIN, LARK_DOMAIN
-    from lark_oapi.core.model import BaseRequest
-    from lark_oapi.event.callback.model.p2_card_action_trigger import (
-        CallBackCard,
-        P2CardActionTriggerResponse,
-    )
-    from lark_oapi.event.dispatcher_handler import EventDispatcherHandler
-    from lark_oapi.ws import Client as FeishuWSClient
-
-    FEISHU_AVAILABLE = True
-except ImportError:
-    FEISHU_AVAILABLE = False
-    lark = None  # type: ignore[assignment]
-    CallBackCard = None  # type: ignore[assignment]
-    P2CardActionTriggerResponse = None  # type: ignore[assignment]
-    EventDispatcherHandler = None  # type: ignore[assignment]
-    FeishuWSClient = None  # type: ignore[assignment]
-    FEISHU_DOMAIN = None  # type: ignore[assignment]
-    LARK_DOMAIN = None  # type: ignore[assignment]
+# lark_oapi costs about 5 s and 137 MB, and this module is imported just to list
+# the platforms, so the SDK loads when an adapter is actually used (_load_sdk).
+FEISHU_AVAILABLE = importlib.util.find_spec("lark_oapi") is not None
+lark: Any = None
+CallBackCard: Any = None
+P2CardActionTriggerResponse: Any = None
+EventDispatcherHandler: Any = None
+FeishuWSClient: Any = None
+FEISHU_DOMAIN: Any = None
+LARK_DOMAIN: Any = None
 
 FEISHU_WEBSOCKET_AVAILABLE = websockets is not None
 FEISHU_WEBHOOK_AVAILABLE = aiohttp is not None
@@ -1371,66 +1343,78 @@ def _run_official_feishu_ws_client(ws_client: Any, adapter: Any) -> None:
         adapter._ws_thread_loop = None
 
 
+def _import_sdk() -> Dict[str, Any]:
+    import lark_oapi as lark
+    from lark_oapi.api.application.v6 import GetApplicationRequest
+    from lark_oapi.api.im.v1 import (
+        CreateFileRequest, CreateFileRequestBody,
+        CreateImageRequest, CreateImageRequestBody,
+        CreateMessageRequest, CreateMessageRequestBody,
+        GetChatRequest, GetMessageRequest, GetMessageResourceRequest,
+        P2ImMessageMessageReadV1,
+        ReplyMessageRequest, ReplyMessageRequestBody,
+        UpdateMessageRequest, UpdateMessageRequestBody,
+    )
+    from lark_oapi.core import AccessTokenType, HttpMethod
+    from lark_oapi.core.const import FEISHU_DOMAIN, LARK_DOMAIN
+    from lark_oapi.core.model import BaseRequest
+    from lark_oapi.event.callback.model.p2_card_action_trigger import (
+        CallBackCard, P2CardActionTriggerResponse,
+    )
+    from lark_oapi.event.dispatcher_handler import EventDispatcherHandler
+    from lark_oapi.ws import Client as FeishuWSClient
+    return {
+        "lark": lark,
+        "GetApplicationRequest": GetApplicationRequest,
+        "CreateFileRequest": CreateFileRequest,
+        "CreateFileRequestBody": CreateFileRequestBody,
+        "CreateImageRequest": CreateImageRequest,
+        "CreateImageRequestBody": CreateImageRequestBody,
+        "CreateMessageRequest": CreateMessageRequest,
+        "CreateMessageRequestBody": CreateMessageRequestBody,
+        "GetChatRequest": GetChatRequest,
+        "GetMessageRequest": GetMessageRequest,
+        "GetMessageResourceRequest": GetMessageResourceRequest,
+        "P2ImMessageMessageReadV1": P2ImMessageMessageReadV1,
+        "ReplyMessageRequest": ReplyMessageRequest,
+        "ReplyMessageRequestBody": ReplyMessageRequestBody,
+        "UpdateMessageRequest": UpdateMessageRequest,
+        "UpdateMessageRequestBody": UpdateMessageRequestBody,
+        "AccessTokenType": AccessTokenType,
+        "HttpMethod": HttpMethod,
+        "FEISHU_DOMAIN": FEISHU_DOMAIN,
+        "LARK_DOMAIN": LARK_DOMAIN,
+        "BaseRequest": BaseRequest,
+        "CallBackCard": CallBackCard,
+        "P2CardActionTriggerResponse": P2CardActionTriggerResponse,
+        "EventDispatcherHandler": EventDispatcherHandler,
+        "FeishuWSClient": FeishuWSClient,
+        "FEISHU_AVAILABLE": True,
+    }
+
+
+def _load_sdk() -> bool:
+    """Bind the installed SDK's names in this module, once."""
+    global FEISHU_AVAILABLE
+    if lark is None and FEISHU_AVAILABLE:
+        try:
+            globals().update(_import_sdk())
+        except ImportError:
+            FEISHU_AVAILABLE = False
+    return FEISHU_AVAILABLE
+
+
 def check_feishu_requirements() -> bool:
     """Check if Feishu/Lark dependencies are available.
 
     Lazy-installs lark-oapi via ``tools.lazy_deps.ensure("platform.feishu")``
     on first call if not present. Rebinds all module-level globals on success.
     """
-    if FEISHU_AVAILABLE:
+    if _load_sdk():
         return True
 
-    def _import():
-        import lark_oapi as lark
-        from lark_oapi.api.application.v6 import GetApplicationRequest
-        from lark_oapi.api.im.v1 import (
-            CreateFileRequest, CreateFileRequestBody,
-            CreateImageRequest, CreateImageRequestBody,
-            CreateMessageRequest, CreateMessageRequestBody,
-            GetChatRequest, GetMessageRequest, GetMessageResourceRequest,
-            P2ImMessageMessageReadV1,
-            ReplyMessageRequest, ReplyMessageRequestBody,
-            UpdateMessageRequest, UpdateMessageRequestBody,
-        )
-        from lark_oapi.core import AccessTokenType, HttpMethod
-        from lark_oapi.core.const import FEISHU_DOMAIN, LARK_DOMAIN
-        from lark_oapi.core.model import BaseRequest
-        from lark_oapi.event.callback.model.p2_card_action_trigger import (
-            CallBackCard, P2CardActionTriggerResponse,
-        )
-        from lark_oapi.event.dispatcher_handler import EventDispatcherHandler
-        from lark_oapi.ws import Client as FeishuWSClient
-        return {
-            "lark": lark,
-            "GetApplicationRequest": GetApplicationRequest,
-            "CreateFileRequest": CreateFileRequest,
-            "CreateFileRequestBody": CreateFileRequestBody,
-            "CreateImageRequest": CreateImageRequest,
-            "CreateImageRequestBody": CreateImageRequestBody,
-            "CreateMessageRequest": CreateMessageRequest,
-            "CreateMessageRequestBody": CreateMessageRequestBody,
-            "GetChatRequest": GetChatRequest,
-            "GetMessageRequest": GetMessageRequest,
-            "GetMessageResourceRequest": GetMessageResourceRequest,
-            "P2ImMessageMessageReadV1": P2ImMessageMessageReadV1,
-            "ReplyMessageRequest": ReplyMessageRequest,
-            "ReplyMessageRequestBody": ReplyMessageRequestBody,
-            "UpdateMessageRequest": UpdateMessageRequest,
-            "UpdateMessageRequestBody": UpdateMessageRequestBody,
-            "AccessTokenType": AccessTokenType,
-            "HttpMethod": HttpMethod,
-            "FEISHU_DOMAIN": FEISHU_DOMAIN,
-            "LARK_DOMAIN": LARK_DOMAIN,
-            "BaseRequest": BaseRequest,
-            "CallBackCard": CallBackCard,
-            "P2CardActionTriggerResponse": P2CardActionTriggerResponse,
-            "EventDispatcherHandler": EventDispatcherHandler,
-            "FeishuWSClient": FeishuWSClient,
-            "FEISHU_AVAILABLE": True,
-        }
-
     from tools.lazy_deps import ensure_and_bind
-    return ensure_and_bind("platform.feishu", _import, globals(), prompt=False)
+    return ensure_and_bind("platform.feishu", _import_sdk, globals(), prompt=False)
 
 
 class FeishuAdapter(BasePlatformAdapter):
@@ -1453,6 +1437,7 @@ class FeishuAdapter(BasePlatformAdapter):
 
     def __init__(self, config: PlatformConfig):
         super().__init__(config, Platform.FEISHU)
+        _load_sdk()
 
         self._settings = self._load_settings(config.extra or {})
         self._apply_settings(self._settings)
@@ -5280,13 +5265,14 @@ def probe_bot(app_id: str, app_secret: str, domain: str) -> Optional[dict]:
     Note: ``bot_open_id`` here is the bot's app-scoped open_id — the same ID
     that Feishu puts in @mention payloads.  It is NOT the app_id.
     """
-    if FEISHU_AVAILABLE:
+    if _load_sdk():
         return _probe_bot_sdk(app_id, app_secret, domain)
     return _probe_bot_http(app_id, app_secret, domain)
 
 
 def _build_onboard_client(app_id: str, app_secret: str, domain: str) -> Any:
     """Build a lark Client for the given credentials and domain."""
+    _load_sdk()
     sdk_domain = LARK_DOMAIN if domain == "lark" else FEISHU_DOMAIN
     return (
         lark.Client.builder()
@@ -5468,7 +5454,7 @@ async def _standalone_send(
     FeishuAdapter, hydrates its lark client, and sends text + native media
     (images, video, voice, documents). Replaces the legacy _send_feishu helper.
     """
-    if not FEISHU_AVAILABLE:
+    if not _load_sdk():
         return {"error": "Feishu dependencies not installed. Run `jettstui setup` to install Feishu support."}
 
     media_files = media_files or []

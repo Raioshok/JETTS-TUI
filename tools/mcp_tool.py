@@ -143,6 +143,7 @@ _OSV_MALWARE_CHECK_TIMEOUT_S = 12.0
 
 _mcp_stderr_log_fh: Optional[Any] = None
 _mcp_stderr_log_lock = threading.Lock()
+_MCP_STDERR_LOG_MAX_BYTES = 10 * 1024 * 1024
 
 
 def _get_mcp_stderr_log() -> Any:
@@ -162,6 +163,11 @@ def _get_mcp_stderr_log() -> Any:
             log_dir = get_jettstui_home() / "logs"
             log_dir.mkdir(parents=True, exist_ok=True)
             log_path = log_dir / "mcp-stderr.log"
+            try:
+                if log_path.stat().st_size > _MCP_STDERR_LOG_MAX_BYTES:
+                    log_path.replace(log_path.with_suffix(".log.1"))
+            except OSError:
+                pass  # Missing, or still open in another process: keep appending.
             # Line-buffered so server output lands on disk promptly; errors=
             # "replace" tolerates garbled binary output from misbehaving
             # servers.

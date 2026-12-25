@@ -173,6 +173,9 @@ export interface SidebarNavItem {
 }
 
 export interface ClientSessionState {
+  /** Messages were freed while idle: opening this chat must reload it, even if
+   *  a later background turn has put new messages here. */
+  released?: boolean
   storedSessionId: string | null
   messages: ChatMessage[]
   branch: string

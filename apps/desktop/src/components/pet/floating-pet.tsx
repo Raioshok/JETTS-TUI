@@ -103,7 +103,7 @@ function loadPosition(): Point {
  *
  * Adopting a pet is fully in-app: type `/pet boba` in the composer. That
  * writes `display.pet.*` from the slash worker, so we keep polling `pet.info`
- * while no pet is active and the mascot pops in within a few seconds — no
+ * while no pet is active and the mascot pops in within seconds — no
  * reload, no CLI. Once a pet is live we still refresh more slowly so generated
  * pets rewritten on disk (or renamed/rebuilt by the hatch flow) repaint without
  * restarting the app.
@@ -111,10 +111,9 @@ function loadPosition(): Point {
  * Promotion to a separate frameless OS-level window is a follow-up — the
  * sprite + state logic here is reused as-is, only the host changes.
  */
-const PET_POLL_MS = 3000
 // Room the session feed needs above the pet; closer to the top it drops below.
 const FEED_FLIP_PX = 120
-const PET_ACTIVE_REFRESH_MS = 15000
+const PET_REFRESH_MS = 15000
 
 export function FloatingPet() {
   const { requestGateway } = useGatewayRequest()
@@ -215,7 +214,7 @@ export function FloatingPet() {
     }
 
     void pull()
-    const timer = window.setInterval(() => void pull(), active ? PET_ACTIVE_REFRESH_MS : PET_POLL_MS)
+    const timer = window.setInterval(() => void pull(), PET_REFRESH_MS)
     window.addEventListener('focus', pull)
 
     return () => {

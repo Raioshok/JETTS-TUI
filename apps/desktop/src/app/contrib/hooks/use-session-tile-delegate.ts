@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 
 import { getSessionMessages, PROMPT_SUBMIT_REQUEST_TIMEOUT_MS } from '@/jettstui'
 import { toChatMessages } from '@/lib/chat-messages'
-import { publishSessionState, setSessionTileDelegate } from '@/store/session-states'
+import { dropSessionState, publishSessionState, setSessionTileDelegate } from '@/store/session-states'
 import type { SessionResumeResponse } from '@/types/jettstui'
 
 import type { usePromptActions } from '../../session/hooks/use-prompt-actions'
@@ -61,7 +61,11 @@ export function useSessionTileDelegate({
         const existing = runtimeIdByStoredSessionIdRef.current.get(storedSessionId)
         const cached = existing ? sessionStateByRuntimeIdRef.current.get(existing) : undefined
 
-        if (existing && cached?.storedSessionId === storedSessionId) {
+        if (existing && cached?.released) {
+          runtimeIdByStoredSessionIdRef.current.delete(storedSessionId)
+          sessionStateByRuntimeIdRef.current.delete(existing)
+          dropSessionState(existing)
+        } else if (existing && cached?.storedSessionId === storedSessionId) {
           publishSessionState(existing, cached)
 
           return existing

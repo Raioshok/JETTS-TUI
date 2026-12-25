@@ -5003,21 +5003,7 @@ async function filePathFromPreviewUrl(rawUrl) {
   return resolvedPath
 }
 
-function sendPreviewFileChanged(payload) {
-  if (!mainWindow || mainWindow.isDestroyed()) {
-    return
-  }
-
-  const { webContents } = mainWindow
-
-  if (!webContents || webContents.isDestroyed()) {
-    return
-  }
-
-  webContents.send('jettstui:preview-file-changed', payload)
-}
-
-async function watchPreviewFile(rawUrl) {
+async function watchPreviewFile(rawUrl, sender) {
   const filePath = await filePathFromPreviewUrl(rawUrl)
   const watchDir = path.dirname(filePath)
   const targetName = path.basename(filePath)
@@ -5042,11 +5028,18 @@ async function watchPreviewFile(rawUrl) {
         return
       }
 
-      sendPreviewFileChanged({ id, path: filePath, url: pathToFileURL(filePath).toString() })
+      if (!sender.isDestroyed()) {
+        sender.send('jettstui:preview-file-changed', {
+          id,
+          path: filePath,
+          url: pathToFileURL(filePath).toString()
+        })
+      }
     }, PREVIEW_WATCH_DEBOUNCE_MS)
   })
 
   previewWatchers.set(id, {
+    webContentsId: sender.id,
     close: () => {
       if (timer) {
         clearTimeout(timer)
@@ -9925,7 +9918,7 @@ ipcMain.handle('jettstui:normalizePreviewTarget', (_event, target, baseDir) =>
   normalizePreviewTarget(String(target || ''), baseDir ? String(baseDir) : '')
 )
 
-ipcMain.handle('jettstui:watchPreviewFile', (_event, url) => watchPreviewFile(String(url || '')))
+ipcMain.handle('jettstui:watchPreviewFile', (event, url) => watchPreviewFile(String(url || ''), event.sender))
 
 ipcMain.handle('jettstui:stopPreviewFileWatch', (_event, id) => stopPreviewFileWatch(String(id || '')))
 
@@ -10626,6 +10619,30 @@ function ensureNodePtySpawnHelper() {
   }
 }
 
+// A reload runs no React cleanup and does not destroy the webContents, so each
+// one left a shell and its file watchers running. In-page navigation (hash
+// routes) does not fire did-navigate.
+app.on('web-contents-created', (_event, contents) => {
+  const { id: owner } = contents
+
+  const release = () => {
+    for (const [id, session] of [...terminalSessions]) {
+      if (session.webContentsId === owner) {
+        disposeTerminalSession(id)
+      }
+    }
+
+    for (const [id, watcher] of [...previewWatchers]) {
+      if (watcher.webContentsId === owner) {
+        stopPreviewFileWatch(id)
+      }
+    }
+  }
+
+  contents.on('did-navigate', release)
+  contents.once('destroyed', release)
+})
+
 ipcMain.handle('jettstui:terminal:start', async (event, payload = {}) => {
   ensureNodePtySpawnHelper()
 
@@ -10673,7 +10690,6 @@ ipcMain.handle('jettstui:terminal:start', async (event, payload = {}) => {
     terminalSessions.delete(id)
     send('exit', { code: exitCode, signal: signal || null })
   })
-  event.sender.once('destroyed', () => disposeTerminalSession(id))
 
   return { cwd: remote ? null : cwd, id, shell: remote ? 'ssh' : name }
 })

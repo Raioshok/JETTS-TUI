@@ -2,7 +2,9 @@ import { act, cleanup, render } from '@testing-library/react'
 import { type MutableRefObject, useLayoutEffect } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type { ClientSessionState } from '@/app/types'
 import type { ChatMessage } from '@/lib/chat-messages'
+import { createClientSessionState } from '@/lib/chat-runtime'
 import {
   $activeSessionStoredIdRotation,
   $currentFastMode,
@@ -22,7 +24,7 @@ import {
   setTurnStartedAt
 } from '@/store/session'
 
-import { useSessionStateCache } from './use-session-state-cache'
+import { releaseIdleTranscripts, useSessionStateCache } from './use-session-state-cache'
 
 type Cache = ReturnType<typeof useSessionStateCache>
 
@@ -523,5 +525,28 @@ describe('useSessionStateCache — turn start paints without waiting for a frame
       cache.updateSessionState('fg-runtime', state => ({ ...state, turnStartedAt: 2_000 }))
     })
     expect($turnStartedAt.get()).toBe(1_000)
+  })
+})
+
+describe('releaseIdleTranscripts', () => {
+  const chat = (id: string, patch: Partial<ClientSessionState> = {}): [string, ClientSessionState] => [
+    id,
+    { ...createClientSessionState(`stored-${id}`), messages: [{ id, parts: [], role: 'user' }], ...patch }
+  ]
+
+  it('frees only the oldest idle chats and keeps their entry', () => {
+    const states = new Map([
+      chat('running', { busy: true }),
+      chat('asking', { needsInput: true }),
+      chat('unsaved', { storedSessionId: null }),
+      chat('open'),
+      chat('old'),
+      chat('recent')
+    ])
+
+    releaseIdleTranscripts(states, id => id === 'open', 1)
+
+    expect([...states].filter(([, state]) => state.released).map(([id]) => id)).toEqual(['old'])
+    expect(states.get('old')).toMatchObject({ messages: [], storedSessionId: 'stored-old' })
   })
 })

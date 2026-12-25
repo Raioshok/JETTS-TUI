@@ -21,11 +21,40 @@ import {
   setTurnStartedAt,
   setYoloActive
 } from '@/store/session'
-import { publishSessionState } from '@/store/session-states'
+import { $sessionTiles, publishSessionState } from '@/store/session-states'
 
 import type { ClientSessionState } from '../../types'
 
 import { chatMessageArraysEquivalent } from './use-session-actions/utils'
+
+// Switching back to a recent chat paints from memory; older ones reload.
+const WARM_TRANSCRIPTS = 10
+
+/** Free the messages of idle chats beyond the most recent few. The entry and
+ *  its runtime binding stay (sidebar status needs them); opening it reloads. Chats whose messages may not all be saved yet
+ *  (running, waiting, unsaved, showing a local error) are left alone. */
+export function releaseIdleTranscripts(
+  states: Map<string, ClientSessionState>,
+  inUse: (runtimeId: string, state: ClientSessionState) => boolean,
+  limit = WARM_TRANSCRIPTS
+): void {
+  const idle = [...states].filter(
+    ([runtimeId, state]) =>
+      state.messages.length > 0 &&
+      state.storedSessionId &&
+      !state.busy &&
+      !state.awaitingResponse &&
+      !state.needsInput &&
+      !state.messages.some(message => message.error || message.pending) &&
+      !inUse(runtimeId, state)
+  )
+
+  for (const [runtimeId, state] of idle.slice(0, Math.max(0, idle.length - limit))) {
+    const released = { ...state, messages: [], released: true }
+    states.set(runtimeId, released)
+    publishSessionState(runtimeId, released)
+  }
+}
 
 interface SessionStateCacheOptions {
   activeSessionId: string | null
@@ -95,6 +124,29 @@ export function useSessionStateCache({
   useEffect(() => {
     setMutableRef(busyRef, busy)
   }, [busy, busyRef])
+
+  useEffect(() => {
+    const states = sessionStateByRuntimeIdRef.current
+    const active = activeSessionId ? states.get(activeSessionId) : undefined
+
+    if (!activeSessionId || !active) {
+      return
+    }
+
+    // Re-insert so the map runs from least to most recently opened.
+    states.delete(activeSessionId)
+    states.set(activeSessionId, active)
+
+    const tiled = new Set($sessionTiles.get().map(tile => tile.storedSessionId))
+
+    releaseIdleTranscripts(
+      states,
+      (runtimeId, state) =>
+        runtimeId === activeSessionIdRef.current ||
+        state.storedSessionId === selectedStoredSessionIdRef.current ||
+        tiled.has(state.storedSessionId!)
+    )
+  }, [activeSessionId])
 
   const ensureSessionState = useCallback((sessionId: string, storedSessionId?: string | null) => {
     const existing = sessionStateByRuntimeIdRef.current.get(sessionId)

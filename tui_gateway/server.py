@@ -4,6 +4,7 @@ import concurrent.futures
 import contextlib
 import contextvars
 import copy
+import functools
 import hashlib
 import inspect
 import json
@@ -872,7 +873,17 @@ def _schedule_ws_orphan_reap(sid: str) -> None:
         # guard with _sessions_lock). _sessions_lock is an RLock and the global
         # ordering is always resume_lock -> sessions_lock, so nesting is safe.
         with _session_resume_lock:
-            if not _ws_session_is_orphaned(_sessions.get(sid)):
+            session = _sessions.get(sid)
+            if not _ws_session_is_orphaned(session):
+                # Mid-turn with nobody attached: look again once it may be done,
+                # or it would sit in memory until the hours-long TTL.
+                if (
+                    session
+                    and session.get("running")
+                    and not session.get("_finalized")
+                    and session.get("transport") is _detached_ws_transport
+                ):
+                    _schedule_ws_orphan_reap(sid)
                 return
             session = _pop_session_by_id(sid)
         _teardown_popped_session(session, end_reason="ws_orphan_reap")
@@ -14292,6 +14303,7 @@ def _project_tree_inputs(
         include_children=False,
         exclude_sources=_PROJECT_TREE_EXCLUDED_SOURCES,
         include_archived=False,
+        compact_rows=True,
     )
     sessions = [_project_tree_row(r) for r in rows]
     # Parallel-warm the git cache so build_tree's resolver reads it instead of
@@ -14365,8 +14377,9 @@ def _build_project_tree(
         _resolve_cwd_git,
         preview_limit=preview_limit,
         hydrate=hydrate,
-        is_junk_root=_is_repo_junk,
-        is_junk_cwd=_is_session_cwd_junk,
+        # Asked per session; the answer only depends on the folder.
+        is_junk_root=functools.lru_cache(maxsize=None)(_is_repo_junk),
+        is_junk_cwd=functools.lru_cache(maxsize=None)(_is_session_cwd_junk),
         exists=_dir_exists_cached,
     )
     return tree, active_id

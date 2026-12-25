@@ -163,6 +163,18 @@ function updateAtom<T>(store: AppAtom<T>, next: Updater<T>) {
   store.set(typeof next === 'function' ? (next as (current: T) => T)(store.get()) : next)
 }
 
+/** Streaming re-applies a session's settings on every update; only a real
+ *  change is worth a synchronous disk write. */
+function updatePersisted<T>(store: AppAtom<T>, next: Updater<T>, persist: (value: T) => void) {
+  const before = store.get()
+  updateAtom(store, next)
+  const after = store.get()
+
+  if (after !== before) {
+    persist(after)
+  }
+}
+
 /** Durable id for pinning. Auto-compression rotates a conversation's session
  *  id (root -> continuation tip), so pins keyed on the live id evaporate. The
  *  lineage root is stable across every compression, so we pin on that. */
@@ -411,13 +423,11 @@ export const setBusy = (next: Updater<boolean>) => updateAtom($busy, next)
 export const setAwaitingResponse = (next: Updater<boolean>) => updateAtom($awaitingResponse, next)
 
 export const setCurrentModel = (next: Updater<string>) => {
-  updateAtom($currentModel, next)
-  persistString(COMPOSER_MODEL_KEY, $currentModel.get() || null)
+  updatePersisted($currentModel, next, value => persistString(COMPOSER_MODEL_KEY, value || null))
 }
 
 export const setCurrentProvider = (next: Updater<string>) => {
-  updateAtom($currentProvider, next)
-  persistString(COMPOSER_PROVIDER_KEY, $currentProvider.get() || null)
+  updatePersisted($currentProvider, next, value => persistString(COMPOSER_PROVIDER_KEY, value || null))
 }
 
 export const getCurrentModelSource = (): ComposerModelSource => {
@@ -450,8 +460,7 @@ export const markComposerSelectionManual = (): void => {
 }
 
 export const setCurrentReasoningEffort = (next: Updater<string>) => {
-  updateAtom($currentReasoningEffort, next)
-  persistString(COMPOSER_EFFORT_KEY, $currentReasoningEffort.get() || null)
+  updatePersisted($currentReasoningEffort, next, value => persistString(COMPOSER_EFFORT_KEY, value || null))
 }
 
 // The profile's `agent.reasoning_effort`, mirrored from config so surfaces that
@@ -465,8 +474,7 @@ export const setDefaultReasoningEffort = (next: string) => updateAtom($defaultRe
 export const setCurrentServiceTier = (next: Updater<string>) => updateAtom($currentServiceTier, next)
 
 export const setCurrentFastMode = (next: Updater<boolean>) => {
-  updateAtom($currentFastMode, next)
-  persistBoolean(COMPOSER_FAST_KEY, $currentFastMode.get())
+  updatePersisted($currentFastMode, next, value => persistBoolean(COMPOSER_FAST_KEY, value))
 }
 
 export const setYoloActive = (next: Updater<boolean>) => updateAtom($yoloActive, next)

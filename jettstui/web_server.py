@@ -947,6 +947,7 @@ _SCHEMA_OVERRIDES: Dict[str, Dict[str, Any]] = {
 _CATEGORY_MERGE: Dict[str, str] = {
     "privacy": "security",
     "context": "agent",
+    "bots": "agent",
     "skills": "agent",
     "cron": "agent",
     "network": "agent",
@@ -3164,10 +3165,14 @@ async def get_status(profile: Optional[str] = None):
         try:
             from gateway.config import load_gateway_config
 
-            gateway_config = load_gateway_config()
-            configured_gateway_platforms = {
-                platform.value for platform in gateway_config.get_connected_platforms()
-            }
+            # Off the loop: the first call imports every messaging adapter,
+            # which froze all streaming chats for seconds.
+            configured_gateway_platforms = await run_in_threadpool(
+                lambda: {
+                    platform.value
+                    for platform in load_gateway_config().get_connected_platforms()
+                }
+            )
         except Exception:
             configured_gateway_platforms = None
 
@@ -3446,7 +3451,7 @@ def _display_system_platform(
 
 
 @app.get("/api/system/stats")
-async def get_system_stats():
+def get_system_stats():
     """Host + process system stats for the System page.
 
     OS / Python / host identity from stdlib; CPU / memory / disk / uptime from
@@ -5734,10 +5739,10 @@ def _dependency_importable(dep: str) -> bool:
     import_name = _memory_provider_import_name(dep)
     if not import_name:
         return False
+    # Importing for real kept hundreds of MB of unused SDKs in memory.
     try:
-        __import__(import_name)
-        return True
-    except ImportError:
+        return importlib.util.find_spec(import_name) is not None
+    except (ImportError, ValueError):
         return False
 
 
@@ -6669,8 +6674,10 @@ async def get_model_options(
         def _build_payload_scoped() -> dict:
             # Keep the profile override inside the worker thread so the full
             # sync picker build (config load, pricing, refresh probes) runs
-            # off the event loop under the requested profile.
-            with _profile_scope(profile):
+            # off the event loop under the requested profile. Home-only scope:
+            # _profile_scope would hold its process-wide lock across provider
+            # network calls and stall every endpoint that needs it.
+            with _config_profile_scope(profile):
                 return build_model_options_payload(
                     load_picker_context(),
                     explicit_only=bool(explicit_only),
@@ -11671,7 +11678,9 @@ async def bulk_delete_sessions_endpoint(body: BulkDeleteSessions):
     def _delete() -> int:
         db = _open_session_db_for_profile(body.profile)
         try:
-            return db.delete_sessions(body.ids)
+            return db.delete_sessions(
+                body.ids, sessions_dir=db.db_path.parent / "sessions"
+            )
         finally:
             db.close()
 
@@ -11755,7 +11764,7 @@ async def delete_empty_sessions_endpoint(profile: Optional[str] = None):
 
 
 @app.get("/api/sessions/stats")
-async def get_session_stats(profile: Optional[str] = None):
+def get_session_stats(profile: Optional[str] = None):
     """Session-store statistics for the Sessions page (mirrors `jettstui sessions stats`).
 
     Registered before ``/api/sessions/{session_id}`` so the literal ``stats``
@@ -11958,7 +11967,7 @@ async def delete_session_endpoint(session_id: str, profile: Optional[str] = None
             sid = db.resolve_session_id(session_id)
             if not sid:
                 return {"ok": True, "already_absent": True}
-            db.delete_session(sid)
+            db.delete_session(sid, sessions_dir=db.db_path.parent / "sessions")
             return {"ok": True}
         finally:
             db.close()
@@ -13944,7 +13953,7 @@ def _pool_entry_summary(entry: Any, index: int) -> Dict[str, Any]:
 
 
 @app.get("/api/credentials/pool")
-async def list_credential_pool():
+def list_credential_pool():
     from agent.credential_pool import load_pool
     from jettstui.auth import read_credential_pool
 
@@ -14100,7 +14109,7 @@ class MemoryReset(BaseModel):
 
 
 @app.get("/api/memory")
-async def get_memory_status():
+def get_memory_status():
     cfg = load_config()
     active = ""
     mem = cfg.get("memory")
@@ -15886,7 +15895,7 @@ async def update_skill_content(body: SkillContentUpdate):
 
 
 @app.get("/api/tools/toolsets")
-async def get_toolsets(profile: Optional[str] = None):
+def get_toolsets(profile: Optional[str] = None):
     from jettstui.tools_config import (
         _get_effective_configurable_toolsets,
         _get_platform_tools,
@@ -19805,7 +19814,7 @@ def _merged_plugins_hub() -> Dict[str, Any]:
 
 
 @app.get("/api/dashboard/plugins/hub")
-async def get_plugins_hub(request: Request):
+def get_plugins_hub(request: Request):
     """Unified agent plugins + dashboard extension metadata (session protected)."""
     _require_token(request)
     try:

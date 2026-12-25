@@ -13,6 +13,7 @@ const lastSnapshots = new Map<string, string>()
 const seededCommands = new Set<string>()
 
 const MAX_BACKLOG = 256_000
+const MAX_PROCS = 40
 
 /** A live agent terminal registers its xterm write and replays the backlog.
  *  Returns an idempotent unregister. */
@@ -40,8 +41,28 @@ export function writeAgentTerminalChunk(procId: string, chunk: string): void {
   }
 
   const next = (backlog.get(procId) ?? '') + chunk
+  // Re-insert so the map runs from longest quiet to most recent.
+  backlog.delete(procId)
   backlog.set(procId, next.length > MAX_BACKLOG ? next.slice(-MAX_BACKLOG) : next)
   writers.get(procId)?.(chunk)
+  dropQuietBacklogs()
+}
+
+/** Closed tabs keep their history for a reopen, but not for every process a
+ *  long-running app has ever seen. */
+function dropQuietBacklogs(): void {
+  for (const procId of backlog.keys()) {
+    if (backlog.size <= MAX_PROCS) {
+      return
+    }
+
+    if (!writers.has(procId)) {
+      backlog.delete(procId)
+      commandHeaders.delete(procId)
+      lastSnapshots.delete(procId)
+      seededCommands.delete(procId)
+    }
+  }
 }
 
 /** Seed the tab with the command immediately, so an agent terminal never opens

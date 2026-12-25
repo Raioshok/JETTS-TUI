@@ -157,11 +157,10 @@ test('Code mode: file tree, tabs, breadcrumb, status bar, copy, and back to Chat
     .click()
   await expect(tabs).toHaveCount(1)
 
-  // Back to Chat: code mode off, the tree returns to its usual right-hand
-  // spot, and the session is still the one on screen.
+  // Back to Chat: code mode off, the tree closed again as it was before, and
+  // the session is still the one on screen.
   await modes.getByRole('button', { name: 'Chat', exact: true }).click()
   await expect(modes.getByRole('button', { name: 'Chat', exact: true })).toHaveAttribute('aria-current', 'page')
   await expect(page.getByText(SESSION_PROMPT).first()).toBeVisible()
-  await expect(tree).toBeVisible()
-  expect(await left(tree)).toBeGreaterThan(await left(composer))
+  await expect(tree).toBeHidden()
 })
