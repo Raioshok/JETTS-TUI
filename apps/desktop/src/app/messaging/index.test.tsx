@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { MessagingPlatformInfo } from '@/types/jettstui'
 
 const getMessagingPlatforms = vi.fn()
+const sendMessagingTest = vi.fn()
 const updateMessagingPlatform = vi.fn()
 const openExternalLink = vi.fn()
 
@@ -13,6 +14,7 @@ vi.mock('../hooks/use-on-profile-switch', () => ({ useOnProfileSwitch: () => {} 
 
 vi.mock('@/jettstui', () => ({
   getMessagingPlatforms: () => getMessagingPlatforms(),
+  sendMessagingTest: (id: string) => sendMessagingTest(id),
   updateMessagingPlatform: (id: string, body: unknown) => updateMessagingPlatform(id, body)
 }))
 
@@ -93,5 +95,34 @@ describe('MessagingView setup-guide link', () => {
     })
 
     await waitFor(() => expect(openExternalLink).toHaveBeenCalledWith(docsUrl))
+  })
+})
+
+describe('MessagingView test message', () => {
+  it('sends to a ready platform and explains a missing home channel', async () => {
+    const { notify } = await import('@/store/notifications')
+    getMessagingPlatforms.mockResolvedValue({ platforms: [platform({ configured: true, enabled: true })] })
+    sendMessagingTest.mockResolvedValue({ detail: 'No home channel set for teams', status: 'no_home' })
+    await renderMessaging()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Send test message' }))
+
+    await waitFor(() =>
+      expect(notify).toHaveBeenCalledWith(
+        expect.objectContaining({ kind: 'error', message: expect.stringContaining('/sethome') })
+      )
+    )
+    expect(sendMessagingTest).toHaveBeenCalledWith('teams')
+  })
+
+  it.each([
+    ['is off', { configured: true }],
+    ['is not set up', { enabled: true }],
+    ['only receives', { configured: true, enabled: true, id: 'webhook' }]
+  ])('has no button when the platform %s', async (_why, patch) => {
+    getMessagingPlatforms.mockResolvedValue({ platforms: [platform(patch)] })
+    await renderMessaging()
+
+    expect(screen.queryByRole('button', { name: 'Send test message' })).toBeNull()
   })
 })

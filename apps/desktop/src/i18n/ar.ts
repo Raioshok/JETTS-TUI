@@ -1441,6 +1441,12 @@ export const ar = defineLocale({
     actions: count => `${count} إجراء`
   },
   messaging: {
+    testSend: 'إرسال رسالة تجريبية',
+    testSending: 'جارٍ الإرسال…',
+    testHint: 'يرسل رسالة حقيقية إلى القناة الرئيسية لهذه المنصة.',
+    testSent: 'أُرسلت الرسالة التجريبية إلى قناتك الرئيسية.',
+    testNoHome: 'لم تُحدَّد قناة رئيسية. أرسل /sethome في المحادثة التي تريدها ثم حاول مجددًا.',
+    testFailed: name => `فشل اختبار ${name}`,
     search: 'بحث',
     loading: 'جار التحميل...',
     loadFailed: 'فشل التحميل',
@@ -1622,6 +1628,17 @@ export const ar = defineLocale({
     deleteMemoryBody: 'ستُحذف هذه الذاكرة نهائيًا.'
   },
   webhooks: {
+    testSend: 'إرسال حدث تجريبي',
+    testSending: 'جارٍ الإرسال…',
+    testHint: 'يرسل حدثًا نموذجيًا عبر البوابة. يعمل الـ webhook فعليًا، بما في ذلك الوكيل أو الرسالة.',
+    testFailed: 'فشل الحدث التجريبي',
+    testResults: {
+      accepted: 'تم قبول الحدث التجريبي. الوكيل يعمل عليه الآن.',
+      delivered: 'تم تسليم الحدث التجريبي.',
+      ignored: 'استلمت البوابة الحدث التجريبي، لكن مرشّح هذا الـ webhook أو نصه البرمجي تجاوزه.',
+      disabled: 'هذا الـ webhook معطّل. فعّله ثم اختبره مجددًا.',
+      unreachable: 'تعذّر الوصول إلى بوابة المراسلة. شغّلها ثم اختبر مجددًا.'
+    },
     fieldChatId: 'معرّف المحادثة أو القناة',
     fieldChatIdPlaceholder: 'فارغ = القناة الرئيسية',
     fieldRepo: 'المستودع',

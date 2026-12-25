@@ -1660,6 +1660,12 @@ export const pt = defineLocale({
   },
 
   messaging: {
+    testSend: 'Enviar mensagem de teste',
+    testSending: 'Enviando…',
+    testHint: 'Envia uma mensagem real ao canal principal desta plataforma.',
+    testSent: 'Mensagem de teste enviada ao seu canal principal.',
+    testNoHome: 'Nenhum canal principal definido. Envie /sethome no chat que deseja usar e tente de novo.',
+    testFailed: name => `Falha no teste de ${name}`,
     search: 'Pesquisar mensagens...',
     loading: 'Carregando plataformas de mensagens...',
     loadFailed: 'Falha ao carregar as plataformas de mensagens',
@@ -1799,6 +1805,17 @@ export const pt = defineLocale({
   },
 
   webhooks: {
+    testSend: 'Enviar evento de teste',
+    testSending: 'Enviando…',
+    testHint: 'Envia um evento de exemplo pelo gateway. O webhook é executado de verdade, com seu agente ou mensagem.',
+    testFailed: 'Falha no evento de teste',
+    testResults: {
+      accepted: 'Evento de teste aceito. O agente está trabalhando nele agora.',
+      delivered: 'Evento de teste entregue.',
+      ignored: 'O gateway recebeu o evento de teste, mas o filtro ou script deste webhook o ignorou.',
+      disabled: 'Este webhook está desativado. Ative-o e teste de novo.',
+      unreachable: 'Não foi possível acessar o gateway de mensagens. Inicie-o e teste de novo.'
+    },
     search: 'Pesquisar webhooks...',
     loading: 'Carregando webhooks...',
     loadFailed: 'Falha ao carregar os webhooks',

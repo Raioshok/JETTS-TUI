@@ -9796,6 +9796,59 @@ async def test_messaging_platform(platform_id: str, profile: Optional[str] = Non
     }
 
 
+@app.post("/api/messaging/platforms/{platform_id}/test-message")
+def send_messaging_test(platform_id: str, profile: Optional[str] = None):
+    """Send a real message to the platform's home channel with ``jettstui send``.
+
+    A child process, because sending reads credentials from the environment and
+    this server's environment holds its own profile's.
+    """
+    entry = _catalog_lookup(platform_id)
+    if not entry:
+        raise HTTPException(
+            status_code=404, detail=f"Unknown messaging platform: {platform_id}"
+        )
+
+    env = {**os.environ, "JETTSTUI_NONINTERACTIVE": "1"}
+    profile_args = _profile_cli_args(profile)
+    if profile_args:
+        # The other profile's own .env must supply these, or nothing.
+        own_keys = {*load_env(), *entry["env_vars"]}
+        env = {k: v for k, v in env.items() if k not in own_keys}
+    try:
+        proc = subprocess.run(
+            [
+                _dashboard_spawn_executable(), "-m", "jettstui.main", *profile_args,
+                "send", "--to", entry["id"], "--json",
+                "Test message from JettsTUI. This chat is connected.",
+            ],
+            cwd=str(PROJECT_ROOT),
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=60,
+            env=env,
+            creationflags=windows_hide_flags(),
+        )
+    except subprocess.TimeoutExpired:
+        return {"status": "error", "detail": "Timed out after 60 seconds."}
+
+    try:
+        result = json.loads(proc.stdout[proc.stdout.index("{"):])
+    except ValueError:
+        _log.warning("jettstui send gave no result: %s", proc.stderr[-2000:])
+        return {"status": "error", "detail": f"jettstui send exited with code {proc.returncode}."}
+    if result.get("success"):
+        return {"status": "sent", "detail": ""}
+    error = str(result.get("error") or "Unknown error")
+    return {
+        "status": "no_home" if error.startswith("No home channel set") else "error",
+        "detail": error,
+    }
+
+
 # ---------------------------------------------------------------------------
 # OAuth provider endpoints — status + disconnect (Phase 1)
 # ---------------------------------------------------------------------------
@@ -13969,6 +14022,19 @@ async def set_webhook_enabled(name: str, body: WebhookEnabledToggle):
     subs[key]["enabled"] = bool(body.enabled)
     wh._save_subscriptions(subs)
     return {"ok": True, "name": key, "enabled": bool(body.enabled)}
+
+
+@app.post("/api/webhooks/{name}/test")
+def test_webhook(name: str):
+    """Send a signed test event through the running gateway. The route runs for real."""
+    import jettstui.webhook as wh
+
+    key = (name or "").strip().lower()
+    subs = wh._load_subscriptions()
+    if key not in subs:
+        raise HTTPException(status_code=404, detail=f"No subscription named '{key}'")
+    result = wh.send_test_event(key, subs[key])
+    return {"status": result["status"], "detail": result["body"]}
 
 
 # ---------------------------------------------------------------------------

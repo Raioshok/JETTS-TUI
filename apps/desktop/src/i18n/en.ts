@@ -1630,6 +1630,12 @@ export const en: Translations = {
   },
 
   messaging: {
+    testSend: 'Send test message',
+    testSending: 'Sending…',
+    testHint: 'Sends a real message to this platform’s home channel.',
+    testSent: 'Test message sent to your home channel.',
+    testNoHome: 'No home channel is set. Send /sethome in the chat you want to use, then try again.',
+    testFailed: (name: string) => `${name} test failed`,
     search: 'Search messaging...',
     loading: 'Loading messaging platforms...',
     loadFailed: 'Messaging platforms failed to load',
@@ -1763,6 +1769,17 @@ export const en: Translations = {
   },
 
   webhooks: {
+    testSend: 'Send test event',
+    testSending: 'Sending…',
+    testHint: 'Sends a sample event through the gateway. The webhook runs for real, so its agent or message goes out.',
+    testFailed: 'Test event failed',
+    testResults: {
+      accepted: 'Test event accepted. The agent is working on it now.',
+      delivered: 'Test event delivered.',
+      ignored: 'The gateway got the test event but this webhook’s filter or script skipped it.',
+      disabled: 'This webhook is turned off. Turn it on, then test again.',
+      unreachable: 'Couldn’t reach the messaging gateway. Start it, then test again.'
+    },
     search: 'Search webhooks...',
     loading: 'Loading webhooks...',
     loadFailed: 'Webhooks failed to load',

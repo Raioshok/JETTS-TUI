@@ -21,12 +21,14 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
+import { Tip } from '@/components/ui/tooltip'
 import { useI18n } from '@/i18n'
 import {
   createWebhook,
   deleteWebhook,
   enableWebhooks,
   getWebhooks,
+  sendWebhookTest,
   setWebhookEnabled,
   updateWebhook,
   type WebhookRoute,
@@ -476,7 +478,7 @@ export function WebhooksView() {
               />
             </PanelList>
 
-            {selectedSub ? <WebhookDetail onEdit={() => openEdit(selectedSub)} sub={selectedSub} /> : <PanelEmpty description={w.empty} icon="search" />}
+            {selectedSub ? <WebhookDetail key={selectedSub.name} onEdit={() => openEdit(selectedSub)} sub={selectedSub} /> : <PanelEmpty description={w.empty} icon="search" />}
           </PanelBody>
         </>
       )}
@@ -650,6 +652,28 @@ export function WebhooksView() {
 function WebhookDetail({ onEdit, sub }: { onEdit: () => void; sub: WebhookRoute }) {
   const { t } = useI18n()
   const w = t.webhooks
+  const [testing, setTesting] = useState(false)
+
+  async function sendTest() {
+    setTesting(true)
+
+    try {
+      const { detail, status } = await sendWebhookTest(sub.name)
+      const known = w.testResults[status]
+
+      notify({
+        // A retry replaces the last result.
+        id: `webhook-test:${sub.name}`,
+        kind: status === 'accepted' || status === 'delivered' ? 'success' : status === 'ignored' ? 'info' : 'error',
+        message: known ?? detail,
+        title: known ? sub.name : w.testFailed
+      })
+    } catch (err) {
+      notifyError(err, w.testFailed)
+    } finally {
+      setTesting(false)
+    }
+  }
 
   return (
     <PanelDetail>
@@ -657,9 +681,16 @@ function WebhookDetail({ onEdit, sub }: { onEdit: () => void; sub: WebhookRoute 
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <h3 className="text-[0.95rem] font-semibold tracking-tight text-foreground">{sub.name}</h3>
           {sub.deliver_only && <PanelPill tone="warn">{w.deliverOnly}</PanelPill>}
-          <Button className="ml-auto" onClick={onEdit} size="sm" variant="outline">
-            {w.edit}
-          </Button>
+          <div className="ml-auto flex items-center gap-2">
+            <Tip label={w.testHint}>
+              <Button disabled={testing} onClick={() => void sendTest()} size="sm" variant="outline">
+                {testing ? w.testSending : w.testSend}
+              </Button>
+            </Tip>
+            <Button onClick={onEdit} size="sm" variant="outline">
+              {w.edit}
+            </Button>
+          </div>
         </div>
 
         <PanelMeta

@@ -1575,6 +1575,12 @@ export const ja = defineLocale({
   },
 
   messaging: {
+    testSend: 'テストメッセージを送信',
+    testSending: '送信中…',
+    testHint: 'このプラットフォームのホームチャンネルに実際のメッセージを送信します。',
+    testSent: 'ホームチャンネルにテストメッセージを送信しました。',
+    testNoHome: 'ホームチャンネルが未設定です。使いたいチャットで /sethome を送信してから、もう一度お試しください。',
+    testFailed: name => `${name} のテストに失敗しました`,
     search: 'メッセージングを検索...',
     loading: 'メッセージングプラットフォームを読み込み中...',
     loadFailed: 'メッセージングプラットフォームの読み込みに失敗しました',
@@ -1715,6 +1721,17 @@ export const ja = defineLocale({
   },
 
   webhooks: {
+    testSend: 'テストイベントを送信',
+    testSending: '送信中…',
+    testHint: 'ゲートウェイ経由でサンプルイベントを送信します。Webhook は実際に実行され、エージェントやメッセージも動作します。',
+    testFailed: 'テストイベントに失敗しました',
+    testResults: {
+      accepted: 'テストイベントを受け付けました。エージェントが処理中です。',
+      delivered: 'テストイベントを配信しました。',
+      ignored: 'ゲートウェイは受信しましたが、この Webhook のフィルターまたはスクリプトがスキップしました。',
+      disabled: 'この Webhook は無効です。有効にしてからもう一度お試しください。',
+      unreachable: 'メッセージングゲートウェイに接続できません。起動してからもう一度お試しください。'
+    },
     fieldChatId: 'チャットまたはチャンネル ID',
     fieldChatIdPlaceholder: '空欄 = ホームチャンネル',
     fieldRepo: 'リポジトリ',

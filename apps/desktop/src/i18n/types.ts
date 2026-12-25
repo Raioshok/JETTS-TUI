@@ -1410,6 +1410,12 @@ export interface Translations extends WorkspacePageStrings {
   }
 
   messaging: {
+    testSend: string
+    testSending: string
+    testHint: string
+    testSent: string
+    testNoHome: string
+    testFailed: (name: string) => string
     search: string
     loading: string
     loadFailed: string
@@ -1452,6 +1458,11 @@ export interface Translations extends WorkspacePageStrings {
   }
 
   webhooks: {
+    testSend: string
+    testSending: string
+    testHint: string
+    testFailed: string
+    testResults: Record<string, string>
     search: string
     loading: string
     loadFailed: string

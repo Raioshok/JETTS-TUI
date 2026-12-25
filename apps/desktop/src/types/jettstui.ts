@@ -271,6 +271,12 @@ export interface MessagingPlatformTestResponse {
   state?: null | string
 }
 
+/** What happened to a test event or message. `detail` is the server's own wording. */
+export interface TestSendResponse {
+  detail: string
+  status: string
+}
+
 // -- Webhooks (subscription CRUD) --------------------------------------------
 // Incoming HTTP event routes served by the webhook gateway platform. Backed by
 // the same JSON store the CLI/dashboard use; per-route HMAC secrets are

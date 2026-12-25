@@ -1520,6 +1520,12 @@ export const zhHant = defineLocale({
   },
 
   messaging: {
+    testSend: '傳送測試訊息',
+    testSending: '正在傳送…',
+    testHint: '向此平台的主頻道傳送一則真實訊息。',
+    testSent: '測試訊息已傳送到主頻道。',
+    testNoHome: '未設定主頻道。請在要使用的聊天中傳送 /sethome，然後重試。',
+    testFailed: name => `${name} 測試失敗`,
     search: '搜尋訊息平台…',
     loading: '正在載入訊息平台…',
     loadFailed: '訊息平台載入失敗',
@@ -1644,6 +1650,17 @@ export const zhHant = defineLocale({
   },
 
   webhooks: {
+    testSend: '傳送測試事件',
+    testSending: '正在傳送…',
+    testHint: '透過閘道傳送範例事件。Webhook 會真實執行，其代理或訊息也會真實送出。',
+    testFailed: '測試事件失敗',
+    testResults: {
+      accepted: '測試事件已接受，代理正在處理。',
+      delivered: '測試事件已送達。',
+      ignored: '閘道已收到測試事件，但此 Webhook 的篩選器或指令碼將其略過。',
+      disabled: '此 Webhook 已停用。請啟用後再測試。',
+      unreachable: '無法連線至訊息閘道。請啟動它後再測試。'
+    },
     fieldChatId: '聊天或頻道 ID',
     fieldChatIdPlaceholder: '留空 = 主頻道',
     fieldRepo: '儲存庫',

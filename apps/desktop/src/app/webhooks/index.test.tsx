@@ -4,6 +4,7 @@ import { afterEach, expect, it, vi } from 'vitest'
 
 import type { WebhookRoute } from '@/types/jettstui'
 
+const sendWebhookTest = vi.fn()
 const updateWebhook = vi.fn(async (_name: string, _body: unknown) => ({}))
 
 const hook: WebhookRoute = {
@@ -24,6 +25,7 @@ const hook: WebhookRoute = {
 vi.mock('@/jettstui', async original => ({
   ...(await original<object>()),
   getWebhooks: async () => ({ base_url: 'http://x', enabled: true, subscriptions: [hook] }),
+  sendWebhookTest: (name: string) => sendWebhookTest(name),
   updateWebhook: (name: string, body: unknown) => updateWebhook(name, body)
 }))
 
@@ -67,4 +69,26 @@ it('edits a webhook from its saved values and sends cleared fields', async () =>
       skills: []
     })
   )
+})
+
+it('sends a test event and says what the gateway did with it', async () => {
+  const { WebhooksView } = await import('./index')
+  const { $notifications } = await import('@/store/notifications')
+
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <WebhooksView />
+    </QueryClientProvider>
+  )
+  const button = await screen.findByRole('button', { name: 'Send test event' })
+
+  sendWebhookTest.mockResolvedValueOnce({ detail: '{}', status: 'ignored' })
+  fireEvent.click(button)
+  await waitFor(() => expect($notifications.get()[0]?.message).toContain('skipped it'))
+  expect(sendWebhookTest).toHaveBeenCalledWith('hook1')
+
+  // A status without its own wording shows what the gateway said.
+  sendWebhookTest.mockResolvedValueOnce({ detail: 'Invalid signature', status: 'error' })
+  fireEvent.click(await screen.findByRole('button', { name: 'Send test event' }))
+  await waitFor(() => expect($notifications.get()[0]).toMatchObject({ kind: 'error', message: 'Invalid signature' }))
 })

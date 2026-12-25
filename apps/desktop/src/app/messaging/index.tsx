@@ -15,6 +15,7 @@ import {
   getMessagingPlatforms,
   type MessagingEnvVarInfo,
   type MessagingPlatformInfo,
+  sendMessagingTest,
   updateMessagingPlatform
 } from '@/jettstui'
 import { errorText } from '@/lib/error-text'
@@ -258,6 +259,31 @@ export function MessagingView({ setStatusbarItemGroup: _setStatusbarItemGroup, .
     }
   }
 
+  async function handleTest(platform: MessagingPlatformInfo) {
+    setSaving(`test:${platform.id}`)
+
+    try {
+      const { detail, status } = await sendMessagingTest(platform.id)
+      // A retry replaces the last result.
+      const id = `messaging-test:${platform.id}`
+
+      notify(
+        status === 'sent'
+          ? { id, kind: 'success', message: m.testSent, title: platform.name }
+          : {
+              id,
+              kind: 'error',
+              message: status === 'no_home' ? m.testNoHome : detail,
+              title: m.testFailed(platform.name)
+            }
+      )
+    } catch (err) {
+      notifyError(err, m.testFailed(platform.name))
+    } finally {
+      setSaving(null)
+    }
+  }
+
   async function handleClear(platform: MessagingPlatformInfo, key: string) {
     setSaving(`clear:${key}`)
 
@@ -319,6 +345,7 @@ export function MessagingView({ setStatusbarItemGroup: _setStatusbarItemGroup, .
                 <PlatformActionBar
                   hasEdits={Object.keys(trimEdits(edits[selected.id] || {})).length > 0}
                   onSave={() => void handleSave(selected)}
+                  onTest={() => void handleTest(selected)}
                   onToggle={enabled => void handleToggle(selected, enabled)}
                   platform={selected}
                   saving={saving}
@@ -529,15 +556,20 @@ function PlatformDetail({
   )
 }
 
+// Servers other apps call: there is no chat to send to.
+const RECEIVE_ONLY = new Set(['api_server', 'msgraph_webhook', 'webhook'])
+
 function PlatformActionBar({
   hasEdits,
   onSave,
+  onTest,
   onToggle,
   platform,
   saving
 }: {
   hasEdits: boolean
   onSave: () => void
+  onTest: () => void
   onToggle: (enabled: boolean) => void
   platform: MessagingPlatformInfo
   saving: string | null
@@ -545,6 +577,8 @@ function PlatformActionBar({
   const { t } = useI18n()
   const m = t.messaging
   const isSavingEnv = saving === `env:${platform.id}`
+  const isTesting = saving === `test:${platform.id}`
+  const canTest = platform.enabled && platform.configured && !RECEIVE_ONLY.has(platform.id)
 
   return (
     <>
@@ -558,6 +592,14 @@ function PlatformActionBar({
 
       <div className="ml-auto flex items-center gap-2">
         {hasEdits && <span className="text-xs text-muted-foreground">{m.unsavedChanges}</span>}
+        {canTest && (
+          <Tip label={m.testHint}>
+            {/* Unsaved keys would not be used, so save first. */}
+            <Button disabled={hasEdits || saving !== null} onClick={onTest} size="sm" variant="outline">
+              {isTesting ? m.testSending : m.testSend}
+            </Button>
+          </Tip>
+        )}
         <Button disabled={!hasEdits || isSavingEnv} onClick={onSave} size="sm">
           <Save />
           {isSavingEnv ? m.saving : m.saveChanges}

@@ -68,6 +68,7 @@ import type {
   StarmapGraph,
   StatusResponse,
   TerminalBackendsResponse,
+  TestSendResponse,
   ToolsetConfig,
   ToolsetInfo,
   ToolsetModelsResponse,
@@ -223,6 +224,7 @@ export type {
   StaleAuxAssignment,
   StarmapGraph,
   StatusResponse,
+  TestSendResponse,
   ToolsetConfig,
   ToolsetInfo,
   ToolsetModel,
@@ -1302,6 +1304,24 @@ export function testMessagingPlatform(platformId: string): Promise<MessagingPlat
     ...profileScoped(),
     path: `/api/messaging/platforms/${encodeURIComponent(platformId)}/test`,
     method: 'POST'
+  })
+}
+
+export function sendMessagingTest(platformId: string): Promise<TestSendResponse> {
+  return window.jettstuiDesktop.api<TestSendResponse>({
+    ...profileScoped(),
+    path: `/api/messaging/platforms/${encodeURIComponent(platformId)}/test-message`,
+    method: 'POST',
+    timeoutMs: 75_000
+  })
+}
+
+export function sendWebhookTest(name: string): Promise<TestSendResponse> {
+  return window.jettstuiDesktop.api<TestSendResponse>({
+    ...profileScoped(),
+    path: `/api/webhooks/${encodeURIComponent(name)}/test`,
+    method: 'POST',
+    timeoutMs: 40_000
   })
 }
 

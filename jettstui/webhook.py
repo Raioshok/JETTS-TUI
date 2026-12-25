@@ -264,6 +264,65 @@ def _cmd_remove(args):
     print(f"  Removed webhook subscription: {name}")
 
 
+def send_test_event(name: str, route: dict, payload: str | None = None) -> dict:
+    """POST a signed test event to a route on the running gateway.
+
+    Returns ``{"status", "http_status", "body"}``. ``status`` is the gateway's own
+    word (accepted, delivered, ignored), or ``disabled``, ``unreachable``, ``error``.
+    """
+    import hashlib
+    import hmac
+    import urllib.error
+    import urllib.request
+
+    # A route that only takes some events would ignore a made-up one.
+    event = next(iter(route.get("events") or []), "test")
+    if payload is None:
+        payload = json.dumps({
+            "test": True,
+            "event_type": event,
+            "message": "Hello from jettstui webhook test",
+        })
+    secret = route.get("secret") or (_get_webhook_config().get("extra") or {}).get("secret") or ""
+    req = urllib.request.Request(
+        f"{_get_webhook_base_url()}/webhooks/{name}",
+        data=payload.encode(),
+        headers={
+            "Content-Type": "application/json",
+            "X-Hub-Signature-256": "sha256="
+            + hmac.new(secret.encode(), payload.encode(), hashlib.sha256).hexdigest(),
+            "X-GitHub-Event": event,
+        },
+        method="POST",
+    )
+    # The gateway is on this machine: a system proxy must not see the request.
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    try:
+        with opener.open(req, timeout=30) as resp:
+            code, body = resp.status, resp.read().decode(errors="replace")
+    except urllib.error.HTTPError as exc:
+        code, body = exc.code, exc.read().decode(errors="replace")
+    except urllib.error.URLError as exc:
+        return {"status": "unreachable", "http_status": None, "body": str(exc.reason)}
+    except OSError as exc:
+        return {"status": "error", "http_status": None, "body": str(exc)}
+
+    try:
+        answer = json.loads(body)
+    except ValueError:
+        answer = {}
+    if not isinstance(answer, dict):
+        answer = {}
+    if code >= 400:
+        disabled = code == 403 and route.get("enabled", True) is False
+        return {
+            "status": "disabled" if disabled else "error",
+            "http_status": code,
+            "body": str(answer.get("error") or body or f"HTTP {code}"),
+        }
+    return {"status": str(answer.get("status") or "error"), "http_status": code, "body": body}
+
+
 def _cmd_test(args):
     """Send a test POST to a webhook route."""
     name = args.name.strip().lower()
@@ -273,35 +332,10 @@ def _cmd_test(args):
         print(f"  No subscription named '{name}'.")
         return
 
-    route = subs[name]
-    secret = route.get("secret", "")
-    base_url = _get_webhook_base_url()
-    url = f"{base_url}/webhooks/{name}"
-
-    payload = args.payload or '{"test": true, "event_type": "test", "message": "Hello from jettstui webhook test"}'
-
-    import hmac
-    import hashlib
-    sig = "sha256=" + hmac.new(
-        secret.encode(), payload.encode(), hashlib.sha256
-    ).hexdigest()
-
-    print(f"  Sending test POST to {url}")
-    try:
-        import urllib.request
-        req = urllib.request.Request(
-            url,
-            data=payload.encode(),
-            headers={
-                "Content-Type": "application/json",
-                "X-Hub-Signature-256": sig,
-                "X-GitHub-Event": "test",
-            },
-            method="POST",
-        )
-        with urllib.request.urlopen(req, timeout=10) as resp:
-            body = resp.read().decode()
-            print(f"  Response ({resp.status}): {body}")
-    except Exception as e:
-        print(f"  Error: {e}")
+    print(f"  Sending test POST to {_get_webhook_base_url()}/webhooks/{name}")
+    result = send_test_event(name, subs[name], args.payload or None)
+    if result["http_status"] is None:
+        print(f"  Error: {result['body']}")
         print("  Is the gateway running? (jettstui gateway run)")
+    else:
+        print(f"  Response ({result['http_status']}): {result['body']}")

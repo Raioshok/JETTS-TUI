@@ -1796,6 +1796,12 @@ export const zh: Translations = {
   },
 
   messaging: {
+    testSend: '发送测试消息',
+    testSending: '正在发送…',
+    testHint: '向此平台的主频道发送一条真实消息。',
+    testSent: '测试消息已发送到主频道。',
+    testNoHome: '未设置主频道。请在要使用的聊天中发送 /sethome，然后重试。',
+    testFailed: name => `${name} 测试失败`,
     search: '搜索消息平台…',
     loading: '正在加载消息平台…',
     loadFailed: '消息平台加载失败',
@@ -1927,6 +1933,17 @@ export const zh: Translations = {
   },
 
   webhooks: {
+    testSend: '发送测试事件',
+    testSending: '正在发送…',
+    testHint: '通过网关发送示例事件。Webhook 会真实运行，其智能体或消息也会真实执行。',
+    testFailed: '测试事件失败',
+    testResults: {
+      accepted: '测试事件已接受，智能体正在处理。',
+      delivered: '测试事件已送达。',
+      ignored: '网关已收到测试事件，但此 Webhook 的过滤器或脚本将其跳过。',
+      disabled: '此 Webhook 已停用。请启用后再测试。',
+      unreachable: '无法连接消息网关。请启动它后再测试。'
+    },
     search: '搜索 Webhook…',
     loading: '正在加载 Webhook…',
     loadFailed: 'Webhook 加载失败',
