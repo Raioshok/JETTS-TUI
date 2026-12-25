@@ -15,11 +15,14 @@ import { useI18n } from '@/i18n'
 import { normalizeOrLocalPreviewTarget } from '@/lib/local-preview'
 import { cn } from '@/lib/utils'
 import { notify, notifyError } from '@/store/notifications'
+import { $specFeatureDraft } from '@/store/page-drafts'
 import { openPreview } from '@/store/preview'
 import { $activeSessionId, $currentCwd, $gatewayState } from '@/store/session'
 import { $workspaceChangeTick } from '@/store/workspace-events'
 
 import { useGatewayRequest } from '../gateway/hooks/use-gateway-request'
+import { PAGE_INSET_X, PAGE_MAX_W } from '../layout-constants'
+import { PageHeader } from '../page-header'
 import { $specsWorkspace, ProjectPicker } from '../project-picker'
 
 import {
@@ -152,8 +155,12 @@ export function SpecsView(props: React.ComponentProps<'section'>) {
         queryClient.invalidateQueries({ queryKey: ['spec-runs', cwd] }),
         queryClient.invalidateQueries({ queryKey: ['specs', cwd] })
       ])
+
+      return true
     } catch (error) {
       notifyError(error, s.startFailed)
+
+      return false
     } finally {
       if (specName) {
         setSending(({ [specName]: _done, ...rest }) => rest)
@@ -172,7 +179,11 @@ export function SpecsView(props: React.ComponentProps<'section'>) {
 
   const create = (mode: SpecCreateMode, feature: string) => {
     setComposerOpen(false)
-    void send(createCommand(mode, feature))
+    void send(createCommand(mode, feature)).then(started => {
+      if (started && $specFeatureDraft.get() === feature) {
+        $specFeatureDraft.set('')
+      }
+    })
   }
 
   const busy = (name: string) => Boolean(sending[name]) || latestRuns[name]?.status === 'running'
@@ -231,22 +242,22 @@ export function SpecsView(props: React.ComponentProps<'section'>) {
       data-testid="specs-view"
     >
       <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
-        <div className="mx-auto grid w-full max-w-6xl gap-4 px-4 pb-8 pt-[calc(var(--titlebar-height,34px)+0.75rem)] sm:px-6">
-          <header className="flex flex-wrap items-end justify-between gap-4">
-            <div className="grid max-w-2xl gap-1">
-              <h1 className="text-xl font-semibold tracking-tight text-(--ui-text-primary)">{s.title}</h1>
-              <p className="text-sm leading-5 text-(--ui-text-secondary)">{s.subtitle}</p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {cwd && <ProjectPicker chatCwd={chatCwd} onChange={path => $specsWorkspace.set(path)} value={cwd} />}
-              {specs.length > 0 && !composerOpen && (
-                <Button disabled={!connected} onClick={() => setComposerOpen(true)} size="sm">
-                  <Codicon name="add" size="0.85rem" />
-                  {s.newSpec}
-                </Button>
-              )}
-            </div>
-          </header>
+        <div className={cn('mx-auto grid w-full gap-4 pb-8 pt-6', PAGE_MAX_W, PAGE_INSET_X)}>
+          <PageHeader
+            actions={
+              <>
+                {cwd && <ProjectPicker chatCwd={chatCwd} onChange={path => $specsWorkspace.set(path)} value={cwd} />}
+                {specs.length > 0 && !composerOpen && (
+                  <Button disabled={!connected} onClick={() => setComposerOpen(true)} size="sm">
+                    <Codicon name="add" size="0.85rem" />
+                    {s.newSpec}
+                  </Button>
+                )}
+              </>
+            }
+            subtitle={s.subtitle}
+            title={s.title}
+          />
           {body}
         </div>
       </div>
@@ -358,14 +369,13 @@ function NewSpec({
 }) {
   const { t } = useI18n()
   const s = t.specs
-  const [feature, setFeature] = useState('')
+  const feature = useStore($specFeatureDraft)
   const [mode, setMode] = useState<SpecCreateMode>('step')
   const canCreate = !disabled && feature.trim().length > 0
 
   const submit = () => {
     if (canCreate) {
       onCreate(mode, feature)
-      setFeature('')
     }
   }
 
@@ -375,7 +385,7 @@ function NewSpec({
         aria-label={s.newTitle}
         autoFocus={Boolean(onCancel)}
         className={BARE_TEXTAREA}
-        onChange={event => setFeature(event.target.value)}
+        onChange={event => $specFeatureDraft.set(event.target.value)}
         onKeyDown={event => {
           if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
             event.preventDefault()

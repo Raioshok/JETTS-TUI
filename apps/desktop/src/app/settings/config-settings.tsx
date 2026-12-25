@@ -1,14 +1,14 @@
 import { useStore } from '@nanostores/react'
 import { useQuery } from '@tanstack/react-query'
-import type { ChangeEvent } from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
 import { Button } from '@/components/ui/button'
 import { useI18n } from '@/i18n'
 import { getElevenLabsVoices, getJettsTUIConfigSchema, saveJettsTUIConfig } from '@/jettstui'
+import { configChanges } from '@/lib/config-changes'
 import { $keepAwake, setKeepAwake } from '@/store/keep-awake'
-import { notify, notifyError } from '@/store/notifications'
+import { notifyError } from '@/store/notifications'
 import { repoDiscoveryPolicyFromConfig, repoDiscoveryPolicySignature, scanAndRecordRepos } from '@/store/projects'
 import type { ConfigFieldSchema, JettsTUIConfigRecord } from '@/types/jettstui'
 
@@ -48,13 +48,11 @@ export function voiceFieldVisible(key: string, config: JettsTUIConfigRecord): bo
 export function ConfigSettings({
   activeSectionId,
   onConfigSaved,
-  onMainModelChanged,
-  importInputRef
+  onMainModelChanged
 }: {
   activeSectionId: string
   onConfigSaved?: () => void
   onMainModelChanged?: (provider: string, model: string) => void
-  importInputRef: React.RefObject<HTMLInputElement | null>
 }) {
   const { t } = useI18n()
   const c = t.settings.config
@@ -79,6 +77,9 @@ export function ConfigSettings({
   const [elevenLabsVoiceOptions, setElevenLabsVoiceOptions] = useState<string[] | null>(null)
   const [elevenLabsVoiceLabels, setElevenLabsVoiceLabels] = useState<Record<string, string>>({})
   const saveVersionRef = useRef(0)
+  // What the backend has: autosave sends the difference from this.
+  const savedConfigRef = useRef<JettsTUIConfigRecord | null>(null)
+  const flushRef = useRef<(() => void) | null>(null)
   const savedDiscoverySignatureRef = useRef<string | undefined>(undefined)
   const [saveVersion, setSaveVersion] = useState(0)
 
@@ -90,6 +91,7 @@ export function ConfigSettings({
   useEffect(() => {
     if (loadedConfig && !configSeeded.current) {
       configSeeded.current = true
+      savedConfigRef.current = loadedConfig
       savedDiscoverySignatureRef.current = repoDiscoveryPolicySignature(repoDiscoveryPolicyFromConfig(loadedConfig))
       setConfig(loadedConfig)
     }
@@ -101,6 +103,8 @@ export function ConfigSettings({
   // the pending debounced autosave is cancelled by its effect cleanup.
   useOnProfileSwitch(() => {
     configSeeded.current = false
+    savedConfigRef.current = null
+    flushRef.current = null
     savedDiscoverySignatureRef.current = undefined
     setConfig(null)
     saveVersionRef.current = 0
@@ -137,10 +141,12 @@ export function ConfigSettings({
 
     const v = saveVersion
 
-    const t = window.setTimeout(() => {
+    const save = () => {
+      flushRef.current = null
+
       void (async () => {
         try {
-          const result = await saveJettsTUIConfig(config)
+          const result = await saveJettsTUIConfig(configChanges(savedConfigRef.current ?? {}, config))
 
           if (!result.ok) {
             throw new Error(c.autosaveFailed)
@@ -148,6 +154,7 @@ export function ConfigSettings({
 
           // Mirror the saved record into the shared cache so MCP/model surfaces
           // reflect the edit without their own refetch.
+          savedConfigRef.current = config
           setJettsTUIConfigCache(config)
 
           if (saveVersionRef.current === v) {
@@ -166,11 +173,17 @@ export function ConfigSettings({
           }
         }
       })()
-    }, 550)
+    }
+
+    flushRef.current = save
+    const t = window.setTimeout(save, 550)
 
     return () => window.clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- copy is stable; avoid re-scheduling autosave on locale change
   }, [config, onConfigSaved, saveVersion])
+
+  // Leaving within the debounce must not drop the last edit.
+  useEffect(() => () => flushRef.current?.(), [])
 
   const updateConfig = (next: JettsTUIConfigRecord) => {
     saveVersionRef.current += 1
@@ -221,28 +234,6 @@ export function ConfigSettings({
 
     return () => window.clearTimeout(timeout)
   }, [config, schema, setSearchParams, targetField])
-
-  function handleImport(e: ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]
-
-    if (!file) {
-      return
-    }
-
-    const reader = new FileReader()
-
-    reader.onload = () => {
-      try {
-        updateConfig(JSON.parse(String(reader.result)))
-        notify({ kind: 'success', title: c.imported, message: t.common.saving })
-      } catch (err) {
-        notifyError(err, c.invalidJson)
-      }
-    }
-
-    reader.readAsText(file)
-    e.target.value = ''
-  }
 
   if (!config || !schema) {
     // A failed config/schema fetch must surface a retry, not spin forever.
@@ -337,13 +328,6 @@ export function ConfigSettings({
           ))}
         </div>
       )}
-      <input
-        accept=".json,application/json"
-        className="hidden"
-        onChange={handleImport}
-        ref={importInputRef}
-        type="file"
-      />
     </SettingsContent>
   )
 }

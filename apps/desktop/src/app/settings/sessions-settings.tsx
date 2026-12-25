@@ -250,7 +250,7 @@ function AutoArchiveSetting() {
       setConfig(updated)
 
       try {
-        await saveJettsTUIConfig(updated)
+        await saveJettsTUIConfig({ sessions: { auto_archive: autoArchive, auto_archive_days: archiveDays } })
       } catch (err) {
         notifyError(err, s.autoArchiveFailed)
       }

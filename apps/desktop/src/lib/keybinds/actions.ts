@@ -43,13 +43,14 @@ const PROFILE_SWITCH_ACTIONS: KeybindActionMeta[] = Array.from({ length: PROFILE
   defaults: [comboForSlot(i + 1)]
 }))
 
-// Positional jumps — ^1…^9, mirroring profiles' ⌘1…⌘9.
+// Positional jumps — ^1…^9 on macOS, mirroring profiles' ⌘1…⌘9. Elsewhere
+// Ctrl IS `mod`, so ^N would lose to the profile switch and never fire: Alt.
 export const SESSION_SLOT_COUNT = 9
 
 const SESSION_SLOT_ACTIONS: KeybindActionMeta[] = Array.from({ length: SESSION_SLOT_COUNT }, (_, i) => ({
   id: `session.slot.${i + 1}`,
   category: 'session' as const,
-  defaults: [`ctrl+${i + 1}`]
+  defaults: [`${IS_MAC ? 'ctrl' : 'alt'}+${i + 1}`]
 }))
 
 export const KEYBIND_ACTIONS: readonly KeybindActionMeta[] = [
@@ -73,7 +74,7 @@ export const KEYBIND_ACTIONS: readonly KeybindActionMeta[] = [
   { id: 'profile.create', category: 'profiles', defaults: [] },
 
   // ── Session ──────────────────────────────────────────────────────────────
-  { id: 'session.new', category: 'session', defaults: ['mod+n', 'shift+n'] },
+  { id: 'session.new', category: 'session', defaults: ['mod+n'] },
   { id: 'session.newTab', category: 'session', defaults: ['mod+t'] },
   { id: 'session.newWindow', category: 'session', defaults: ['mod+shift+n'] },
   // ⌃Tab / ⌃⇧Tab — the universal tab-cycle chord. Literally Control, not Cmd
@@ -142,7 +143,7 @@ export const KEYBIND_ACTIONS: readonly KeybindActionMeta[] = [
   // and a user who prefers a dedicated chord can bind one.
   { id: 'view.findNext', category: 'view', defaults: [] },
   { id: 'view.findPrevious', category: 'view', defaults: [] },
-  { id: 'appearance.toggleMode', category: 'view', defaults: ['shift+x'] },
+  { id: 'appearance.toggleMode', category: 'view', defaults: [] },
   { id: 'keybinds.openPanel', category: 'view', defaults: ['mod+/'] }
 ]
 

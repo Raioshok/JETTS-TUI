@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 
 import { type CommandCenterSection } from '@/app/command-center'
@@ -11,8 +11,6 @@ import {
   STARMAP_ROUTE
 } from '@/app/routes'
 
-const SECTIONS = ['sessions', 'system', 'usage'] as const
-
 export function useOverlayRouting() {
   const location = useLocation()
   const navigate = useNavigate()
@@ -21,28 +19,26 @@ export function useOverlayRouting() {
   const settingsOpen = currentView === 'settings'
   const commandCenterOpen = currentView === 'command-center'
   const agentsOpen = currentView === 'agents'
-  const starmapOpen = currentView === 'starmap'
-  const cronOpen = currentView === 'cron'
-  const profilesOpen = currentView === 'profiles'
-  const webhooksOpen = currentView === 'webhooks'
+
   const chatOpen = currentView === 'chat'
   const overlayOpen = isOverlayView(currentView)
 
-  // Overlay routes (settings/command-center/agents) stash the underlying path
-  // so closing them returns there instead of bouncing to /.
+  // Settings stashes the path beneath it so closing returns there instead of
+  // bouncing to /.
   const returnPathRef = useRef(NEW_CHAT_ROUTE)
+  // Where to go when a toggled page is dismissed: the last chat on screen.
+  const lastChatPathRef = useRef(NEW_CHAT_ROUTE)
 
   // eslint-disable-next-line no-restricted-syntax -- legitimate non-atom ref write (see eslint rule comment)
   useEffect(() => {
     if (!overlayOpen) {
       returnPathRef.current = `${location.pathname}${location.search}${location.hash}`
     }
-  }, [location.hash, location.pathname, location.search, overlayOpen])
 
-  const commandCenterInitialSection = useMemo<CommandCenterSection | undefined>(
-    () => SECTIONS.find(value => value === new URLSearchParams(location.search).get('section')),
-    [location.search]
-  )
+    if (chatOpen) {
+      lastChatPathRef.current = location.pathname
+    }
+  }, [chatOpen, location.hash, location.pathname, location.search, overlayOpen])
 
   const openCommandCenterSection = useCallback(
     (section: CommandCenterSection) => navigate(`${COMMAND_CENTER_ROUTE}?section=${section}`),
@@ -51,6 +47,7 @@ export function useOverlayRouting() {
 
   const resetOverlayReturnRoute = useCallback(() => {
     returnPathRef.current = NEW_CHAT_ROUTE
+    lastChatPathRef.current = NEW_CHAT_ROUTE
   }, [])
 
   const closeOverlayToPreviousRoute = useCallback(
@@ -59,32 +56,28 @@ export function useOverlayRouting() {
   )
 
   const toggleCommandCenter = useCallback(() => {
-    if (commandCenterOpen) {
-      closeOverlayToPreviousRoute()
-    } else {
-      navigate(COMMAND_CENTER_ROUTE)
-    }
-  }, [closeOverlayToPreviousRoute, commandCenterOpen, navigate])
+    navigate(commandCenterOpen ? lastChatPathRef.current : COMMAND_CENTER_ROUTE)
+  }, [commandCenterOpen, navigate])
 
-  const openAgents = useCallback(() => navigate(AGENTS_ROUTE), [navigate])
+  // A toggle, like Command Center: its status bar label says "Close" while open.
+  const openAgents = useCallback(
+    () => navigate(agentsOpen ? lastChatPathRef.current : AGENTS_ROUTE),
+    [agentsOpen, navigate]
+  )
+
   const openStarmap = useCallback(() => navigate(STARMAP_ROUTE), [navigate])
 
   return {
     agentsOpen,
     chatOpen,
     closeOverlayToPreviousRoute,
-    commandCenterInitialSection,
     commandCenterOpen,
-    cronOpen,
     currentView,
     openAgents,
     openCommandCenterSection,
     openStarmap,
-    profilesOpen,
     resetOverlayReturnRoute,
     settingsOpen,
-    starmapOpen,
-    toggleCommandCenter,
-    webhooksOpen
+    toggleCommandCenter
   }
 }

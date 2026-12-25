@@ -367,7 +367,7 @@ function isMathFence(language: string): boolean {
   return MATH_FENCE_LANGUAGES.has(language.toLowerCase())
 }
 
-function normalizeFenceBlocks(text: string): string {
+function normalizeFenceBlocks(text: string, isProse: typeof isLikelyProseFence): string {
   const sourceLines = text.split('\n')
   const out: string[] = []
   let index = 0
@@ -427,7 +427,7 @@ function normalizeFenceBlocks(text: string): string {
         continue
       }
 
-      if (isLikelyProseFence(infoRaw, body)) {
+      if (isProse(infoRaw, body)) {
         pushProseFence(out, indent, infoRaw, bodyLines)
       } else if (isMathFence(language)) {
         // Streaming math fence — rewrite the language tag to "math".
@@ -446,7 +446,7 @@ function normalizeFenceBlocks(text: string): string {
       break
     }
 
-    if (isLikelyProseFence(infoRaw, body)) {
+    if (isProse(infoRaw, body)) {
       pushProseFence(out, indent, infoRaw, bodyLines)
       index = closeIndex + 1
 
@@ -477,10 +477,12 @@ function normalizeFenceBlocks(text: string): string {
   return out.join('\n')
 }
 
-export function preprocessMarkdown(text: string): string {
+/** `authored`: the text is a file someone wrote, so its fences are meant.
+ *  Models wrap plain prose in fences; only their output gets those unwrapped. */
+export function preprocessMarkdown(text: string, authored = false): string {
   const cleaned = text.replace(REASONING_BLOCK_RE, '').replace(PREVIEW_MARKER_RE, '')
   const scrubbed = scrubBacktickNoise(cleaned)
-  const normalizedFences = normalizeFenceBlocks(scrubbed)
+  const normalizedFences = normalizeFenceBlocks(scrubbed, authored ? () => false : isLikelyProseFence)
   const strippedEmptyFences = stripEmptyFenceBlocks(normalizedFences)
 
   return strippedEmptyFences

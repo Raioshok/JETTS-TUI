@@ -219,7 +219,6 @@ export function Intro({ personality, seed }: IntroProps) {
           stagger: 0.08,
           clearProps: 'filter,transform'
         })
-        gsap.from('[data-intro-halo]', { autoAlpha: 0, scale: 0.6, duration: 1.1, ease: 'power2.out' })
       })
 
       return () => mm.revert()
@@ -233,18 +232,12 @@ export function Intro({ personality, seed }: IntroProps) {
       data-slot="aui_intro"
       ref={scope}
     >
-      <div className="relative mb-6 flex items-center justify-center" data-intro-stagger>
-        <span
-          aria-hidden="true"
-          className="absolute size-40 rounded-full bg-[radial-gradient(closest-side,color-mix(in_srgb,var(--ui-accent)_28%,transparent),transparent)] blur-xl"
-          data-intro-halo
-        />
-        <BrandMark className="relative size-14 shadow-float" />
-      </div>
+      <BrandMark className="mb-5 size-9" data-intro-stagger />
 
       <h1
-        className="m-0 mb-2 max-w-[34rem] bg-[linear-gradient(180deg,var(--ui-text-primary)_30%,color-mix(in_srgb,var(--ui-text-primary)_62%,var(--ui-accent)))] bg-clip-text text-[1.75rem] leading-[1.15] font-semibold tracking-[-0.025em] text-transparent"
+        className="m-0 mb-2 max-w-[34rem] text-[2.25rem] leading-[1.15] tracking-[-0.015em] text-(--ui-text-primary)"
         data-intro-stagger
+        data-slot="page-title"
       >
         {copy.headline}
       </h1>

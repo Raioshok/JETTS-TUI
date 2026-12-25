@@ -42,6 +42,7 @@ import {
 import { completeMcpDesktopOAuth } from '@/lib/mcp-dashboard-oauth'
 import { countEnabledTools, isToolEnabled, toggleToolInServer } from '@/lib/mcp-tool-filter'
 import { cn } from '@/lib/utils'
+import { askConfirm } from '@/store/confirm'
 import { notify, notifyError } from '@/store/notifications'
 import { $activeGatewayProfile, normalizeProfileKey } from '@/store/profile'
 import { $activeSessionId } from '@/store/session'
@@ -786,6 +787,14 @@ export function McpTab({ gateway }: { gateway: JettsTUIGateway | null }) {
     }
   }
 
+  const confirmRemove = (serverName: string) =>
+    askConfirm({
+      confirmLabel: t.common.remove,
+      description: t.confirmations.removeServerBody,
+      onConfirm: () => removeServer(serverName),
+      title: t.confirmations.removeServer(serverName)
+    })
+
   const removeServer = async (serverName: string) => {
     if (profilePending) {
       return
@@ -977,7 +986,7 @@ export function McpTab({ gateway }: { gateway: JettsTUIGateway | null }) {
             onAuthenticate={() => void authenticate(selected)}
             onBack={() => setCursor(0)}
             onProbe={() => void runProbe(selected)}
-            onRemove={() => void removeServer(selected)}
+            onRemove={() => confirmRemove(selected)}
             onToggle={checked => void toggleServer(selected, checked)}
             onToggleTool={toolName => void toggleTool(selected, toolName)}
             probe={probes[selected]}
@@ -1017,7 +1026,7 @@ export function McpTab({ gateway }: { gateway: JettsTUIGateway | null }) {
                         key={serverName}
                         name={serverName}
                         onProbe={() => void runProbe(serverName)}
-                        onRemove={() => void removeServer(serverName)}
+                        onRemove={() => confirmRemove(serverName)}
                         onSelect={() => focusServer(serverName)}
                         onToggle={checked => void toggleServer(serverName, checked)}
                         status={status}

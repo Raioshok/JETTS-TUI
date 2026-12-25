@@ -377,6 +377,13 @@ export function closeAllTreeTabs(paneId: string): void {
  *  panes the SHARED (cross-profile) tree persisted for tiles that no longer
  *  back the current profile (a profile switch reloads with the other profile's
  *  tile panes still stacked in). */
+/** Is this pane the tab showing in its zone? False when another tab covers it. */
+export function isTreePaneFront(paneId: string): boolean {
+  const tree = $layoutTree.get()
+
+  return !tree || findGroupOfPane(tree, paneId)?.active === paneId
+}
+
 export function treePanesWithPrefix(prefix: string): string[] {
   const tree = $layoutTree.get()
 
@@ -610,24 +617,6 @@ export function setTreeSideCollapsed(side: TreeSide, collapsed: boolean) {
   if (!collapsed) {
     restoreDismissedSidePanes(side)
   }
-}
-
-/**
- * Does the layout have a collapsible root side of `side`? ⌘J's normal target is
- * the right sidebar; a layout without one (e.g. a terminal-on-bottom preset)
- * lets callers fall back to the terminal so ⌘J is never a dead key. Semantic —
- * reuses `rootChildSide`, so it tracks a ⌘\ flip / drag like the toggles do.
- */
-export function layoutHasRootSide(side: TreeSide): boolean {
-  const row = rootRow()
-
-  if (!row) {
-    return false
-  }
-
-  const panes = registry.getArea('panes')
-
-  return row.children.some(child => rootChildSide(child, id => panes.find(p => p.id === id)) === side)
 }
 
 /**

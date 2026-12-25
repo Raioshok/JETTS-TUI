@@ -1,8 +1,11 @@
 import { defineFieldCopy } from '@/app/settings/field-copy'
 
 import { defineLocale } from './define-locale'
+import { workspacePages } from './workspace-pages'
 
 export const ja = defineLocale({
+  ...workspacePages.ja,
+
   common: {
     apply: '適用',
     back: '戻る',
@@ -189,6 +192,11 @@ export const ja = defineLocale({
   },
 
   titlebar: {
+    terminal: 'ターミナル',
+    changes: '変更',
+    files: 'ファイル',
+    flow: 'フロー',
+    details: 'セッションの詳細',
     back: '戻る',
     forward: '進む',
     lightMode: 'ライトモード',
@@ -1430,6 +1438,12 @@ export const ja = defineLocale({
   },
 
   commandCenter: {
+    maintenance: { debugShareConfirm: 'ログとシステム情報を公開リンクにアップロードします。' },
+    usageFailed: '使用状況を読み込めませんでした',
+    statusFailed: '状態を読み込めませんでした',
+    deleteConfirm: title => `「${title}」を削除しますか？元に戻せません。`,
+    updateConfirm: '最新版をインストールしてバックエンドを再起動します。実行中のセッションは停止します。',
+    restartConfirm: 'ゲートウェイの再起動中、メッセージングが一時的に切断されます。',
     close: 'コマンドセンターを閉じる',
     paletteTitle: 'コマンドパレット',
     back: '戻る',
@@ -1994,7 +2008,31 @@ export const ja = defineLocale({
       artifacts: 'アーティファクト',
       orchestrator: 'オーケストレーター',
       bots: 'ボット',
-      specs: 'スペック'
+      specs: 'スペック',
+      inbox: '受信箱',
+      board: 'ボード',
+      brain: 'ブレイン',
+      agents: 'エージェントツリー',
+      cron: 'スケジュールジョブ',
+      webhooks: 'Webhook',
+      starmap: 'メモリグラフ',
+      usage: '使用状況',
+      'command-center': 'コマンドセンター',
+      profiles: 'プロファイル',
+      settings: '設定'
+    },
+    navGroups: {
+      build: '作る',
+      team: 'チーム',
+      automate: '自動化',
+      library: 'ライブラリ',
+      system: 'システム'
+    },
+    account: {
+      profile: 'プロファイル',
+      layout: 'レイアウト',
+      editLayout: 'レイアウトを編集',
+      resetLayout: 'レイアウトをリセット'
     },
     searchAria: 'セッションを検索',
     searchPlaceholder: 'セッションを検索…',
@@ -2097,6 +2135,9 @@ export const ja = defineLocale({
       tokensCached: 'キャッシュトークン'
     },
     row: {
+      statusNeedsYou: '要対応',
+      statusWorking: '作業中',
+      statusDone: '完了',
       pin: 'ピン留め',
       unpin: 'ピン留めを解除',
       copyId: 'ID をコピー',

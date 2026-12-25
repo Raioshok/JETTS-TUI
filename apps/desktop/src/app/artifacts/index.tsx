@@ -6,6 +6,7 @@ import { ZoomableImage } from '@/components/chat/zoomable-image'
 import { PageLoader } from '@/components/page-loader'
 import { Button } from '@/components/ui/button'
 import { CopyButton } from '@/components/ui/copy-button'
+import { ErrorState } from '@/components/ui/error-state'
 import {
   Pagination,
   PaginationButton,
@@ -20,6 +21,7 @@ import { Tip } from '@/components/ui/tooltip'
 import { type Translations, useI18n } from '@/i18n'
 import { getSessionMessages, listAllProfileSessions } from '@/jettstui'
 import { resolveBrandIcon } from '@/lib/brand-icon'
+import { errorText } from '@/lib/error-text'
 import {
   ExternalLink,
   ExternalLinkIcon,
@@ -124,9 +126,11 @@ export function ArtifactsView({ setStatusbarItemGroup: _setStatusbarItemGroup, .
   const [filePage, setFilePage] = useState(1)
 
   const [refreshing, setRefreshing] = useState(false)
+  const [loadError, setLoadError] = useState<null | string>(null)
 
   const refreshArtifacts = useCallback(async () => {
     setRefreshing(true)
+    setLoadError(null)
 
     try {
       const sessions = (await listAllProfileSessions(30, 1)).sessions
@@ -144,8 +148,7 @@ export function ArtifactsView({ setStatusbarItemGroup: _setStatusbarItemGroup, .
 
       setArtifacts(nextArtifacts.sort((left, right) => right.timestamp - left.timestamp))
     } catch (err) {
-      notifyError(err, a.failedLoad)
-      setArtifacts([])
+      setLoadError(errorText(err, a.failedLoad))
     } finally {
       setRefreshing(false)
     }
@@ -313,8 +316,15 @@ export function ArtifactsView({ setStatusbarItemGroup: _setStatusbarItemGroup, .
         { id: 'file', label: a.tabFiles, meta: artifacts ? counts.file : null },
         { id: 'link', label: a.tabLinks, meta: artifacts ? counts.link : null }
       ]}
+      title={t.sidebar.nav.artifacts}
     >
-      {!artifacts ? (
+      {!artifacts && loadError ? (
+        <ErrorState className="m-auto" description={loadError} title={a.failedLoad}>
+          <Button onClick={() => void refreshArtifacts()} size="sm" variant="secondary">
+            {t.common.retry}
+          </Button>
+        </ErrorState>
+      ) : !artifacts ? (
         <PageLoader label={a.indexing} />
       ) : visibleArtifacts.length === 0 ? (
         <div className="grid h-full place-items-center px-6 text-center">

@@ -431,7 +431,7 @@ const IVORY_GOLD_DARK = '#E3B651'
 const ivoryAlpha = (color: string, pct: number) => `color-mix(in srgb, ${color} ${pct}%, transparent)`
 
 /**
- * Ivory ("Leaf") — the default JettsTUI look. Paper-card panes on a warm stone
+ * Ivory ("Leaf"). Paper-card panes on a warm stone
  * ground, leaf-cornered surfaces, and one gold accent for the active
  * file/tab/row, focus and the primary action. Surfaces, radii and elevation
  * live in styles.css under `[data-jettstui-theme='ivory']`.
@@ -501,7 +501,80 @@ export const ivoryTheme: DesktopTheme = {
   }
 }
 
+const clayAlpha = (color: string, pct: number) => `color-mix(in srgb, ${color} ${pct}%, transparent)`
+
+/**
+ * Clay — the default JettsTUI look. Flat warm neutrals, ink-coloured primary
+ * action, blue for focus and unread, clay only for the brand mark and the
+ * working dot. Shape and type live in styles.css under
+ * `[data-jettstui-theme='clay']`.
+ */
+export const clayTheme: DesktopTheme = {
+  name: 'clay',
+  label: 'Clay',
+  description: 'Flat warm neutrals, serif page titles, one clay accent',
+  colors: {
+    background: '#FAF9F5',
+    foreground: '#141413',
+    card: '#FFFFFF',
+    cardForeground: '#141413',
+    muted: '#F0EEE6',
+    mutedForeground: '#6B6A64',
+    popover: '#FFFFFF',
+    popoverForeground: '#141413',
+    primary: '#141413',
+    primaryForeground: '#FAF9F5',
+    secondary: '#F0EEE6',
+    secondaryForeground: '#3D3D3A',
+    accent: '#E8E6DC',
+    accentForeground: '#141413',
+    border: clayAlpha('#1F1E1D', 14),
+    input: clayAlpha('#1F1E1D', 18),
+    ring: '#2A78D6',
+    midground: '#B8512F',
+    composerRing: '#2A78D6',
+    destructive: '#B3382C',
+    destructiveForeground: '#FFFFFF',
+    sidebarBackground: '#F5F4ED',
+    sidebarBorder: clayAlpha('#1F1E1D', 10),
+    userBubble: '#F0EEE6',
+    userBubbleBorder: 'transparent'
+  },
+  darkColors: {
+    background: '#262624',
+    foreground: '#FAF9F5',
+    card: '#30302E',
+    cardForeground: '#FAF9F5',
+    muted: '#3D3D3A',
+    mutedForeground: '#B0AEA5',
+    popover: '#30302E',
+    popoverForeground: '#FAF9F5',
+    primary: '#FAF9F5',
+    primaryForeground: '#141413',
+    secondary: '#3D3D3A',
+    secondaryForeground: '#DEDCD1',
+    accent: '#3A3936',
+    accentForeground: '#FAF9F5',
+    border: clayAlpha('#DEDCD1', 14),
+    input: clayAlpha('#DEDCD1', 18),
+    ring: '#7FAEDB',
+    midground: '#D97757',
+    composerRing: '#7FAEDB',
+    destructive: '#EF7A6D',
+    destructiveForeground: '#1A0A0A',
+    sidebarBackground: '#1F1E1D',
+    sidebarBorder: clayAlpha('#DEDCD1', 10),
+    userBubble: '#141413',
+    userBubbleBorder: 'transparent'
+  },
+  typography: {
+    fontSans: SYSTEM_SANS,
+    fontMono: `"JetBrains Mono", ${SYSTEM_MONO}`
+  }
+}
+
 export const BUILTIN_THEMES: Record<string, DesktopTheme> = {
+  clay: clayTheme,
   ivory: ivoryTheme,
   graphite: graphiteTheme,
   jettstui: jettstuiTheme,
@@ -516,4 +589,4 @@ export const BUILTIN_THEMES: Record<string, DesktopTheme> = {
 export const BUILTIN_THEME_LIST = Object.values(BUILTIN_THEMES)
 
 /** Skin used when nothing is persisted or the persisted name is retired. */
-export const DEFAULT_SKIN_NAME = 'ivory'
+export const DEFAULT_SKIN_NAME = 'clay'

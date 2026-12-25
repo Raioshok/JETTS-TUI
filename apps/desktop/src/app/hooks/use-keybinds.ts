@@ -4,12 +4,11 @@ import { useNavigate } from 'react-router-dom'
 import { closeActiveTab } from '@/app/chat/close-tab'
 import { $terminalTakeover, setTerminalTakeover } from '@/app/right-sidebar/store'
 import { closeActiveTerminal, createTerminal, cycleTerminal } from '@/app/right-sidebar/terminal/terminals'
-import { activateTreeTabSlot, cycleTreeTabInFocusedZone, layoutHasRootSide } from '@/components/pane-shell/tree/store'
+import { activateTreeTabSlot, cycleTreeTabInFocusedZone } from '@/components/pane-shell/tree/store'
 import { findBarClaimsCombo } from '@/lib/find-in-page'
 import { contributedKeybindHandler, PROFILE_SLOT_COUNT, SESSION_SLOT_COUNT } from '@/lib/keybinds/actions'
 import { comboAllowedInInput, comboFromEvent, isEditableTarget } from '@/lib/keybinds/combo'
 import { composerFocusKeysAllowed, isComposerFocusSoftCombo, typeToFocusChar } from '@/lib/keybinds/composer-focus-keys'
-import { $newChatBot } from '@/store/bots'
 import { $repoStatus } from '@/store/coding-status'
 import { toggleCommandPalette } from '@/store/command-palette'
 import {
@@ -27,7 +26,6 @@ import {
   toggleSidebarOpen
 } from '@/store/layout'
 import {
-  $newChatProfile,
   cycleProfile,
   requestProfileCreate,
   switchProfileToSlot,
@@ -54,6 +52,7 @@ import { openNewWindow } from '@/store/windows'
 import { useTheme } from '@/themes/context'
 
 import { requestComposerFocus, requestVoiceToggle } from '../chat/composer/focus'
+import { startNewSession } from '../new-session'
 import { openSession } from '../open-session'
 import {
   AGENTS_ROUTE,
@@ -70,8 +69,7 @@ import {
 export interface KeybindRuntimeDeps {
   /** Open/close the command center overlay (sessions / system / usage). */
   toggleCommandCenter: () => void
-  /** Drop to a fresh new-session draft. */
-  startFreshSession: () => void
+
   /** Open a fresh session as a tab in the main zone (⌘T), leaving the primary. */
   openNewSessionTab: () => void
   /** Pin/unpin the active session. */
@@ -149,12 +147,7 @@ export function useKeybinds(deps: KeybindRuntimeDeps): void {
     'nav.agents': () => navigate(AGENTS_ROUTE),
 
     'session.new': () => {
-      // Match the sidebar New Session button. A plain keyboard new chat should
-      // target the current live profile, not a stale per-profile quick-create
-      // selection from a prior action.
-      $newChatProfile.set(null)
-      $newChatBot.set(null)
-      deps.startFreshSession()
+      startNewSession()
       window.dispatchEvent(new CustomEvent('jettstui:new-session-shortcut'))
     },
     'session.newTab': () => deps.openNewSessionTab(),
@@ -172,11 +165,7 @@ export function useKeybinds(deps: KeybindRuntimeDeps): void {
 
     // Narrow-viewport reveal is handled inside the store toggles now.
     'view.toggleSidebar': toggleSidebarOpen,
-    // ⌘J toggles the right sidebar — but a layout with no right side (e.g.
-    // terminal-on-bottom) would leave it a dead key, so it falls back to the
-    // terminal there. The single "secondary panel" toggle.
-    'view.toggleRightSidebar': () =>
-      layoutHasRootSide('right') ? toggleFileBrowserOpen() : setTerminalTakeover(!$terminalTakeover.get()),
+    'view.toggleRightSidebar': toggleFileBrowserOpen,
     'view.toggleReview': toggleReview,
     'view.toggleStatusbar': toggleStatusbarVisible,
     'view.showFiles': showFiles,

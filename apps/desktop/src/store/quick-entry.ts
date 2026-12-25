@@ -260,6 +260,14 @@ export function setQuickEntrySubmitHandler(fn: ((payload: QuickEntrySubmitPayloa
   submitHandler = fn
 }
 
+/** Start a new session with `text` as its first message, from any page. False
+ *  when this window cannot send prompts. */
+export function submitInNewSession(text: string): boolean {
+  submitHandler?.({ target: QUICK_TARGET_NEW, text })
+
+  return Boolean(submitHandler)
+}
+
 function normalizeSubmitPayload(raw: unknown): null | QuickEntrySubmitPayload {
   // Tolerate the v1 bare-string wire shape (an older quick window after a
   // partial update) by treating it as "send to the current chat".

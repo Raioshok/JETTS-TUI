@@ -15,6 +15,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@/components/ui/dialog'
+import { ErrorState } from '@/components/ui/error-state'
 import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -30,6 +31,7 @@ import {
   type WebhookRoute,
   type WebhooksResponse
 } from '@/jettstui'
+import { errorText } from '@/lib/error-text'
 import { AlertTriangle, Globe, Plus, RefreshCw } from '@/lib/icons'
 import { cn } from '@/lib/utils'
 import { notify, notifyError } from '@/store/notifications'
@@ -73,11 +75,7 @@ function CopyValueRow({ copyLabel, mono = true, value }: { copyLabel: string; mo
   )
 }
 
-interface WebhooksViewProps {
-  onClose: () => void
-}
-
-export function WebhooksView({ onClose }: WebhooksViewProps) {
+export function WebhooksView() {
   const { t } = useI18n()
   const w = t.webhooks
   // Re-load when the active profile changes so REST routes to the right backend.
@@ -346,8 +344,15 @@ export function WebhooksView({ onClose }: WebhooksViewProps) {
   )
 
   return (
-    <Panel onClose={onClose}>
-      {loading ? (
+    <Panel>
+      <PanelHeader subtitle={w.hint} title={t.sidebar.nav.webhooks} />
+      {error && !data ? (
+        <ErrorState className="m-auto max-w-md" description={errorText(error)} title={w.loadFailed}>
+          <Button className="mx-auto" onClick={() => void refetch()} size="sm" variant="outline">
+            {t.common.retry}
+          </Button>
+        </ErrorState>
+      ) : loading ? (
         <PageLoader label={w.loading} />
       ) : subscriptions.length === 0 ? (
         <>
@@ -372,7 +377,6 @@ export function WebhooksView({ onClose }: WebhooksViewProps) {
         </>
       ) : (
         <>
-          <PanelHeader subtitle={w.hint} title={w.subscriptions(subscriptions.length)} />
           {banners}
           <PanelBody>
             <PanelList

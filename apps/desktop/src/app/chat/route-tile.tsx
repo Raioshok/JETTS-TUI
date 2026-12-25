@@ -7,41 +7,17 @@
  * main -> tree adoption lands it on the chosen edge; closing removes it.
  */
 
-import { lazy, type ReactNode, Suspense } from 'react'
+import { Suspense } from 'react'
 
 import { ContribBoundary } from '@/contrib/react/boundary'
 import { useContributions } from '@/contrib/react/use-contributions'
+import { translateNow } from '@/i18n'
 import { $routeTiles, closeRouteTile, type RouteTile } from '@/store/route-tiles'
 
-import {
-  ARTIFACTS_ROUTE,
-  BOTS_ROUTE,
-  contributedRoutes,
-  MESSAGING_ROUTE,
-  ORCHESTRATOR_ROUTE,
-  ROUTES_AREA,
-  SKILLS_ROUTE,
-  SPECS_ROUTE
-} from '../routes'
+import { BUILTIN_PAGES } from '../builtin-pages'
+import { contributedRoutes, ROUTES_AREA } from '../routes'
 
 import { paneMirror } from './pane-mirror'
-
-const SkillsView = lazy(async () => ({ default: (await import('../skills')).SkillsView }))
-const MessagingView = lazy(async () => ({ default: (await import('../messaging')).MessagingView }))
-const ArtifactsView = lazy(async () => ({ default: (await import('../artifacts')).ArtifactsView }))
-const OrchestratorView = lazy(async () => ({ default: (await import('../orchestrator')).OrchestratorView }))
-const BotsView = lazy(async () => ({ default: (await import('../bots')).BotsView }))
-const SpecsView = lazy(async () => ({ default: (await import('../specs')).SpecsView }))
-
-// Built-in page views + their pane titles, keyed by route.
-const BUILTIN_PAGES: Record<string, { render: () => ReactNode; title: string }> = {
-  [ARTIFACTS_ROUTE]: { render: () => <ArtifactsView />, title: 'Artifacts' },
-  [MESSAGING_ROUTE]: { render: () => <MessagingView />, title: 'Messaging' },
-  [ORCHESTRATOR_ROUTE]: { render: () => <OrchestratorView />, title: 'Orchestrator' },
-  [BOTS_ROUTE]: { render: () => <BotsView />, title: 'Bots' },
-  [SPECS_ROUTE]: { render: () => <SpecsView />, title: 'Specs' },
-  [SKILLS_ROUTE]: { render: () => <SkillsView />, title: 'Capabilities' }
-}
 
 /** Humanize a route path into a tab title: `/my-atlas` → `My Atlas`. */
 const humanizePath = (path: string): string =>
@@ -56,7 +32,7 @@ const humanizePath = (path: string): string =>
  *  else a humanized path — never the internal `${source}:${id}` key. */
 function routeTitle(path: string): string {
   if (BUILTIN_PAGES[path]) {
-    return BUILTIN_PAGES[path].title
+    return translateNow(`sidebar.nav.${BUILTIN_PAGES[path].id}`)
   }
 
   return contributedRoutes().find(r => r.path === path)?.title ?? humanizePath(path)

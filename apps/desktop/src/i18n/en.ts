@@ -1,8 +1,11 @@
 import { FIELD_DESCRIPTIONS, FIELD_LABELS } from '@/app/settings/constants'
 
 import type { Translations } from './types'
+import { workspacePages } from './workspace-pages'
 
 export const en: Translations = {
+  ...workspacePages.en,
+
   common: {
     apply: 'Apply',
     back: 'Back',
@@ -188,6 +191,11 @@ export const en: Translations = {
   },
 
   titlebar: {
+    terminal: 'Terminal',
+    changes: 'Changes',
+    files: 'Files',
+    flow: 'Flow',
+    details: 'Session details',
     back: 'Back',
     forward: 'Forward',
     lightMode: 'Light mode',
@@ -1438,6 +1446,11 @@ export const en: Translations = {
   },
 
   commandCenter: {
+    usageFailed: 'Could not load usage',
+    statusFailed: 'Could not load the status',
+    deleteConfirm: title => `Delete “${title}”? This cannot be undone.`,
+    updateConfirm: 'This installs the latest version and restarts the backend. Running sessions stop.',
+    restartConfirm: 'Messaging disconnects for a moment while the gateway restarts.',
     close: 'Close command center',
     paletteTitle: 'Command palette',
     back: 'Back',
@@ -1586,6 +1599,7 @@ export const en: Translations = {
     logLevel: 'Level',
     logSearchPlaceholder: 'Filter log lines...',
     maintenance: {
+      debugShareConfirm: 'This uploads your logs and system details to a public paste link.',
       runOps: 'Diagnostics',
       doctor: 'Run doctor',
       doctorDesc: 'Health-check the install, config, and providers',
@@ -1965,7 +1979,7 @@ export const en: Translations = {
     monthlyOnDayAt: (dayOfMonth, time) => `Monthly on day ${dayOfMonth} at ${time}`,
     topOfHour: 'At the top of every hour',
     everyHourAt: minute => `Every hour at :${minute}`,
-    newCron: 'New cron',
+    newCron: 'New job',
     emptyDescNew:
       'Schedule a prompt to run on a cron expression. JettsTUI will run it and deliver results to the destination you pick.',
     emptyDescSearch: 'Try a broader search query.',
@@ -2106,7 +2120,31 @@ export const en: Translations = {
       artifacts: 'Artifacts',
       orchestrator: 'Orchestrator',
       bots: 'Bots',
-      specs: 'Specs'
+      specs: 'Specs',
+      inbox: 'Inbox',
+      board: 'Board',
+      brain: 'Brain',
+      agents: 'Spawn tree',
+      cron: 'Scheduled jobs',
+      webhooks: 'Webhooks',
+      starmap: 'Memory graph',
+      usage: 'Usage',
+      'command-center': 'Command Center',
+      profiles: 'Profiles',
+      settings: 'Settings'
+    },
+    navGroups: {
+      build: 'Build',
+      team: 'Team',
+      automate: 'Automate',
+      library: 'Library',
+      system: 'System'
+    },
+    account: {
+      profile: 'Profile',
+      layout: 'Layout',
+      editLayout: 'Edit layout',
+      resetLayout: 'Reset layout'
     },
     searchAria: 'Search sessions',
     searchPlaceholder: 'Search sessions…',
@@ -2211,6 +2249,9 @@ export const en: Translations = {
       tokensCached: 'Tokens cached'
     },
     row: {
+      statusNeedsYou: 'Needs you',
+      statusWorking: 'Working',
+      statusDone: 'Done',
       pin: 'Pin',
       unpin: 'Unpin',
       copyId: 'Copy ID',

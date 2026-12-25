@@ -1,7 +1,6 @@
 import { atom, computed } from 'nanostores'
 
 import { SIDEBAR_COLLAPSE_MEDIA_QUERY } from '@/app/layout-constants'
-import { PANE_TOGGLE_REVEAL_EVENT } from '@/components/pane-shell'
 import { revealTreePane } from '@/components/pane-shell/tree/store'
 import type { JettsTUIReviewFile, JettsTUIReviewShipInfo } from '@/global'
 import { matchesQuery } from '@/hooks/use-media-query'
@@ -11,6 +10,7 @@ import { requestOneShot } from '@/lib/oneshot'
 import { Codecs, persistentAtom } from '@/lib/persisted'
 
 import { refreshRepoStatus } from './coding-status'
+import { revealNarrowPane } from './layout'
 import { $busy, $currentCwd } from './session'
 import { $workspaceChangeTick } from './workspace-events'
 
@@ -266,7 +266,7 @@ export function toggleReview(): void {
       openReview()
     }
 
-    window.dispatchEvent(new CustomEvent(PANE_TOGGLE_REVEAL_EVENT, { detail: { id: REVIEW_PANE_ID } }))
+    revealNarrowPane(REVIEW_PANE_ID, 'toggle')
 
     return
   }

@@ -64,8 +64,9 @@ import type { ProfileInfo } from '@/types/jettstui'
 import { CreateProfileDialog } from '../../profiles/create-profile-dialog'
 import { DeleteProfileDialog } from '../../profiles/delete-profile-dialog'
 import { RenameProfileDialog } from '../../profiles/rename-profile-dialog'
-import { PROFILES_ROUTE } from '../../routes'
+import { navigateToWorkspacePage, PROFILES_ROUTE } from '../../routes'
 
+import { AccountMenu } from './account-menu'
 import { useProfilePrewarm } from './use-profile-prewarm'
 
 const RAIL_GAP = 4 // px — matches gap-1 between squares.
@@ -229,43 +230,18 @@ export function ProfileRail() {
       ? defaultProfile.name
       : gatewayProfile || 'Default'
 
-  const initialLetter = (displayName?.[0] || 'J').toUpperCase()
-  const displaySubtitle = isAll ? 'All profiles' : onDefault ? 'default • local' : `${activeKey} • profile`
+  const displaySubtitle = isAll ? p.allProfiles : t.sidebar.account.profile
 
   return (
     <div className="flex w-full flex-col gap-1" data-slot="profile-rail">
-      <button
-        aria-expanded={multiProfile ? isAll : undefined}
-        className="group/user flex w-full cursor-pointer select-none items-center justify-between gap-2 rounded-md px-1 py-1 text-left transition-colors hover:bg-(--ui-control-hover-background) focus-visible:ring-1 focus-visible:ring-ring/50 focus-visible:outline-hidden"
-        onClick={() => {
-          if (multiProfile) {
-            setShowAllProfiles(!isAll)
-          } else {
-            setCreateOpen(true)
-          }
-        }}
-        type="button"
-      >
-        <div className="flex min-w-0 flex-1 items-center gap-2">
-          <div className="grid size-7 shrink-0 place-items-center rounded-full bg-foreground text-xs font-semibold text-background shadow-xs">
-            {initialLetter}
-          </div>
-          <div className="flex min-w-0 flex-1 flex-col justify-center">
-            <span className="truncate text-xs font-semibold leading-tight text-foreground">{displayName}</span>
-            <span className="truncate text-[0.6875rem] leading-tight text-(--ui-text-tertiary)">{displaySubtitle}</span>
-          </div>
-        </div>
-        <div className="flex shrink-0 items-center gap-1 text-(--ui-text-quaternary) transition-colors group-hover/user:text-foreground">
-          <Codicon name={isAll ? 'chevron-down' : 'chevron-up'} size="0.75rem" />
-        </div>
-      </button>
+      <AccountMenu name={displayName} onNewProfile={() => setCreateOpen(true)} subtitle={displaySubtitle} />
 
-      <div aria-label="Profiles" className="flex items-center gap-0.5" role="tablist">
-        {/* One button toggles default ↔ all: home face when scoped to a profile,
+      {multiProfile && (
+        <div aria-label={p.title} className="flex items-center gap-0.5" role="tablist">
+          {/* One button toggles default ↔ all: home face when scoped to a profile,
           layers face when showing everything. Pinned left like Manage is right.
-          Hidden until a second profile exists. */}
-        {multiProfile &&
-          (defaultProfile ? (
+          The whole strip is hidden until a second profile exists. */}
+          {defaultProfile ? (
             // On default → toggle to all. Anywhere else (all view or a named
             // profile) → return to default. So leaving a profile never lands on all.
             <ProfilePill
@@ -281,37 +257,26 @@ export function ProfileRail() {
               label={p.allProfiles}
               onSelect={() => setShowAllProfiles(true)}
             />
-          ))}
+          )}
 
-        {/* Single-profile: the active default's home icon next to the create +. */}
-        {!multiProfile && defaultProfile && (
-          <ProfilePill
-            active
-            glyph="home"
-            label={defaultProfile.name}
-            onSelect={() => selectProfile(defaultProfile.name)}
-          />
-        )}
-
-        {condensed ? (
-          // Condensed path: one compact dropdown instead of N squares. No drag
-          // reorder, no long-press recolor, no per-square context menu — Manage
-          // covers rename/delete at this scale.
-          <div className="flex min-w-0 flex-1 items-center gap-1">
-            <ProfileDropdown
-              activeKey={isAll ? null : activeKey}
-              colors={colors}
-              onSelect={selectProfile}
-              profiles={named}
-            />
-            <AddProfileButton label={p.newProfile} onClick={() => setCreateOpen(true)} />
-          </div>
-        ) : (
-          <div
-            className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-            ref={scrollRef}
-          >
-            {multiProfile && (
+          {condensed ? (
+            // Condensed path: one compact dropdown instead of N squares. No drag
+            // reorder, no long-press recolor, no per-square context menu — Manage
+            // covers rename/delete at this scale.
+            <div className="flex min-w-0 flex-1 items-center gap-1">
+              <ProfileDropdown
+                activeKey={isAll ? null : activeKey}
+                colors={colors}
+                onSelect={selectProfile}
+                profiles={named}
+              />
+              <AddProfileButton label={p.newProfile} onClick={() => setCreateOpen(true)} />
+            </div>
+          ) : (
+            <div
+              className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              ref={scrollRef}
+            >
               <DndContext
                 collisionDetection={closestCenter}
                 modifiers={[stepThroughCells]}
@@ -340,51 +305,47 @@ export function ProfileRail() {
                   </div>
                 </SortableContext>
               </DndContext>
-            )}
 
-            <AddProfileButton label={p.newProfile} onClick={() => setCreateOpen(true)} />
-          </div>
-        )}
+              <AddProfileButton label={p.newProfile} onClick={() => setCreateOpen(true)} />
+            </div>
+          )}
 
-        {/* Always reachable, even with only the default profile: the manage
-          overlay is the only place to edit a profile's SOUL.md, and a
-          single-profile user must be able to edit the default's persona
-          without first creating a throwaway second profile. */}
-        <ProfilePill
-          active={false}
-          glyph="ellipsis"
-          label={p.manageProfiles}
-          onSelect={() => navigate(PROFILES_ROUTE)}
-        />
+          <ProfilePill
+            active={false}
+            glyph="ellipsis"
+            label={p.manageProfiles}
+            onSelect={() => navigateToWorkspacePage(navigate, PROFILES_ROUTE)}
+          />
+        </div>
+      )}
 
-        {/* Land in the new profile on a fresh chat (selectProfile triggers the
+      {/* Land in the new profile on a fresh chat (selectProfile triggers the
           new-session reset), not stuck on the session you were just in. */}
-        <CreateProfileDialog
-          onClose={() => setCreateOpen(false)}
-          onCreated={async name => {
-            await refreshActiveProfile()
-            selectProfile(name)
-          }}
-          open={createOpen}
-          profiles={profiles}
-        />
+      <CreateProfileDialog
+        onClose={() => setCreateOpen(false)}
+        onCreated={async name => {
+          await refreshActiveProfile()
+          selectProfile(name)
+        }}
+        open={createOpen}
+        profiles={profiles}
+      />
 
-        <RenameProfileDialog
-          currentName={pendingRename?.name ?? ''}
-          onClose={() => setPendingRename(null)}
-          onRenamed={refreshActiveProfile}
-          open={pendingRename !== null}
-        />
+      <RenameProfileDialog
+        currentName={pendingRename?.name ?? ''}
+        onClose={() => setPendingRename(null)}
+        onRenamed={refreshActiveProfile}
+        open={pendingRename !== null}
+      />
 
-        <DeleteProfileDialog
-          onClose={() => setPendingDelete(null)}
-          onDeleted={refreshActiveProfile}
-          open={pendingDelete !== null}
-          profile={pendingDelete}
-        />
+      <DeleteProfileDialog
+        onClose={() => setPendingDelete(null)}
+        onDeleted={refreshActiveProfile}
+        open={pendingDelete !== null}
+        profile={pendingDelete}
+      />
 
-        <EditSoulDialog onClose={() => setPendingSoul(null)} profileName={pendingSoul} />
-      </div>
+      <EditSoulDialog onClose={() => setPendingSoul(null)} profileName={pendingSoul} />
     </div>
   )
 }
@@ -396,8 +357,9 @@ function EditSoulDialog({ onClose, profileName }: { onClose: () => void; profile
   const { t } = useI18n()
   const p = t.profiles
   const [content, setContent] = useState('')
-  const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
+  // Saving an editor that never loaded would replace the persona with nothing.
+  const [loaded, setLoaded] = useState(false)
 
   useEffect(() => {
     if (!profileName) {
@@ -405,19 +367,23 @@ function EditSoulDialog({ onClose, profileName }: { onClose: () => void; profile
     }
 
     let cancelled = false
-    setLoading(true)
+    setLoaded(false)
     setContent('')
 
     getProfileSoul(profileName)
-      .then(soul => !cancelled && setContent(soul.content))
+      .then(soul => {
+        if (!cancelled) {
+          setContent(soul.content)
+          setLoaded(true)
+        }
+      })
       .catch(err => !cancelled && notifyError(err, p.failedLoadSoul))
-      .finally(() => !cancelled && setLoading(false))
 
     return () => void (cancelled = true)
   }, [p, profileName])
 
   const save = async () => {
-    if (!profileName) {
+    if (!profileName || !loaded) {
       return
     }
 
@@ -441,7 +407,7 @@ function EditSoulDialog({ onClose, profileName }: { onClose: () => void; profile
           <DialogTitle>{profileName} · SOUL.md</DialogTitle>
         </DialogHeader>
         <div className="h-80">
-          {!loading && profileName && (
+          {loaded && profileName && (
             <CodeEditor
               filePath="SOUL.md"
               framed
@@ -457,7 +423,7 @@ function EditSoulDialog({ onClose, profileName }: { onClose: () => void; profile
           <Button disabled={saving} onClick={onClose} type="button" variant="ghost">
             {t.common.cancel}
           </Button>
-          <Button disabled={saving || loading} onClick={() => void save()}>
+          <Button disabled={saving || !loaded} onClick={() => void save()}>
             {saving ? p.saving : p.saveSoul}
           </Button>
         </DialogFooter>

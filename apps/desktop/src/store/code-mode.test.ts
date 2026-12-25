@@ -99,6 +99,28 @@ describe('code mode', () => {
     expect(tree.$userPlacedPanes.get().has('files')).toBe(true)
   })
 
+  it('survives a pane being dragged in Code, and puts the file tree back as it was', async () => {
+    const { codeMode, layout, tree } = await setup()
+
+    codeMode.enterCodeMode(1440)
+    // What moving or splitting a pane does to the active preset.
+    tree.markActivePreset('custom')
+    expect(codeMode.$codeMode.get()).toBe(true)
+
+    codeMode.exitCodeMode()
+    expect(tree.$activePresetId.get()).toBe('user-mine')
+    expect(layout.$fileBrowserOpen.get()).toBe(false)
+  })
+
+  it('picking another layout turns Code off', async () => {
+    const { codeMode, tree } = await setup()
+
+    codeMode.enterCodeMode(1440)
+    tree.markActivePreset('focus')
+
+    expect(codeMode.$codeMode.get()).toBe(false)
+  })
+
   it('never opens toggle-gated panes (terminal/logs) in either direction', async () => {
     const { codeMode, model, openTerminal, tree } = await setup()
 

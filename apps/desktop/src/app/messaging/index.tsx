@@ -6,6 +6,7 @@ import { StatusDot, type StatusTone } from '@/components/status-dot'
 import { Button } from '@/components/ui/button'
 import { DisclosureCaret } from '@/components/ui/disclosure-caret'
 import { ErrorBanner } from '@/components/ui/error-state'
+import { ErrorState } from '@/components/ui/error-state'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { Tip } from '@/components/ui/tooltip'
@@ -16,13 +17,16 @@ import {
   type MessagingPlatformInfo,
   updateMessagingPlatform
 } from '@/jettstui'
+import { errorText } from '@/lib/error-text'
 import { openExternalLink } from '@/lib/external-link'
 import { ExternalLink, Save, Trash2 } from '@/lib/icons'
 import { normalize } from '@/lib/text'
 import { cn } from '@/lib/utils'
+import { askConfirm } from '@/store/confirm'
 import { notify, notifyError } from '@/store/notifications'
 import { runGatewayRestart } from '@/store/system-actions'
 
+import { useOnProfileSwitch } from '../hooks/use-on-profile-switch'
 import { useRefreshHotkey } from '../hooks/use-refresh-hotkey'
 import { useRouteEnumParam } from '../hooks/use-route-enum-param'
 import { DetailColumn, ListColumn, MasterDetail } from '../master-detail'
@@ -107,6 +111,7 @@ export function MessagingView({ setStatusbarItemGroup: _setStatusbarItemGroup, .
   const restartGatewayAction = { label: t.commandCenter.restartGateway, onClick: () => void runGatewayRestart() }
   const [platforms, setPlatforms] = useState<MessagingPlatformInfo[] | null>(null)
   const [edits, setEdits] = useState<EditMap>({})
+  const [loadError, setLoadError] = useState<null | string>(null)
   const [query, setQuery] = useState('')
   const [refreshing, setRefreshing] = useState(false)
   const [saving, setSaving] = useState<string | null>(null)
@@ -122,9 +127,10 @@ export function MessagingView({ setStatusbarItemGroup: _setStatusbarItemGroup, .
       try {
         const result = await getMessagingPlatforms()
         setPlatforms(result.platforms)
+        setLoadError(null)
       } catch (err) {
         if (!silent) {
-          notifyError(err, m.loadFailed)
+          setLoadError(errorText(err, m.loadFailed))
         }
       } finally {
         if (!silent) {
@@ -136,6 +142,14 @@ export function MessagingView({ setStatusbarItemGroup: _setStatusbarItemGroup, .
   )
 
   useRefreshHotkey(() => void refreshPlatforms())
+
+  // Another profile has its own channels and credentials: nothing typed or
+  // listed for the old one may carry over.
+  useOnProfileSwitch(() => {
+    setPlatforms(null)
+    setEdits({})
+    void refreshPlatforms()
+  })
 
   useEffect(() => {
     void refreshPlatforms()
@@ -273,8 +287,15 @@ export function MessagingView({ setStatusbarItemGroup: _setStatusbarItemGroup, .
       searchHints={platforms?.slice(0, 5).map(platform => t.common.tryHint(platform.name.toLowerCase()))}
       searchPlaceholder={m.search}
       searchValue={query}
+      title={t.sidebar.nav.messaging}
     >
-      {!platforms ? (
+      {!platforms && loadError ? (
+        <ErrorState className="m-auto" description={loadError} title={m.loadFailed}>
+          <Button onClick={() => void refreshPlatforms()} size="sm" variant="secondary">
+            {t.common.retry}
+          </Button>
+        </ErrorState>
+      ) : !platforms ? (
         <PageLoader label={m.loading} />
       ) : (
         <MasterDetail>
@@ -308,7 +329,14 @@ export function MessagingView({ setStatusbarItemGroup: _setStatusbarItemGroup, .
             {selected && (
               <PlatformDetail
                 edits={edits[selected.id] || {}}
-                onClear={key => void handleClear(selected, key)}
+                onClear={key =>
+                  askConfirm({
+                    confirmLabel: t.common.clear,
+                    description: t.confirmations.clearCredentialBody(selected.name),
+                    onConfirm: () => handleClear(selected, key),
+                    title: t.confirmations.clearCredential(key)
+                  })
+                }
                 onEdit={(key, value) =>
                   setEdits(current => ({
                     ...current,

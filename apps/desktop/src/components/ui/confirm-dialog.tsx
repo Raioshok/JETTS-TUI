@@ -98,8 +98,12 @@ export function ConfirmDialog({
       <DialogContent
         className="max-w-md"
         onKeyDown={event => {
-          // Enter/Space confirm regardless of which button holds focus
-          // (preventDefault stops a focused Cancel from swallowing it).
+          // Enter/Space confirm from anywhere, except on Cancel: a focused
+          // Cancel must cancel.
+          if (event.target instanceof Element && event.target.closest('[data-confirm-cancel]')) {
+            return
+          }
+
           if ((event.key === 'Enter' || event.key === ' ') && !busy) {
             event.preventDefault()
             void run()
@@ -119,7 +123,7 @@ export function ConfirmDialog({
         )}
 
         <DialogFooter>
-          <Button disabled={busy} onClick={onClose} type="button" variant="ghost">
+          <Button data-confirm-cancel="" disabled={busy} onClick={onClose} type="button" variant="ghost">
             {resolvedCancelLabel}
           </Button>
           <Button disabled={busy} onClick={() => void run()} variant={destructive ? 'destructive' : 'default'}>

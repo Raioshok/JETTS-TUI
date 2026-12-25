@@ -562,6 +562,7 @@ export function SkillsView({ setStatusbarItemGroup: _setStatusbarItemGroup, ...p
         { id: 'mcp', label: t.skills.tabMcp },
         { id: 'hub', label: t.skills.tabHub }
       ]}
+      title={t.sidebar.nav.skills}
     >
       {mode === 'hub' ? (
         <SkillsHub query={query} />

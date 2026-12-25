@@ -5,7 +5,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import { HUD_HEADING, HUD_ITEM, HUD_POSITION, HUD_SURFACE, HUD_TEXT } from '@/app/floating-hud'
-import { setTerminalTakeover } from '@/app/right-sidebar/store'
+import { $terminalTakeover, setTerminalTakeover } from '@/app/right-sidebar/store'
+import { Codicon } from '@/components/ui/codicon'
 import { Command, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { KbdCombo } from '@/components/ui/kbd'
 import { useI18n } from '@/i18n'
@@ -15,12 +16,9 @@ import {
   Activity,
   AppWindow,
   Archive,
-  BarChart3,
   Check,
   ChevronLeft,
   ChevronRight,
-  Clock,
-  Cpu,
   Download,
   Egg,
   GitBranch,
@@ -32,18 +30,14 @@ import {
   MessageCircle,
   Monitor,
   Moon,
-  Package,
   Palette,
   PawPrint,
   Plus,
   RefreshCw,
-  Settings,
   Settings2,
   SlidersHorizontal,
-  Starmap,
   Sun,
   Terminal,
-  Users,
   Wrench,
   Zap
 } from '@/lib/icons'
@@ -66,22 +60,14 @@ import { luminance } from '@/themes/color'
 import { type ThemeMode, useTheme } from '@/themes/context'
 import { isUserTheme, resolveTheme } from '@/themes/user-themes'
 
+import { INBOX_DESTINATION, NAV_GROUPS } from '../navigation'
+import { startNewSession } from '../new-session'
 import { openSession, openSessionIntentFromModifiers } from '../open-session'
 import {
-  AGENTS_ROUTE,
-  ARTIFACTS_ROUTE,
-  BOTS_ROUTE,
   COMMAND_CENTER_ROUTE,
-  CRON_ROUTE,
-  MESSAGING_ROUTE,
   navigateToWorkspacePage,
-  NEW_CHAT_ROUTE,
-  ORCHESTRATOR_ROUTE,
-  PROFILES_ROUTE,
   SETTINGS_ROUTE,
-  SKILLS_ROUTE,
-  SPECS_ROUTE,
-  STARMAP_ROUTE
+  SKILLS_ROUTE
 } from '../routes'
 import { FIELD_LABELS, SECTIONS } from '../settings/constants'
 import { fieldCopyForSchemaKey } from '../settings/field-copy'
@@ -451,7 +437,7 @@ export function CommandPalette() {
             id: 'nav-new',
             keywords: ['chat', 'create'],
             label: cc.nav.newChat.title,
-            run: go(NEW_CHAT_ROUTE)
+            run: startNewSession
           },
           ...(canOpenNewWindow()
             ? [
@@ -471,77 +457,17 @@ export function CommandPalette() {
             id: 'nav-terminal',
             keywords: ['terminal', 'shell', 'console'],
             label: t.keybinds.actions['view.showTerminal'],
-            run: () => setTerminalTakeover(true)
+            run: () => setTerminalTakeover(!$terminalTakeover.get())
           },
-          {
-            action: 'nav.settings',
-            icon: Settings,
-            id: 'nav-settings',
-            label: cc.nav.settings.title,
-            run: go(SETTINGS_ROUTE)
-          },
-          {
-            action: 'nav.skills',
-            icon: Wrench,
-            id: 'nav-skills',
-            keywords: ['skills', 'tools', 'toolsets', 'mcp', 'capabilities'],
-            label: cc.nav.skills.title,
-            run: go(SKILLS_ROUTE)
-          },
-          {
-            action: 'nav.messaging',
-            icon: MessageCircle,
-            id: 'nav-messaging',
-            label: cc.nav.messaging.title,
-            run: go(MESSAGING_ROUTE)
-          },
-          {
-            action: 'nav.artifacts',
-            icon: Package,
-            id: 'nav-artifacts',
-            label: cc.nav.artifacts.title,
-            run: go(ARTIFACTS_ROUTE)
-          },
-          {
-            icon: Users,
-            id: 'nav-bots',
-            keywords: ['bots', 'bot', 'teammates', 'team', 'agents', 'jetts bot', 'routines'],
-            label: t.bots.title,
-            run: go(BOTS_ROUTE)
-          },
-          {
-            icon: GitBranch,
-            id: 'nav-orchestrator',
-            keywords: ['orchestrator', 'flow', 'team', 'review', 'planner', 'multi-agent', 'models'],
-            label: t.orchestrator.title,
-            run: go(ORCHESTRATOR_ROUTE)
-          },
-          {
-            icon: Layers3,
-            id: 'nav-specs',
-            keywords: ['specs', 'spec', 'requirements', 'design', 'tasks', 'plan'],
-            label: t.specs.title,
-            run: go(SPECS_ROUTE)
-          },
-          {
-            action: 'nav.cron',
-            icon: Clock,
-            id: 'nav-cron',
-            // The panel is titled "Scheduled jobs": searching its own title
-            // (or the word "cron") must find it, in every locale.
-            keywords: ['schedule', 'scheduled', 'jobs', 'cron', t.cron.title],
-            label: t.shell.statusbar.cron,
-            run: go(CRON_ROUTE)
-          },
-          { action: 'nav.profiles', icon: Users, id: 'nav-profiles', label: t.profiles.title, run: go(PROFILES_ROUTE) },
-          { action: 'nav.agents', icon: Cpu, id: 'nav-agents', label: t.agents.title, run: go(AGENTS_ROUTE) },
-          {
-            icon: Starmap,
-            id: 'nav-starmap',
-            keywords: ['star map', 'memory', 'memories', 'skills', 'graph', 'learning', 'constellation'],
-            label: t.starmap.title,
-            run: go(STARMAP_ROUTE)
-          }
+          ...[INBOX_DESTINATION, ...NAV_GROUPS.flatMap(group => group.items)].map(destination => ({
+            action: destination.keybind,
+            icon: (props: { className?: string }) => <Codicon name={destination.codicon} {...props} />,
+            id: `nav-${destination.id}`,
+            // English words stay searchable in every locale.
+            keywords: [destination.id, ...(destination.keywords ?? [])],
+            label: t.sidebar.nav[destination.id],
+            run: go(destination.route)
+          }))
         ]
       },
       ...branchGroup,
@@ -563,11 +489,11 @@ export function CommandPalette() {
             run: go(`${COMMAND_CENTER_ROUTE}?section=system`)
           },
           {
-            icon: BarChart3,
-            id: 'cc-usage',
-            keywords: ['command center', 'usage', 'tokens', 'cost'],
-            label: cc.sections.usage,
-            run: go(`${COMMAND_CENTER_ROUTE}?section=usage`)
+            icon: Wrench,
+            id: 'cc-maintenance',
+            keywords: ['command center', 'maintenance', 'doctor', 'backup', 'debug', 'curator'],
+            label: cc.sections.maintenance,
+            run: go(`${COMMAND_CENTER_ROUTE}?section=maintenance`)
           },
           {
             icon: RefreshCw,

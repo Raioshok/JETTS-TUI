@@ -2,6 +2,7 @@ import { useStore } from '@nanostores/react'
 import { useQuery } from '@tanstack/react-query'
 import type * as React from 'react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 
 import { PageLoader } from '@/components/page-loader'
 import { Button } from '@/components/ui/button'
@@ -53,6 +54,7 @@ import { notify, notifyError } from '@/store/notifications'
 import { $profileScope, ALL_PROFILES } from '@/store/profile'
 
 import { useRefreshHotkey } from '../hooks/use-refresh-hotkey'
+import { openSession } from '../open-session'
 import {
   Panel,
   PanelAction,
@@ -70,7 +72,6 @@ import {
   type PanelPillTone,
   PanelSectionLabel
 } from '../overlays/panel'
-import type { SetStatusbarItemGroup } from '../shell/statusbar-controls'
 
 import { BlueprintSlotControl, blueprintSlotHelp, cleanBlueprintFieldError, initialBlueprintValues } from './blueprints'
 import { cronEditorUpdates, jobIsScriptOnly, validateCronEditor } from './cron-job-model'
@@ -277,13 +278,9 @@ function matchesQuery(job: CronJob, q: string): boolean {
   )
 }
 
-interface CronViewProps extends React.ComponentProps<'section'> {
-  onClose: () => void
-  onOpenSession?: (sessionId: string) => void
-  setStatusbarItemGroup?: SetStatusbarItemGroup
-}
-
-export function CronView({ onClose, onOpenSession, setStatusbarItemGroup: _setStatusbarItemGroup }: CronViewProps) {
+export function CronView() {
+  const navigate = useNavigate()
+  const onOpenSession = (sessionId: string) => openSession(sessionId, navigate)
   const { t } = useI18n()
   const c = t.cron
   // Source of truth is the shared atom (also fed by the controller poll), so the
@@ -291,6 +288,7 @@ export function CronView({ onClose, onOpenSession, setStatusbarItemGroup: _setSt
   // immediately. `loading` only gates the first paint before the atom is filled.
   const jobs = useStore($cronJobs)
   const [loading, setLoading] = useState(jobs.length === 0)
+  const [loadError, setLoadError] = useState<null | string>(null)
   const [query, setQuery] = useState('')
   const [busyJobId, setBusyJobId] = useState<null | string>(null)
   // Master/detail: the job whose schedule + run history fill the right pane.
@@ -312,8 +310,9 @@ export function CronView({ onClose, onOpenSession, setStatusbarItemGroup: _setSt
   const refresh = useCallback(async () => {
     try {
       setCronJobs(await getCronJobs(profileScope === ALL_PROFILES ? 'all' : profileScope))
+      setLoadError(null)
     } catch (err) {
-      notifyError(err, c.failedLoad)
+      setLoadError(errorText(err, c.failedLoad))
     } finally {
       setLoading(false)
     }
@@ -468,11 +467,22 @@ export function CronView({ onClose, onOpenSession, setStatusbarItemGroup: _setSt
   }
 
   return (
-    <Panel closeLabel={c.close} onClose={onClose}>
+    <Panel>
       <PanelHeader subtitle={c.count(totalCount)} title={c.title} />
 
       {loading && jobs.length === 0 ? (
         <PageLoader label={c.loading} />
+      ) : loadError && totalCount === 0 ? (
+        <PanelEmpty
+          action={
+            <Button onClick={() => void refresh()} size="sm">
+              {t.common.retry}
+            </Button>
+          }
+          description={loadError}
+          icon="warning"
+          title={c.failedLoad}
+        />
       ) : totalCount === 0 ? (
         <PanelEmpty
           action={

@@ -1028,14 +1028,14 @@ code {
 
   .scrollbar-dt::-webkit-scrollbar-thumb,
   .scrollbar-dt *::-webkit-scrollbar-thumb {
-    background: color-mix(in srgb, var(--dt-midground) 18%, transparent);
+    background: color-mix(in srgb, var(--scrollbar-tint, var(--dt-midground)) 18%, transparent);
     border-radius: 9999rem;
     background-clip: padding-box;
   }
 
   .scrollbar-dt::-webkit-scrollbar-thumb:hover,
   .scrollbar-dt *::-webkit-scrollbar-thumb:hover {
-    background: color-mix(in srgb, var(--dt-midground) 40%, transparent);
+    background: color-mix(in srgb, var(--scrollbar-tint, var(--dt-midground)) 40%, transparent);
     background-clip: padding-box;
   }
 
@@ -1059,13 +1059,13 @@ code {
   }
 
   .dt-portal-scrollbar::-webkit-scrollbar-thumb {
-    background: color-mix(in srgb, var(--dt-midground) 28%, transparent);
+    background: color-mix(in srgb, var(--scrollbar-tint, var(--dt-midground)) 28%, transparent);
     border-radius: 9999rem;
     background-clip: padding-box;
   }
 
   .dt-portal-scrollbar::-webkit-scrollbar-thumb:hover {
-    background: color-mix(in srgb, var(--dt-midground) 50%, transparent);
+    background: color-mix(in srgb, var(--scrollbar-tint, var(--dt-midground)) 50%, transparent);
     background-clip: padding-box;
   }
 
@@ -1077,12 +1077,12 @@ code {
     .scrollbar-dt,
     .scrollbar-dt * {
       scrollbar-width: thin;
-      scrollbar-color: color-mix(in srgb, var(--dt-midground) 18%, transparent) transparent;
+      scrollbar-color: color-mix(in srgb, var(--scrollbar-tint, var(--dt-midground)) 18%, transparent) transparent;
     }
 
     .dt-portal-scrollbar {
       scrollbar-width: thin;
-      scrollbar-color: color-mix(in srgb, var(--dt-midground) 28%, transparent) transparent;
+      scrollbar-color: color-mix(in srgb, var(--scrollbar-tint, var(--dt-midground)) 28%, transparent) transparent;
     }
   }
 }
@@ -2205,7 +2205,7 @@ code {
 }
 
 /* -------------------------------------------------------------------------- */
-/* Ivory skin, "Leaf" — the default look. Panes are paper cards floating on a  */
+/* Ivory skin, "Leaf". Panes are paper cards floating on a  */
 /* warm stone ground; surfaces carry the icon set's leaf corner (large radius  */
 /* top-left/bottom-right, tight on the other two); one gold for "active" and   */
 /* the primary action. Spec: the "JettsTUI Desktop Rice" design canvas.        */
@@ -2555,4 +2555,157 @@ code {
 :root[data-jettstui-theme='ivory'] [data-slot='file-tree-pane'] [aria-selected='true'] {
   color: var(--theme-midground);
   font-weight: 600;
+}
+
+/* -------------------------------------------------------------------------- */
+/* Clay skin — the default look. Flat warm neutrals: a tinted sidebar beside   */
+/* one uninterrupted page, no card chrome around panes. Serif only for page    */
+/* titles, the primary action in ink, blue for focus, clay for "working".      */
+/* -------------------------------------------------------------------------- */
+:root[data-jettstui-theme='clay'] {
+  --clay-page: #faf9f5;
+  --clay-side: #f5f4ed;
+  --clay-card: #ffffff;
+  --clay-fill: #f0eee6;
+  --clay-active: #e8e6dc;
+  --clay-line: rgb(31 30 29 / 0.14);
+  --clay-accent: #d97757;
+
+  --theme-neutral-chrome: var(--clay-page);
+  --theme-neutral-sidebar: var(--clay-side);
+  --theme-neutral-card: var(--clay-page);
+  --theme-fill-primary-accent-mix: 0%;
+  --theme-fill-secondary-accent-mix: 0%;
+  --theme-fill-tertiary-accent-mix: 0%;
+  --theme-fill-quaternary-accent-mix: 0%;
+  --theme-fill-quinary-accent-mix: 0%;
+  --theme-stroke-primary-accent-mix: 0%;
+  --theme-stroke-secondary-accent-mix: 0%;
+  --theme-stroke-tertiary-accent-mix: 0%;
+  --theme-stroke-quaternary-accent-mix: 0%;
+  --theme-row-hover-accent-mix: 0%;
+  --theme-row-active-accent-mix: 0%;
+  --theme-control-hover-accent-mix: 0%;
+  --theme-control-active-accent-mix: 0%;
+
+  --ui-bg-chrome: var(--clay-page);
+  --ui-bg-sidebar: var(--clay-side);
+  --ui-bg-editor: var(--clay-page);
+  --ui-bg-elevated: var(--clay-card);
+  --ui-chat-surface-background: var(--clay-page);
+  --ui-editor-surface-background: var(--clay-page);
+  --ui-chat-bubble-background: var(--dt-user-bubble);
+
+  --scrollbar-tint: var(--ui-base);
+  --radius-scalar: 0.8;
+  --composer-radius: 18px;
+  --composer-width: 47.5rem;
+  --dt-letter-spacing: 0;
+
+  --elevation-float: 0 0 0 1px var(--clay-line), 0 12px 32px -12px rgb(31 30 29 / 0.22);
+  --elevation-composer: 0 0 0 1px var(--clay-line), 0 4px 20px -8px rgb(31 30 29 / 0.1);
+}
+
+:root[data-jettstui-theme='clay'].dark {
+  --clay-page: #262624;
+  --clay-side: #1f1e1d;
+  --clay-card: #30302e;
+  --clay-fill: #3d3d3a;
+  --clay-active: #3a3936;
+  --clay-line: rgb(222 220 209 / 0.14);
+
+  --elevation-float: 0 0 0 1px var(--clay-line), 0 16px 40px -12px rgb(0 0 0 / 0.6);
+  --elevation-composer: 0 0 0 1px var(--clay-line), 0 4px 20px -8px rgb(0 0 0 / 0.4);
+}
+
+/* The sidebar tint runs up through the title bar; the rest is page. */
+:root[data-jettstui-theme='clay'] [data-slot='titlebar'] {
+  background: linear-gradient(to right, var(--clay-side) var(--workspace-left, 0px), var(--clay-page) 0);
+}
+
+:root[data-jettstui-theme='clay'] [data-slot='chat-backdrop'],
+:root[data-jettstui-theme='clay'] .arc-row::before {
+  display: none;
+}
+
+:root[data-jettstui-theme='clay'] [data-slot='page-title'] {
+  font-family: 'Source Serif 4', Georgia, 'Times New Roman', serif;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+/* Sidebar */
+:root[data-jettstui-theme='clay'] [data-region='nav'] [data-sidebar='menu-button'],
+:root[data-jettstui-theme='clay'] [data-slot='session-row'] {
+  border-radius: 8px;
+  font-size: 0.8125rem;
+}
+
+:root[data-jettstui-theme='clay'] [data-slot='session-row'][data-selected='true'] {
+  background: var(--clay-active);
+  box-shadow: none;
+}
+
+:root[data-jettstui-theme='clay'] [data-slot='nav-mode'] {
+  background: var(--clay-active);
+}
+
+:root[data-jettstui-theme='clay'] [data-slot='panel-label'] {
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--ui-text-tertiary);
+}
+
+/* Composer: a white card with an ink send button. */
+:root[data-jettstui-theme='clay'] [data-slot='composer-surface'] {
+  border-radius: var(--composer-radius) !important;
+  background: var(--clay-card);
+}
+
+:root[data-jettstui-theme='clay'] [data-slot='composer-primary'] {
+  border-radius: 10px;
+  background: var(--theme-primary);
+  color: var(--dt-primary-foreground);
+}
+
+:root[data-jettstui-theme='clay'] [data-slot='composer-primary']:disabled {
+  background: var(--clay-active);
+  color: var(--ui-text-tertiary);
+}
+
+/* Transcript: what you said sits on the right, sized to its text. */
+:root[data-jettstui-theme='clay'] .composer-human-message {
+  width: fit-content;
+  max-width: min(100%, 36rem);
+  margin-left: auto;
+  border-color: transparent !important;
+  border-radius: 14px;
+  background: var(--dt-user-bubble);
+  padding: 0.625rem 0.875rem;
+}
+
+:root[data-jettstui-theme='clay'] [data-slot='code-card'],
+:root[data-jettstui-theme='clay'] [data-slot='file-diff-panel'],
+:root[data-jettstui-theme='clay'] [data-slot='aui_artifact-card'] {
+  border-radius: 12px;
+}
+
+/* Floating surfaces */
+:root[data-jettstui-theme='clay'] [data-overlay-surface] > div,
+:root[data-jettstui-theme='clay'] [data-slot='dialog-content'] {
+  border-radius: 18px;
+}
+
+:root[data-jettstui-theme='clay'] [data-slot='dropdown-menu-content'],
+:root[data-jettstui-theme='clay'] [data-slot='context-menu-content'],
+:root[data-jettstui-theme='clay'] [data-slot='popover-content'],
+:root[data-jettstui-theme='clay'] [data-slot='select-content'] {
+  border-radius: 12px;
+}
+
+:root[data-jettstui-theme='clay'] [data-slot='statusbar'] {
+  border-top-color: transparent;
+  background: var(--clay-page);
 }

@@ -504,6 +504,7 @@ def brain_status(vault_path: str | os.PathLike[str] | None = None) -> dict[str, 
         "vault": str(vault),
         "initialized": bool(manifest.get("schema_version")),
         "schema_version": manifest.get("schema_version"),
+        "project": manifest.get("project"),
         "notes": len(markdown),
         "inbox_items": inbox_items,
         "obsidian_cli": shutil.which("obsidian") is not None,
@@ -533,6 +534,171 @@ def brain_doctor(vault_path: str | os.PathLike[str] | None = None) -> dict[str, 
         "unresolved_links": sorted(unresolved),
         "ok": not missing and not unresolved,
     }
+
+
+# ---------------------------------------------------------------------------
+# Note browsing and editing (desktop Brain page)
+# ---------------------------------------------------------------------------
+
+MAX_NOTE_BYTES = 1_000_000
+# shortcut: reads every note per search/backlink lookup, index them if a vault outgrows this cap
+MAX_LISTED_NOTES = 5000
+MAX_SEARCH_HITS = 100
+
+
+class NoteConflictError(Exception):
+    """The note on disk is not the version the caller edited."""
+
+
+def _note_files(vault: Path) -> list[Path]:
+    """Markdown notes in the vault, hidden folders (.obsidian, .git) excluded."""
+    found: list[Path] = []
+    for root, dirs, names in os.walk(vault):
+        dirs[:] = sorted(d for d in dirs if not d.startswith("."))
+        found.extend(Path(root) / name for name in sorted(names) if name.lower().endswith(".md"))
+        if len(found) >= MAX_LISTED_NOTES:
+            break
+    return found[:MAX_LISTED_NOTES]
+
+
+def _note_path(vault: Path, rel: str) -> Path:
+    """Resolve a vault-relative note path, refusing anything outside the vault."""
+    parts = Path((rel or "").strip().replace("\\", "/")).parts
+    if not parts or any(part.startswith(".") for part in parts):
+        raise ValueError("Invalid note path")
+    if any(char in part for part in parts for char in '<>:"|?*\0'):
+        raise ValueError("Note names cannot contain < > : \" | ? *")
+    root = vault.resolve()
+    path = root.joinpath(*parts).resolve()
+    if path.suffix.lower() != ".md" or not path.is_relative_to(root):
+        raise ValueError("Invalid note path")
+    return path
+
+
+def _read_text(path: Path) -> str:
+    # Bytes, not text mode: the content hash must match what is on disk and a
+    # save must not rewrite the note's line endings.
+    return path.read_bytes().decode("utf-8", errors="replace")
+
+
+def list_notes(vault_path: str | os.PathLike[str] | None = None) -> list[dict[str, Any]]:
+    vault = resolve_vault_path(vault_path)
+    notes = []
+    for path in _note_files(vault):
+        try:
+            stat = path.stat()
+        except OSError:
+            continue
+        notes.append({
+            "path": path.relative_to(vault).as_posix(),
+            "modified": int(stat.st_mtime),
+            "size": stat.st_size,
+        })
+    return notes
+
+
+def _links_to(content: str, rel_no_ext: str, name: str) -> bool:
+    for target in _WIKILINK_RE.findall(content):
+        normalized = target.strip().replace("\\", "/").removesuffix(".md").casefold()
+        if normalized == rel_no_ext or ("/" not in normalized and normalized == name):
+            return True
+    return False
+
+
+def read_note(rel: str, vault_path: str | os.PathLike[str] | None = None) -> dict[str, Any]:
+    vault = resolve_vault_path(vault_path)
+    path = _note_path(vault, rel)
+    if not path.is_file():
+        raise FileNotFoundError(rel)
+    if path.stat().st_size > MAX_NOTE_BYTES:
+        raise ValueError("This note is too large to open here")
+    raw = path.read_bytes()
+    try:
+        content = raw.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise ValueError("This note is not UTF-8 text, so it cannot be edited here") from exc
+    root = vault.resolve()
+    own = path.relative_to(root)
+    rel_no_ext, name = own.with_suffix("").as_posix().casefold(), own.stem.casefold()
+    backlinks = []
+    for other in _note_files(root):
+        if other == path:
+            continue
+        try:
+            if _links_to(_read_text(other), rel_no_ext, name):
+                backlinks.append(other.relative_to(root).as_posix())
+        except OSError:
+            continue
+    return {
+        "path": own.as_posix(),
+        "content": content,
+        "hash": _sha256(content),
+        "modified": int(path.stat().st_mtime),
+        "backlinks": backlinks,
+    }
+
+
+def write_note(
+    rel: str,
+    content: str,
+    base_hash: str | None,
+    vault_path: str | os.PathLike[str] | None = None,
+) -> dict[str, Any]:
+    """Save a note. ``base_hash`` is the version edited, or None to create one.
+
+    Raises NoteConflictError rather than overwrite a change made elsewhere
+    (Obsidian, an agent, another window).
+    """
+    vault = resolve_vault_path(vault_path)
+    path = _note_path(vault, rel)
+    data = content.encode("utf-8")
+    if len(data) > MAX_NOTE_BYTES:
+        raise ValueError("This note is too large to save here")
+    if base_hash is None:
+        if path.exists():
+            raise NoteConflictError("A note with that name already exists")
+    elif not path.is_file():
+        raise NoteConflictError("This note was moved or deleted")
+    elif hashlib.sha256(path.read_bytes()).hexdigest() != base_hash:
+        raise NoteConflictError("This note changed on disk since you opened it")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    try:
+        temp.write_bytes(data)
+        os.replace(temp, path)
+    finally:
+        temp.unlink(missing_ok=True)
+    return {
+        "path": path.relative_to(vault.resolve()).as_posix(),
+        "hash": hashlib.sha256(data).hexdigest(),
+        "modified": int(path.stat().st_mtime),
+    }
+
+
+def search_notes(query: str, vault_path: str | os.PathLike[str] | None = None) -> list[dict[str, Any]]:
+    """Case-insensitive text search: one hit per note, name matches first."""
+    needle = query.strip().casefold()
+    if not needle:
+        return []
+    vault = resolve_vault_path(vault_path)
+    named: list[dict[str, Any]] = []
+    inside: list[dict[str, Any]] = []
+    for path in _note_files(vault):
+        rel = path.relative_to(vault).as_posix()
+        if needle in rel.casefold():
+            named.append({"path": rel, "line": None, "text": ""})
+            continue
+        try:
+            if path.stat().st_size > MAX_NOTE_BYTES:
+                continue
+            lines = _read_text(path).splitlines()
+        except OSError:
+            continue
+        for number, line in enumerate(lines, 1):
+            if needle in line.casefold():
+                inside.append({"path": rel, "line": number, "text": line.strip()[:200]})
+                break
+    return (named + inside)[:MAX_SEARCH_HITS]
 
 
 def build_maintenance_prompt(action: str, vault_path: str | os.PathLike[str] | None = None, *, project_path: str | os.PathLike[str] | None = None) -> str:

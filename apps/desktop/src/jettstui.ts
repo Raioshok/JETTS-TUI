@@ -9,6 +9,13 @@ import type {
   AutomationBlueprint,
   AuxiliaryModelsResponse,
   BackendUpdateCheckResponse,
+  BoardResponse,
+  BoardTask,
+  BoardTaskDetail,
+  BrainCheck,
+  BrainNote,
+  BrainSearchHit,
+  BrainStatus,
   ComputerUseStatus,
   ConfigSchemaResponse,
   CronDeliveryTarget,
@@ -889,12 +896,14 @@ export function validateProviderCredential(
 
 export function getCustomEndpoints(): Promise<CustomEndpointsResponse> {
   return window.jettstuiDesktop.api<CustomEndpointsResponse>({
+    ...profileScoped(),
     path: '/api/providers/custom-endpoints'
   })
 }
 
 export function saveCustomEndpoint(endpoint: CustomEndpointUpdate): Promise<CustomEndpointsResponse> {
   return window.jettstuiDesktop.api<CustomEndpointsResponse>({
+    ...profileScoped(),
     path: '/api/providers/custom-endpoints',
     method: 'POST',
     body: endpoint
@@ -903,6 +912,7 @@ export function saveCustomEndpoint(endpoint: CustomEndpointUpdate): Promise<Cust
 
 export function validateCustomEndpoint(endpoint: CustomEndpointUpdate): Promise<CustomEndpointValidationResponse> {
   return window.jettstuiDesktop.api<CustomEndpointValidationResponse>({
+    ...profileScoped(),
     path: '/api/providers/custom-endpoints/validate',
     method: 'POST',
     body: endpoint
@@ -911,6 +921,7 @@ export function validateCustomEndpoint(endpoint: CustomEndpointUpdate): Promise<
 
 export function activateCustomEndpoint(id: string): Promise<{ ok: boolean; provider: string; model: string }> {
   return window.jettstuiDesktop.api<{ ok: boolean; provider: string; model: string }>({
+    ...profileScoped(),
     path: `/api/providers/custom-endpoints/${encodeURIComponent(id)}/activate`,
     method: 'POST'
   })
@@ -918,6 +929,7 @@ export function activateCustomEndpoint(id: string): Promise<{ ok: boolean; provi
 
 export function deleteCustomEndpoint(id: string): Promise<CustomEndpointsResponse> {
   return window.jettstuiDesktop.api<CustomEndpointsResponse>({
+    ...profileScoped(),
     path: `/api/providers/custom-endpoints/${encodeURIComponent(id)}`,
     method: 'DELETE'
   })
@@ -1265,6 +1277,7 @@ export function grantComputerUsePermissions(): Promise<ActionResponse> {
 
 export function getMessagingPlatforms(): Promise<MessagingPlatformsResponse> {
   return window.jettstuiDesktop.api<MessagingPlatformsResponse>({
+    ...profileScoped(),
     path: '/api/messaging/platforms'
   })
 }
@@ -1274,6 +1287,7 @@ export function updateMessagingPlatform(
   body: MessagingPlatformUpdate
 ): Promise<{ ok: boolean; platform: string }> {
   return window.jettstuiDesktop.api<{ ok: boolean; platform: string }>({
+    ...profileScoped(),
     path: `/api/messaging/platforms/${encodeURIComponent(platformId)}`,
     method: 'PUT',
     body
@@ -1282,10 +1296,46 @@ export function updateMessagingPlatform(
 
 export function testMessagingPlatform(platformId: string): Promise<MessagingPlatformTestResponse> {
   return window.jettstuiDesktop.api<MessagingPlatformTestResponse>({
+    ...profileScoped(),
     path: `/api/messaging/platforms/${encodeURIComponent(platformId)}/test`,
     method: 'POST'
   })
 }
+
+// -- Brain (Markdown vault) and Board (kanban) --------------------------------
+
+type ApiMethod = 'DELETE' | 'PATCH' | 'POST' | 'PUT'
+
+function scopedApi<T>(path: string, method?: ApiMethod, body?: unknown): Promise<T> {
+  return window.jettstuiDesktop.api<T>({ ...profileScoped(), body, method, path })
+}
+
+export const getBrain = () => scopedApi<BrainStatus>('/api/brain')
+export const setupBrain = (body: { project?: string; vault?: string }) =>
+  scopedApi<{ created: number; vault: string }>('/api/brain/setup', 'POST', body)
+export const getBrainNote = (path: string) => scopedApi<BrainNote>(`/api/brain/note?path=${encodeURIComponent(path)}`)
+/** `base_hash` is the version that was edited; null creates the note. A 409
+ *  means the note changed elsewhere and nothing was written. */
+export const saveBrainNote = (body: { base_hash: null | string; content: string; path: string }) =>
+  scopedApi<Pick<BrainNote, 'hash' | 'modified' | 'path'>>('/api/brain/note', 'PUT', body)
+export const searchBrain = (query: string) =>
+  scopedApi<{ results: BrainSearchHit[] }>(`/api/brain/search?q=${encodeURIComponent(query)}`)
+export const captureToBrain = (text: string) => scopedApi<{ ok: boolean }>('/api/brain/capture', 'POST', { text })
+export const checkBrain = () => scopedApi<BrainCheck>('/api/brain/check')
+export const openBrainInObsidian = () => scopedApi<{ ok: boolean }>('/api/brain/open', 'POST')
+export const getBrainPrompt = (action: 'improve' | 'sync', project: string) =>
+  scopedApi<{ prompt: string }>(`/api/brain/prompt?action=${action}&project=${encodeURIComponent(project)}`)
+
+const BOARD_API = '/api/plugins/kanban'
+
+export const getBoard = () => scopedApi<BoardResponse>(`${BOARD_API}/board`)
+export const getBoardTask = (id: string) => scopedApi<BoardTaskDetail>(`${BOARD_API}/tasks/${encodeURIComponent(id)}`)
+export const createBoardTask = (body: { assignee?: string; body?: string; title: string }) =>
+  scopedApi<{ task: BoardTask; warning?: string }>(`${BOARD_API}/tasks`, 'POST', body)
+export const updateBoardTask = (id: string, body: { assignee?: string; status?: string }) =>
+  scopedApi<{ task: BoardTask }>(`${BOARD_API}/tasks/${encodeURIComponent(id)}`, 'PATCH', body)
+export const commentOnBoardTask = (id: string, body: string) =>
+  scopedApi<{ ok: boolean }>(`${BOARD_API}/tasks/${encodeURIComponent(id)}/comments`, 'POST', { author: 'user', body })
 
 // -- Webhooks (subscription CRUD) --------------------------------------------
 // The webhook receiver is its own gateway platform; subscriptions live in a
@@ -1851,15 +1901,26 @@ export function runCurator(): Promise<ActionResponse> {
 // ---------------------------------------------------------------------------
 
 export function runDoctor(): Promise<ActionResponse> {
-  return window.jettstuiDesktop.api<ActionResponse>({ path: '/api/ops/doctor', method: 'POST', body: {} })
+  return window.jettstuiDesktop.api<ActionResponse>({
+    ...profileScoped(),
+    path: '/api/ops/doctor',
+    method: 'POST',
+    body: {}
+  })
 }
 
 export function runSecurityAudit(): Promise<ActionResponse> {
-  return window.jettstuiDesktop.api<ActionResponse>({ path: '/api/ops/security-audit', method: 'POST', body: {} })
+  return window.jettstuiDesktop.api<ActionResponse>({
+    ...profileScoped(),
+    path: '/api/ops/security-audit',
+    method: 'POST',
+    body: {}
+  })
 }
 
 export function runBackup(): Promise<ActionResponse & { archive?: string }> {
   return window.jettstuiDesktop.api<ActionResponse & { archive?: string }>({
+    ...profileScoped(),
     path: '/api/ops/backup',
     method: 'POST',
     body: {}
@@ -1868,6 +1929,7 @@ export function runBackup(): Promise<ActionResponse & { archive?: string }> {
 
 export function runDebugShare(): Promise<DebugShareResponse> {
   return window.jettstuiDesktop.api<DebugShareResponse>({
+    ...profileScoped(),
     path: '/api/ops/debug-share',
     method: 'POST',
     body: {},

@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { useI18n } from '@/i18n'
 import { getElevenLabsVoices, getJettsTUIConfigSchema, saveJettsTUIConfig } from '@/jettstui'
+import { configChanges } from '@/lib/config-changes'
 import { notifyError } from '@/store/notifications'
 import type { JettsTUIConfigRecord } from '@/types/jettstui'
 
@@ -46,11 +47,14 @@ export function VoiceProviderFields({ section, providerKey }: { section: 'tts' |
   // config-settings.tsx's autosave loop.
   const [config, setConfig] = useState<JettsTUIConfigRecord | null>(null)
   const seeded = useRef(false)
+  const savedRef = useRef<JettsTUIConfigRecord>({})
+  const flushRef = useRef<(() => void) | null>(null)
 
   // eslint-disable-next-line no-restricted-syntax -- one-shot config seed flag, not an atom mirror
   useEffect(() => {
     if (loadedConfig && !seeded.current) {
       seeded.current = true
+      savedRef.current = loadedConfig
       setConfig(loadedConfig)
     }
   }, [loadedConfig])
@@ -58,20 +62,32 @@ export function VoiceProviderFields({ section, providerKey }: { section: 'tts' |
   const saveVersionRef = useRef(0)
   const [saveVersion, setSaveVersion] = useState(0)
 
+  // eslint-disable-next-line no-restricted-syntax -- pending-save handle, not an atom mirror
   useEffect(() => {
     if (!config || saveVersion === 0) {
       return
     }
 
-    const timeout = window.setTimeout(() => {
-      void saveJettsTUIConfig(config)
-        .then(() => setJettsTUIConfigCache(config))
+    const save = () => {
+      flushRef.current = null
+
+      void saveJettsTUIConfig(configChanges(savedRef.current, config))
+        .then(() => {
+          savedRef.current = config
+          setJettsTUIConfigCache(config)
+        })
         .catch(err => notifyError(err, t.settings.config.autosaveFailed))
-    }, 550)
+    }
+
+    flushRef.current = save
+    const timeout = window.setTimeout(save, 550)
 
     return () => window.clearTimeout(timeout)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- copy is stable; avoid re-scheduling autosave on locale change
   }, [config, saveVersion])
+
+  // Leaving within the debounce must not drop the last edit.
+  useEffect(() => () => flushRef.current?.(), [])
 
   // ElevenLabs cloned/library voices from the live account, when available —
   // mirrors the Settings → Voice dynamic voice list.

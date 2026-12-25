@@ -19,6 +19,9 @@ vi.mock('@/store/windows', () => ({
 }))
 
 vi.mock('./routes', () => ({
+  appViewForPath: (path: string) => path.slice(1),
+  isOverlayView: (view: string) => view === 'settings',
+  NEW_CHAT_ROUTE: '/',
   $workspaceIsPage: { get: () => workspaceIsPageGet() },
   sessionRoute: (id: string) => `/c/${encodeURIComponent(id)}`
 }))
@@ -58,6 +61,15 @@ describe('openSession', () => {
     expect(focusOpenSession).toHaveBeenCalledWith('s1')
     expect(navigate).not.toHaveBeenCalled()
     expect(openSessionTile).not.toHaveBeenCalled()
+  })
+
+  it('leaves Settings when the session is already open in its own tab', () => {
+    window.location.hash = '#/settings?tab=about'
+    focusOpenSession.mockReturnValue('tile')
+    openSession('s1', navigate)
+    window.location.hash = ''
+
+    expect(navigate).toHaveBeenCalledTimes(1)
   })
 
   it('in-place focuses main when already selected and not on a page', () => {

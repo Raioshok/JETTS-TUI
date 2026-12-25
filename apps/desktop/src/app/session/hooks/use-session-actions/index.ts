@@ -71,8 +71,8 @@ import { broadcastSessionsChanged } from '@/store/session-sync'
 import { isWatchWindow } from '@/store/windows'
 import type { SessionCreateResponse, SessionMessage, SessionResumeResponse, UsageStats } from '@/types/jettstui'
 
-import { navigateToWorkspacePage, NEW_CHAT_ROUTE, sessionRoute, SETTINGS_ROUTE } from '../../../routes'
-import type { ClientSessionState, SidebarNavItem } from '../../../types'
+import { NEW_CHAT_ROUTE, sessionRoute, SETTINGS_ROUTE } from '../../../routes'
+import type { ClientSessionState } from '../../../types'
 import { sessionContextDrift } from '../session-context-drift'
 
 import {
@@ -309,6 +309,9 @@ export function useSessionActions({
 
       if (!preserveRoute) {
         navigate(NEW_CHAT_ROUTE, { replace: replaceRoute })
+        // Already on a blank draft behind another tab: neither the route nor the
+        // selection changes, so nothing else would bring it forward.
+        revealTreePane('workspace')
       }
 
       setActiveSessionId(null)
@@ -463,21 +466,6 @@ export function useSessionActions({
       selectedStoredSessionIdRef,
       updateSessionState
     ]
-  )
-
-  const selectSidebarItem = useCallback(
-    (item: SidebarNavItem) => {
-      if (item.action === 'new-session') {
-        startFreshSessionDraft()
-
-        return
-      }
-
-      if (item.route) {
-        navigateToWorkspacePage(navigate, item.route)
-      }
-    },
-    [navigate, startFreshSessionDraft]
   )
 
   /** Create a fresh session and open it as a tile — leaves the primary chat alone.
@@ -1474,7 +1462,6 @@ export function useSessionActions({
     openSettings,
     removeSession,
     resumeSession,
-    selectSidebarItem,
     startFreshSessionDraft
   }
 }

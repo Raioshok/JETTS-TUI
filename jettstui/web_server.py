@@ -13632,6 +13632,115 @@ def _webhook_route_summary(name: str, route: Dict[str, Any], base_url: str) -> D
     }
 
 
+# ---------------------------------------------------------------------------
+# Brain (Obsidian-style Markdown vault): see jettstui/brain.py. Sync handlers on
+# purpose: they walk the vault, so FastAPI runs them off the event loop.
+# ---------------------------------------------------------------------------
+
+
+class BrainNoteWrite(BaseModel):
+    path: str
+    content: str
+    base_hash: Optional[str] = None
+
+
+class BrainCapture(BaseModel):
+    text: str
+
+
+class BrainSetup(BaseModel):
+    vault: Optional[str] = None
+    project: Optional[str] = None
+
+
+@app.get("/api/brain")
+def get_brain():
+    from jettstui import brain
+
+    status = brain.brain_status()
+    return {**status, "files": brain.list_notes() if status["initialized"] else []}
+
+
+@app.post("/api/brain/setup")
+def setup_brain_vault(body: BrainSetup):
+    from jettstui import brain
+
+    try:
+        result = brain.setup_brain(body.vault or None, project_path=body.project or None)
+    except (OSError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"ok": True, "vault": str(result.vault), "created": len(result.created)}
+
+
+@app.get("/api/brain/note")
+def get_brain_note(path: str):
+    from jettstui import brain
+
+    try:
+        return brain.read_note(path)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="Note not found") from exc
+    except (OSError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.put("/api/brain/note")
+def put_brain_note(body: BrainNoteWrite):
+    from jettstui import brain
+
+    try:
+        return brain.write_note(body.path, body.content, body.base_hash)
+    except brain.NoteConflictError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except (OSError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.get("/api/brain/search")
+def search_brain(q: str = ""):
+    from jettstui import brain
+
+    return {"results": brain.search_notes(q)}
+
+
+@app.post("/api/brain/capture")
+def capture_brain(body: BrainCapture):
+    from jettstui import brain
+
+    try:
+        brain.capture(body.text)
+    except (OSError, ValueError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"ok": True}
+
+
+@app.get("/api/brain/check")
+def check_brain():
+    from jettstui import brain
+
+    return brain.brain_doctor()
+
+
+@app.get("/api/brain/prompt")
+def get_brain_prompt(action: str, project: Optional[str] = None):
+    from jettstui import brain
+
+    if action not in {"sync", "improve"}:
+        raise HTTPException(status_code=400, detail="Unknown brain action")
+    return {"prompt": brain.build_maintenance_prompt(action, project_path=project or None)}
+
+
+@app.post("/api/brain/open")
+def open_brain():
+    from jettstui import brain
+
+    try:
+        brain.open_dashboard()
+    except (OSError, RuntimeError, subprocess.CalledProcessError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return {"ok": True}
+
+
 @app.get("/api/webhooks")
 async def list_webhooks():
     import jettstui.webhook as wh

@@ -21,11 +21,16 @@ export const STARMAP_ROUTE = '/starmap'
 export const ORCHESTRATOR_ROUTE = '/orchestrator'
 export const BOTS_ROUTE = '/bots'
 export const SPECS_ROUTE = '/specs'
+export const INBOX_ROUTE = '/inbox'
+export const BOARD_ROUTE = '/board'
+export const BRAIN_ROUTE = '/brain'
 
 export type AppView =
   | 'agents'
   | 'artifacts'
+  | 'board'
   | 'bots'
+  | 'brain'
   | 'chat'
   | 'command-center'
   | 'cron'
@@ -34,6 +39,7 @@ export type AppView =
   // so the sidebar kept a session highlighted and the titlebar kept the
   // session-title dropdown while a plugin page was showing.
   | 'extension'
+  | 'inbox'
   | 'messaging'
   | 'orchestrator'
   | 'profiles'
@@ -46,9 +52,12 @@ export type AppView =
 export type AppRouteId =
   | 'agents'
   | 'artifacts'
+  | 'board'
   | 'bots'
+  | 'brain'
   | 'command-center'
   | 'cron'
+  | 'inbox'
   | 'messaging'
   | 'new'
   | 'orchestrator'
@@ -76,6 +85,9 @@ export const APP_ROUTES = [
   { id: 'orchestrator', path: ORCHESTRATOR_ROUTE, view: 'orchestrator' },
   { id: 'bots', path: BOTS_ROUTE, view: 'bots' },
   { id: 'specs', path: SPECS_ROUTE, view: 'specs' },
+  { id: 'inbox', path: INBOX_ROUTE, view: 'inbox' },
+  { id: 'board', path: BOARD_ROUTE, view: 'board' },
+  { id: 'brain', path: BRAIN_ROUTE, view: 'brain' },
   { id: 'cron', path: CRON_ROUTE, view: 'cron' },
   { id: 'profiles', path: PROFILES_ROUTE, view: 'profiles' },
   { id: 'agents', path: AGENTS_ROUTE, view: 'agents' },
@@ -116,7 +128,7 @@ function isContributedPath(pathname: string): boolean {
 }
 
 // ── Contributed sidebar nav — the `sidebar.nav` registry area ────────────────
-// A DATA contribution adds a row to the sidebar's top nav (below Artifacts).
+// A DATA contribution adds a row to one of the sidebar's nav groups.
 // Pair with a ROUTES_AREA page: the row navigates to `path` and lights up
 // while the app is there.
 
@@ -126,23 +138,18 @@ export const SIDEBAR_NAV_AREA = 'sidebar.nav'
 export interface SidebarNavContribution {
   /** Codicon name, e.g. `'project'`. */
   codicon: string
+  /** Sidebar group to join; omitted or unknown lands in `build`. */
+  group?: 'automate' | 'build' | 'library' | 'system' | 'team'
   label: string
   /** Route to navigate to (usually a contributed page's path). */
   path: string
 }
 
 // Views that render as a full-screen modal card (OverlayView) over the shell.
-// While one is open the app's titlebar control clusters must hide so they don't
-// bleed over the overlay (they sit at a higher z-index than the overlay card).
-export const OVERLAY_VIEWS: ReadonlySet<AppView> = new Set([
-  'agents',
-  'command-center',
-  'cron',
-  'profiles',
-  'settings',
-  'starmap',
-  'webhooks'
-])
+// Only Settings: every feature is a page in the workspace, so opening one never
+// covers the app. While an overlay is open the titlebar control clusters hide so
+// they don't bleed over it (they sit at a higher z-index than the card).
+export const OVERLAY_VIEWS: ReadonlySet<AppView> = new Set(['settings'])
 
 export function isOverlayView(view: AppView): boolean {
   return OVERLAY_VIEWS.has(view)

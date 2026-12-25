@@ -4,6 +4,9 @@ import { SearchField } from '@/components/ui/search-field'
 import { ResponsiveTabs } from '@/components/ui/tab-dropdown'
 import { cn } from '@/lib/utils'
 
+import { PAGE_INSET_X, PAGE_MAX_W } from './layout-constants'
+import { PageHeader } from './page-header'
+
 // Tabs are data, not nodes: the shell owns their presentation so every page
 // gets the same behavior — a centered TextTab row on wide viewports that
 // collapses into a dropdown when the header can't fit both search and tabs.
@@ -14,8 +17,9 @@ export interface PageShellTab {
   meta?: string | number | null
 }
 
-interface PageSearchShellProps extends React.ComponentProps<'section'> {
+interface PageSearchShellProps extends Omit<React.ComponentProps<'section'>, 'title'> {
   children: ReactNode
+  title: string
   tabs?: PageShellTab[]
   activeTab?: string
   onTabChange?: (id: string) => void
@@ -65,6 +69,7 @@ export function PageSearchShell({
   searchValue,
   searchHidden = false,
   searchTrailingAction,
+  title,
   ...props
 }: PageSearchShellProps) {
   const hasTabs = (tabs?.length ?? 0) > 0
@@ -74,24 +79,10 @@ export function PageSearchShell({
       {...props}
       className={cn('flex h-full min-w-0 flex-col overflow-hidden bg-(--ui-chat-surface-background)', className)}
     >
-      {/*
-        Header lives in the page body, below the window chrome (the shell floats
-        traffic lights over the top titlebar-height strip, which the `pt` clears
-        and leaves draggable). Search left, tabs centered on the page via the
-        1fr/auto/1fr grid; the trailing 1fr keeps the center honest.
-      */}
-      {/*
-        IMPORTANT: do NOT put `-webkit-app-region: drag` on this header. It spans
-        full width over the band where the floating titlebar icon clusters live,
-        and an overlapping OS drag region eats their clicks at the compositor
-        level (pointer-events / no-drag carve-outs across separate stacking
-        contexts don't reliably fix it on macOS). The shell already supplies a
-        draggable titlebar strip that is `calc()`'d around the icon clusters
-        (see app-shell.tsx), so window dragging still works here.
-      */}
-      <div className="shrink-0">
+      <div className={cn('mx-auto w-full shrink-0', PAGE_MAX_W, PAGE_INSET_X)}>
+        <PageHeader className="pb-2 pt-6" title={title} />
         {(hasTabs || !searchHidden) && (
-          <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2.5 px-3 pb-1.5 pt-[calc(var(--titlebar-height)+0.25rem)]">
+          <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2.5 pb-1.5 pt-1">
             <div className="flex min-w-0 items-center justify-start">
               {!searchHidden && (
                 <SearchField
@@ -107,9 +98,12 @@ export function PageSearchShell({
             <div className="flex min-w-0 items-center justify-end">{searchTrailingAction}</div>
           </div>
         )}
-        {filters ? <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-3 pb-2">{filters}</div> : null}
+        {filters ? <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pb-2">{filters}</div> : null}
       </div>
-      <div className="min-h-0 flex-1 overflow-hidden bg-(--ui-chat-surface-background)">{children}</div>
+      <div className={cn('mx-auto min-h-0 w-full flex-1 overflow-hidden', PAGE_MAX_W, PAGE_INSET_X)}>
+        {/* Lists pad their own rows; pull them back onto the title's edge. */}
+        <div className="-mx-1.5 h-full">{children}</div>
+      </div>
     </section>
   )
 }

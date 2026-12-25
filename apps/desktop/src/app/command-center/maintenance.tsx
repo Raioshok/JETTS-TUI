@@ -59,10 +59,13 @@ export function MaintenancePanel() {
   const [actionName, setActionName] = useState<null | string>(null)
   const [actionStatus, setActionStatus] = useState<ActionStatusResponse | null>(null)
   const [curator, setCurator] = useState<CuratorStatusResponse | null>(null)
+  const [curatorError, setCuratorError] = useState('')
   const [curatorBusy, setCuratorBusy] = useState(false)
   const [memory, setMemory] = useState<MemoryStatusResponse | null>(null)
+  const [memoryError, setMemoryError] = useState('')
   const [memoryBusy, setMemoryBusy] = useState(false)
   const [share, setShare] = useState<DebugShareResponse | null>(null)
+  const [confirmShare, setConfirmShare] = useState(false)
   const [sharing, setSharing] = useState(false)
   const [error, setError] = useState('')
 
@@ -76,10 +79,10 @@ export function MaintenancePanel() {
 
     getCuratorStatus()
       .then(next => !cancelled && setCurator(next))
-      .catch(() => {})
+      .catch(err => !cancelled && setCuratorError(errorText(err)))
     getMemoryStatus()
       .then(next => !cancelled && setMemory(next))
-      .catch(() => {})
+      .catch(err => !cancelled && setMemoryError(errorText(err)))
 
     return () => void (cancelled = true)
   }, [])
@@ -225,7 +228,7 @@ export function MaintenancePanel() {
           description={mm.debugShareDesc}
           disabled={sharing}
           label={sharing ? mm.debugShareRunning : mm.debugShare}
-          onRun={() => void shareDebug()}
+          onRun={() => setConfirmShare(true)}
         />
 
         {share && Object.keys(share.urls).length > 0 && (
@@ -266,7 +269,9 @@ export function MaintenancePanel() {
 
       <section>
         <SectionLabel>{mm.curator}</SectionLabel>
-        {!curator ? (
+        {curatorError ? (
+          <LoadFailed error={curatorError} />
+        ) : !curator ? (
           <PageLoader className="min-h-16" label={mm.curator} />
         ) : (
           <div className="flex items-center justify-between gap-3 py-2">
@@ -312,7 +317,9 @@ export function MaintenancePanel() {
 
       <section>
         <SectionLabel>{mm.memoryData}</SectionLabel>
-        {!memory ? (
+        {memoryError ? (
+          <LoadFailed error={memoryError} />
+        ) : !memory ? (
           <PageLoader className="min-h-16" label={mm.memoryData} />
         ) : (
           <div>
@@ -341,6 +348,15 @@ export function MaintenancePanel() {
         )}
       </section>
       <ConfirmDialog
+        confirmLabel={mm.debugShare}
+        description={mm.debugShareConfirm}
+        dismissOnConfirm
+        onClose={() => setConfirmShare(false)}
+        onConfirm={() => void shareDebug()}
+        open={confirmShare}
+        title={mm.debugShare}
+      />
+      <ConfirmDialog
         destructive
         dismissOnConfirm
         onClose={() => setPendingMemoryReset(null)}
@@ -352,6 +368,10 @@ export function MaintenancePanel() {
       />
     </div>
   )
+}
+
+function LoadFailed({ error }: { error: string }) {
+  return <p className="py-2 text-[length:var(--conversation-caption-font-size)] text-destructive">{error}</p>
 }
 
 function SectionLabel({ children }: { children: string }) {

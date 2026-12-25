@@ -122,10 +122,11 @@ export function resetAllBindings(): void {
 // Other actions that already use `combo` (excluding `actionId` itself).
 export function conflictsFor(actionId: string, combo: string): string[] {
   const bindings = $bindings.get()
+  const key = canonicalizeCombo(combo)
 
   return allKeybindActions()
     .map(action => action.id)
-    .filter(id => id !== actionId && bindingsFor(id, bindings).includes(combo))
+    .filter(id => id !== actionId && bindingsFor(id, bindings).some(other => canonicalizeCombo(other) === key))
 }
 
 // ── Capture ─────────────────────────────────────────────────────────────────

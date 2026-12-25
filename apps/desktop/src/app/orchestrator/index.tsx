@@ -20,12 +20,15 @@ import {
 import { Switch } from '@/components/ui/switch'
 import { useI18n } from '@/i18n'
 import { requestModelOptions } from '@/lib/model-options'
+import { cn } from '@/lib/utils'
 import { notifyError } from '@/store/notifications'
 import { $activeGatewayProfile } from '@/store/profile'
 import { $gatewayState } from '@/store/session'
 import type { ModelOptionProvider } from '@/types/jettstui'
 
 import { useGatewayRequest } from '../gateway/hooks/use-gateway-request'
+import { PAGE_INSET_X, PAGE_MAX_W } from '../layout-constants'
+import { PageHeader } from '../page-header'
 
 import {
   AUTO_CHOICE,
@@ -137,18 +140,18 @@ export function OrchestratorView(props: React.ComponentProps<'section'>) {
       data-testid="orchestrator-view"
     >
       <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
-        <div className="mx-auto grid w-full max-w-6xl gap-4 px-4 pb-8 pt-[calc(var(--titlebar-height,34px)+0.75rem)] sm:px-6">
-          <header className="flex flex-wrap items-end justify-between gap-4">
-            <div className="grid max-w-2xl gap-1">
-              <h1 className="text-xl font-semibold tracking-tight text-(--ui-text-primary)">{o.title}</h1>
-              <p className="text-sm leading-5 text-(--ui-text-secondary)">{o.subtitle}</p>
-            </div>
-            <SegmentedControl
-              onChange={setTab}
-              options={ORCHESTRATOR_TABS.map(id => ({ id, label: o.tabs[id] }))}
-              value={tab}
-            />
-          </header>
+        <div className={cn('mx-auto grid w-full gap-4 pb-8 pt-6', PAGE_MAX_W, PAGE_INSET_X)}>
+          <PageHeader
+            actions={
+              <SegmentedControl
+                onChange={setTab}
+                options={ORCHESTRATOR_TABS.map(id => ({ id, label: o.tabs[id] }))}
+                value={tab}
+              />
+            }
+            subtitle={o.subtitle}
+            title={o.title}
+          />
 
           {tab === 'runs' ? (
             <RunsPanel />

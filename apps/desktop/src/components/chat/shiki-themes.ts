@@ -90,6 +90,7 @@ export const IVORY_SYNTAX = {
 } as const
 
 const SKIN_SYNTAX: Record<string, { dark: SyntaxTheme; light: SyntaxTheme }> = {
+  clay: IVORY_SYNTAX,
   ivory: IVORY_SYNTAX
 }
 

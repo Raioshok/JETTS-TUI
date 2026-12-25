@@ -5,6 +5,8 @@
 // partial locales should use `defineLocale()` so missing desktop-only strings
 // fall back to English while new keys remain type-checked.
 
+import type { WorkspacePageStrings } from './workspace-pages'
+
 export type Locale = 'en' | 'zh' | 'zh-hant' | 'ja' | 'ar' | 'pt'
 
 export type ToolTitleKey =
@@ -48,7 +50,7 @@ interface AuxTaskCopy {
   hint: string
 }
 
-export interface Translations {
+export interface Translations extends WorkspacePageStrings {
   common: {
     apply: string
     back: string
@@ -230,6 +232,11 @@ export interface Translations {
   }
 
   titlebar: {
+    terminal: string
+    changes: string
+    files: string
+    flow: string
+    details: string
     back: string
     forward: string
     lightMode: string
@@ -1229,6 +1236,11 @@ export interface Translations {
   }
 
   commandCenter: {
+    usageFailed: string
+    statusFailed: string
+    deleteConfirm: (title: string) => string
+    updateConfirm: string
+    restartConfirm: string
     close: string
     paletteTitle: string
     back: string
@@ -1361,6 +1373,7 @@ export interface Translations {
     logLevel: string
     logSearchPlaceholder: string
     maintenance: {
+      debugShareConfirm: string
       runOps: string
       doctor: string
       doctorDesc: string
@@ -1736,6 +1749,8 @@ export interface Translations {
 
   sidebar: {
     nav: Record<string, string>
+    navGroups: { automate: string; build: string; library: string; system: string; team: string }
+    account: { editLayout: string; layout: string; profile: string; resetLayout: string }
     searchAria: string
     searchPlaceholder: string
     clearSearch: string
@@ -1836,6 +1851,9 @@ export interface Translations {
       tokensCached: string
     }
     row: {
+      statusNeedsYou: string
+      statusWorking: string
+      statusDone: string
       pin: string
       unpin: string
       copyId: string

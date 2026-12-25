@@ -1,7 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { SidebarNavItem } from '../types'
-
 import { latestChatActions, latestSidebarActions } from './latest-actions'
 import type { ChatActions, SidebarActions } from './types'
 
@@ -41,7 +39,6 @@ function makeSidebarActions(): SidebarActions {
     onLoadMoreProfileSessions: vi.fn(),
     onLoadMoreSessions: vi.fn(),
     onManageCronJob: vi.fn(),
-    onNavigate: vi.fn(),
     onNewSessionInWorkspace: vi.fn(),
     onNewSessionSplit: vi.fn(),
     onResumeSession: vi.fn(),
@@ -65,18 +62,17 @@ describe('latestActions adapters', () => {
   })
 
   it('dereferences the latest sidebar handler from a stable actions object', () => {
-    const staleNavigate = vi.fn()
-    const latestNavigate = vi.fn()
-    const item = { id: 'settings', icon: vi.fn(), label: 'Settings', route: '/settings' } satisfies SidebarNavItem
+    const staleResume = vi.fn()
+    const latestResume = vi.fn()
     const actions = makeSidebarActions()
-    actions.onNavigate = staleNavigate
+    actions.onResumeSession = staleResume
     const adapted = latestSidebarActions(actions)
 
-    actions.onNavigate = latestNavigate
-    adapted.onNavigate(item)
+    actions.onResumeSession = latestResume
+    adapted.onResumeSession('session-1')
 
-    expect(staleNavigate).not.toHaveBeenCalled()
-    expect(latestNavigate).toHaveBeenCalledWith(item)
+    expect(staleResume).not.toHaveBeenCalled()
+    expect(latestResume).toHaveBeenCalledWith('session-1')
   })
 
   // An absent optional handler must stay absent through the adapter. Children

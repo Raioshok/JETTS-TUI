@@ -8,7 +8,7 @@ import { arraysEqual, insertUniqueId, readKey } from '@/lib/storage'
 
 import { $paneStates, ensurePaneRegistered, setPaneOpen, setPaneWidthOverride, togglePane } from './panes'
 
-export const SIDEBAR_DEFAULT_WIDTH = 224
+export const SIDEBAR_DEFAULT_WIDTH = 264
 export const SIDEBAR_MAX_WIDTH = 360
 // Open at the same width as the sessions sidebar so the two rails match, but
 // allow shrinking well below that (~30% under the old 14rem floor) for users who
@@ -250,12 +250,14 @@ export function setSidebarWidth(width: number) {
 // docked `open` flag renders a 0px track invisibly. Centralised here so every
 // caller (titlebar, keybinds, session-search, reveal-file) inherits it instead
 // of re-deriving the narrow branch. Returns true when it handled the intent.
-function revealNarrowPane(id: string, mode: 'close' | 'open' | 'toggle'): boolean {
+export function revealNarrowPane(id: string, mode: 'close' | 'open' | 'toggle'): boolean {
   if (typeof window === 'undefined' || !matchesQuery(SIDEBAR_COLLAPSE_MEDIA_QUERY)) {
     return false
   }
 
-  window.dispatchEvent(new CustomEvent(PANE_TOGGLE_REVEAL_EVENT, { detail: { id, mode } }))
+  // Next task: a pane whose own switch just flipped on is still filtered out of
+  // the overlay's list until it re-renders, so an immediate event is dropped.
+  window.setTimeout(() => window.dispatchEvent(new CustomEvent(PANE_TOGGLE_REVEAL_EVENT, { detail: { id, mode } })), 0)
 
   return true
 }
@@ -272,7 +274,11 @@ export function toggleSidebarOpen() {
 }
 
 export function toggleFileBrowserOpen() {
-  if (!revealNarrowPane(FILE_BROWSER_PANE_ID, 'toggle')) {
+  // A closed file tree is hidden from the narrow overlay too, so its switch has
+  // to be on before there is anything to slide in.
+  if (!$fileBrowserOpen.get()) {
+    setFileBrowserOpen(true)
+  } else if (!revealNarrowPane(FILE_BROWSER_PANE_ID, 'toggle')) {
     togglePane(FILE_BROWSER_PANE_ID)
   }
 }

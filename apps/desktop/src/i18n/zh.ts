@@ -1,8 +1,11 @@
 import { defineFieldCopy } from '@/app/settings/field-copy'
 
 import type { Translations } from './types'
+import { workspacePages } from './workspace-pages'
 
 export const zh: Translations = {
+  ...workspacePages.zh,
+
   common: {
     apply: '应用',
     back: '返回',
@@ -183,6 +186,11 @@ export const zh: Translations = {
   },
 
   titlebar: {
+    terminal: '终端',
+    changes: '更改',
+    files: '文件',
+    flow: '流程',
+    details: '会话详情',
     back: '后退',
     forward: '前进',
     lightMode: '浅色模式',
@@ -1604,6 +1612,11 @@ export const zh: Translations = {
   },
 
   commandCenter: {
+    usageFailed: '无法加载用量',
+    statusFailed: '无法加载状态',
+    deleteConfirm: title => `删除“${title}”？此操作无法撤销。`,
+    updateConfirm: '将安装最新版本并重启后端，正在运行的会话会停止。',
+    restartConfirm: '网关重启期间，消息平台会短暂断开。',
     close: '关闭命令中心',
     paletteTitle: '命令面板',
     back: '返回',
@@ -1751,6 +1764,7 @@ export const zh: Translations = {
     logLevel: '级别',
     logSearchPlaceholder: '筛选日志行…',
     maintenance: {
+      debugShareConfirm: '这会把你的日志和系统信息上传到一个公开链接。',
       runOps: '诊断',
       doctor: '运行体检',
       doctorDesc: '检查安装、配置与提供方的健康状态',
@@ -2269,7 +2283,31 @@ export const zh: Translations = {
       artifacts: '产物',
       orchestrator: '编排器',
       bots: 'Bots',
-      specs: '规格'
+      specs: '规格',
+      inbox: '收件箱',
+      board: '看板',
+      brain: '大脑',
+      agents: '智能体树',
+      cron: '定时任务',
+      webhooks: 'Webhooks',
+      starmap: '记忆图谱',
+      usage: '用量',
+      'command-center': '命令中心',
+      profiles: '配置',
+      settings: '设置'
+    },
+    navGroups: {
+      build: '构建',
+      team: '团队',
+      automate: '自动化',
+      library: '资料库',
+      system: '系统'
+    },
+    account: {
+      profile: '配置',
+      layout: '布局',
+      editLayout: '编辑布局',
+      resetLayout: '重置布局'
     },
     searchAria: '搜索会话',
     searchPlaceholder: '搜索会话…',
@@ -2372,6 +2410,9 @@ export const zh: Translations = {
       tokensCached: '缓存 tokens'
     },
     row: {
+      statusNeedsYou: '需要你',
+      statusWorking: '工作中',
+      statusDone: '完成',
       pin: '置顶',
       unpin: '取消置顶',
       copyId: '复制 ID',

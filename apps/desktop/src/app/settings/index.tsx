@@ -22,8 +22,10 @@ import {
   Wrench,
   Zap
 } from '@/lib/icons'
-import { notifyError } from '@/store/notifications'
+import { notify, notifyError } from '@/store/notifications'
+import type { JettsTUIConfigRecord } from '@/types/jettstui'
 
+import { setJettsTUIConfigCache } from '../hooks/use-config-record'
 import { useRouteEnumParam } from '../hooks/use-route-enum-param'
 import { OverlayIconButton } from '../overlays/overlay-chrome'
 import { OverlayMain, OverlayNav, type OverlayNavGroup, OverlaySplitLayout } from '../overlays/overlay-split-layout'
@@ -123,11 +125,45 @@ export function SettingsView({ onClose, onConfigSaved, onMainModelChanged }: Set
     setConfirmResetOpen(true)
   }
 
+  // The open page edits a local draft, so it is remounted to show what was written.
+  const [configEpoch, setConfigEpoch] = useState(0)
+
+  const replaceConfig = async (config: JettsTUIConfigRecord) => {
+    await saveJettsTUIConfig(config)
+    setJettsTUIConfigCache(await getJettsTUIConfigRecord())
+    setConfigEpoch(epoch => epoch + 1)
+    onConfigSaved?.()
+  }
+
+  const importConfig = async (file: File) => {
+    let config: unknown
+
+    try {
+      config = JSON.parse(await file.text())
+    } catch (err) {
+      notifyError(err, t.settings.config.invalidJson)
+
+      return
+    }
+
+    if (typeof config !== 'object' || config === null || Array.isArray(config)) {
+      notify({ kind: 'error', message: t.settings.config.invalidJson })
+
+      return
+    }
+
+    try {
+      await replaceConfig(config as JettsTUIConfigRecord)
+      notify({ kind: 'success', message: t.settings.config.imported })
+    } catch (err) {
+      notifyError(err, t.settings.config.autosaveFailed)
+    }
+  }
+
   const executeResetConfig = async () => {
     try {
-      await saveJettsTUIConfig(await getJettsTUIConfigDefaults())
+      await replaceConfig(await getJettsTUIConfigDefaults())
       triggerHaptic('success')
-      onConfigSaved?.()
     } catch (err) {
       notifyError(err, t.settings.resetFailed)
     }
@@ -292,7 +328,7 @@ export function SettingsView({ onClose, onConfigSaved, onMainModelChanged }: Set
           ) : activeView.startsWith('config:') ? (
             <ConfigSettings
               activeSectionId={activeView.slice('config:'.length)}
-              importInputRef={importInputRef}
+              key={configEpoch}
               onConfigSaved={onConfigSaved}
               onMainModelChanged={onMainModelChanged}
             />
@@ -315,6 +351,20 @@ export function SettingsView({ onClose, onConfigSaved, onMainModelChanged }: Set
           )}
         </OverlayMain>
       </OverlaySplitLayout>
+      <input
+        accept=".json,application/json"
+        className="hidden"
+        onChange={event => {
+          const file = event.target.files?.[0]
+          event.target.value = ''
+
+          if (file) {
+            void importConfig(file)
+          }
+        }}
+        ref={importInputRef}
+        type="file"
+      />
       <ConfirmDialog
         destructive
         dismissOnConfirm

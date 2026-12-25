@@ -19,14 +19,11 @@ import { $panesFlipped, $rightRailActiveTabId, selectRightRailTab } from '@/stor
 import {
   $previewReloadRequest,
   $previewTabs,
-  closeOtherRightRailTabs,
-  closeRightRail,
-  closeRightRailTab,
-  closeRightRailTabsToRight,
   type PreviewTarget
 } from '@/store/preview'
 import { $dirtyPreviewUrls } from '@/store/preview-edit'
 
+import { requestClosePreviewTab, requestClosePreviewTabs } from './close-preview'
 import { PreviewPane } from './preview-pane'
 
 export const PREVIEW_RAIL_MIN_WIDTH = '18rem'
@@ -56,6 +53,7 @@ export function ChatPreviewRail({ onRestartServer, setTitlebarToolGroup }: ChatP
   const panesFlipped = useStore($panesFlipped)
   const previewTabs = useStore($previewTabs)
   const dirtyPreviewUrls = useStore($dirtyPreviewUrls)
+  const closeAll = () => requestClosePreviewTabs(tabs.map(tab => tab.id))
 
   const tabs = useMemo(
     () =>
@@ -112,7 +110,7 @@ export function ChatPreviewRail({ onRestartServer, setTitlebarToolGroup }: ChatP
             return (
               <ContextMenu key={tab.id}>
                 <ContextMenuTrigger asChild>
-                  <PaneTab active={active} dirty={dirty} onClose={() => closeRightRailTab(tab.id)}>
+                  <PaneTab active={active} dirty={dirty} onClose={() => requestClosePreviewTab(tab.id)}>
                     <Tip label={tab.tooltip}>
                       <PaneTabLabel
                         aria-selected={active}
@@ -133,18 +131,18 @@ export function ChatPreviewRail({ onRestartServer, setTitlebarToolGroup }: ChatP
                   </PaneTab>
                 </ContextMenuTrigger>
                 <ContextMenuContent>
-                  <ContextMenuItem onSelect={() => closeRightRailTab(tab.id)}>
+                  <ContextMenuItem onSelect={() => requestClosePreviewTab(tab.id)}>
                     {t.common.close}
                     <span className="ml-auto pl-4 text-(--ui-text-tertiary)">{formatCombo('mod+w')}</span>
                   </ContextMenuItem>
-                  <ContextMenuItem disabled={!hasOthers} onSelect={() => closeOtherRightRailTabs(tab.id)}>
+                  <ContextMenuItem disabled={!hasOthers} onSelect={() => requestClosePreviewTabs(tabs.filter(item => item !== tab).map(item => item.id))}>
                     {t.preview.closeOthers}
                   </ContextMenuItem>
-                  <ContextMenuItem disabled={!hasTabsToRight} onSelect={() => closeRightRailTabsToRight(tab.id)}>
+                  <ContextMenuItem disabled={!hasTabsToRight} onSelect={() => requestClosePreviewTabs(tabs.slice(tabs.indexOf(tab) + 1).map(item => item.id))}>
                     {t.preview.closeToRight}
                   </ContextMenuItem>
                   <ContextMenuSeparator />
-                  <ContextMenuItem onSelect={closeRightRail}>{t.preview.closeAll}</ContextMenuItem>
+                  <ContextMenuItem onSelect={closeAll}>{t.preview.closeAll}</ContextMenuItem>
                 </ContextMenuContent>
               </ContextMenu>
             )
@@ -153,7 +151,7 @@ export function ChatPreviewRail({ onRestartServer, setTitlebarToolGroup }: ChatP
         <button
           aria-label={t.preview.closePane}
           className="mr-1.5 grid size-6 shrink-0 self-center place-items-center rounded-md text-(--ui-text-tertiary) opacity-0 transition-opacity hover:bg-(--ui-control-hover-background) hover:text-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring group-hover/rail-tabs:opacity-100 [-webkit-app-region:no-drag]"
-          onClick={closeRightRail}
+          onClick={closeAll}
           type="button"
         >
           <Codicon name="close" size="0.75rem" />

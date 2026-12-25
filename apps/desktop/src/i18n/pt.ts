@@ -1,8 +1,11 @@
 import { defineLocale } from './define-locale'
 import { PT_FIELD_DESCRIPTIONS, PT_FIELD_LABELS } from './pt-fields'
+import { workspacePages } from './workspace-pages'
 
 // Português (Brasil). Any key missing here falls back to English.
 export const pt = defineLocale({
+  ...workspacePages.pt,
+
   common: {
     apply: 'Aplicar',
     back: 'Voltar',
@@ -190,6 +193,11 @@ export const pt = defineLocale({
   },
 
   titlebar: {
+    terminal: 'Terminal',
+    changes: 'Alterações',
+    files: 'Arquivos',
+    flow: 'Fluxo',
+    details: 'Detalhes da sessão',
     back: 'Voltar',
     forward: 'Avançar',
     lightMode: 'Modo claro',
@@ -1466,6 +1474,11 @@ export const pt = defineLocale({
   },
 
   commandCenter: {
+    usageFailed: 'Não foi possível carregar o uso',
+    statusFailed: 'Não foi possível carregar o status',
+    deleteConfirm: title => `Excluir “${title}”? Isso não pode ser desfeito.`,
+    updateConfirm: 'Instala a versão mais recente e reinicia o backend. As sessões em execução param.',
+    restartConfirm: 'As mensagens ficam offline por um instante enquanto o gateway reinicia.',
     close: 'Fechar central de comandos',
     paletteTitle: 'Paleta de comandos',
     back: 'Voltar',
@@ -1615,6 +1628,7 @@ export const pt = defineLocale({
     logLevel: 'Nível',
     logSearchPlaceholder: 'Filtrar linhas do log...',
     maintenance: {
+      debugShareConfirm: 'Isso envia seus logs e dados do sistema para um link público.',
       runOps: 'Diagnóstico',
       doctor: 'Executar doctor',
       doctorDesc: 'Verifica a saúde da instalação, da configuração e dos provedores',
@@ -2144,7 +2158,31 @@ export const pt = defineLocale({
       artifacts: 'Artefatos',
       orchestrator: 'Orquestrador',
       bots: 'Bots',
-      specs: 'Especificações'
+      specs: 'Especificações',
+      inbox: 'Caixa de entrada',
+      board: 'Quadro',
+      brain: 'Cérebro',
+      agents: 'Árvore de agentes',
+      cron: 'Tarefas agendadas',
+      webhooks: 'Webhooks',
+      starmap: 'Grafo de memória',
+      usage: 'Uso',
+      'command-center': 'Central de comando',
+      profiles: 'Perfis',
+      settings: 'Configurações'
+    },
+    navGroups: {
+      build: 'Construir',
+      team: 'Equipe',
+      automate: 'Automatizar',
+      library: 'Biblioteca',
+      system: 'Sistema'
+    },
+    account: {
+      profile: 'Perfil',
+      layout: 'Layout',
+      editLayout: 'Editar layout',
+      resetLayout: 'Redefinir layout'
     },
     searchAria: 'Pesquisar sessões',
     searchPlaceholder: 'Pesquisar sessões…',
@@ -2250,6 +2288,9 @@ export const pt = defineLocale({
       tokensCached: 'Tokens em cache'
     },
     row: {
+      statusNeedsYou: 'Precisa de você',
+      statusWorking: 'Trabalhando',
+      statusDone: 'Pronta',
       pin: 'Fixar',
       unpin: 'Desafixar',
       copyId: 'Copiar ID',

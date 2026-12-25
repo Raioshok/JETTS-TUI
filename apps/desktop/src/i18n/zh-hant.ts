@@ -1,8 +1,11 @@
 import { defineFieldCopy } from '@/app/settings/field-copy'
 
 import { defineLocale } from './define-locale'
+import { workspacePages } from './workspace-pages'
 
 export const zhHant = defineLocale({
+  ...workspacePages['zh-hant'],
+
   common: {
     apply: '套用',
     back: '返回',
@@ -183,6 +186,11 @@ export const zhHant = defineLocale({
   },
 
   titlebar: {
+    terminal: '終端機',
+    changes: '變更',
+    files: '檔案',
+    flow: '流程',
+    details: '工作階段詳細資料',
     back: '返回',
     forward: '前進',
     lightMode: '淺色模式',
@@ -1375,6 +1383,12 @@ export const zhHant = defineLocale({
   },
 
   commandCenter: {
+    maintenance: { debugShareConfirm: '這會把你的記錄和系統資訊上傳到一個公開連結。' },
+    usageFailed: '無法載入使用量',
+    statusFailed: '無法載入狀態',
+    deleteConfirm: title => `刪除「${title}」？此操作無法復原。`,
+    updateConfirm: '將安裝最新版本並重新啟動後端，執行中的工作階段會停止。',
+    restartConfirm: '閘道重新啟動期間，訊息平台會短暫中斷。',
     close: '關閉命令中心',
     paletteTitle: '命令面板',
     back: '返回',
@@ -1918,7 +1932,31 @@ export const zhHant = defineLocale({
       artifacts: '成品',
       orchestrator: '編排器',
       bots: 'Bots',
-      specs: '規格'
+      specs: '規格',
+      inbox: '收件匣',
+      board: '看板',
+      brain: '大腦',
+      agents: '代理樹',
+      cron: '排程工作',
+      webhooks: 'Webhooks',
+      starmap: '記憶圖譜',
+      usage: '使用量',
+      'command-center': '命令中心',
+      profiles: '設定檔',
+      settings: '設定'
+    },
+    navGroups: {
+      build: '建構',
+      team: '團隊',
+      automate: '自動化',
+      library: '資料庫',
+      system: '系統'
+    },
+    account: {
+      profile: '設定檔',
+      layout: '版面',
+      editLayout: '編輯版面',
+      resetLayout: '重設版面'
     },
     searchAria: '搜尋工作階段',
     searchPlaceholder: '搜尋工作階段…',
@@ -2018,6 +2056,9 @@ export const zhHant = defineLocale({
       tokensCached: '快取 tokens'
     },
     row: {
+      statusNeedsYou: '需要你',
+      statusWorking: '工作中',
+      statusDone: '完成',
       pin: '釘選',
       unpin: '取消釘選',
       copyId: '複製 ID',

@@ -25,7 +25,7 @@ export function SidebarBlankState({ onNewProject }: { onNewProject: () => void }
   const s = t.sidebar
 
   return (
-    <div className="grid min-h-0 flex-1 place-items-center px-4 text-center">
+    <div className="grid min-h-28 flex-[1_0_auto] place-items-center px-4 text-center">
       <div className="flex flex-col items-center gap-2">
         <Codicon className="text-(--ui-text-quaternary)" name="root-folder" size="1.25rem" />
         <p className="text-xs text-(--ui-text-tertiary)">{s.noSessions}</p>

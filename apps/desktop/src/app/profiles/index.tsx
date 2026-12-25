@@ -56,11 +56,7 @@ function isValidProfileName(name: string): boolean {
   return PROFILE_NAME_RE.test(name.trim())
 }
 
-interface ProfilesViewProps {
-  onClose: () => void
-}
-
-export function ProfilesView({ onClose }: ProfilesViewProps) {
+export function ProfilesView() {
   const { t } = useI18n()
   const p = t.profiles
   // The shared list is the single truth: the sidebar rail renames/creates
@@ -69,6 +65,7 @@ export function ProfilesView({ onClose }: ProfilesViewProps) {
   // spinner until this panel's own refresh lands.
   const sharedProfiles = useStore($profiles)
   const [loaded, setLoaded] = useState(false)
+  const [listError, setListError] = useState<null | string>(null)
   const profiles: null | ProfileInfo[] = loaded || sharedProfiles.length > 0 ? sharedProfiles : null
   const [selectedName, setSelectedName] = useState<null | string>(null)
   const [query, setQuery] = useState('')
@@ -80,6 +77,7 @@ export function ProfilesView({ onClose }: ProfilesViewProps) {
   const refresh = useCallback(async () => {
     try {
       const list = await refreshProfiles()
+      setListError(null)
       setLoaded(true)
       setSelectedName(current => {
         if (current && list.some(p => p.name === current)) {
@@ -89,7 +87,7 @@ export function ProfilesView({ onClose }: ProfilesViewProps) {
         return list.find(p => p.is_default)?.name ?? list[0]?.name ?? null
       })
     } catch (err) {
-      notifyError(err, p.failedLoad)
+      setListError(errorText(err, p.failedLoad))
     }
   }, [p])
 
@@ -180,8 +178,19 @@ export function ProfilesView({ onClose }: ProfilesViewProps) {
   }, [p, pendingDelete, refresh])
 
   return (
-    <Panel closeLabel={p.close} onClose={onClose}>
-      {!profiles ? (
+    <Panel>
+      {!profiles && listError ? (
+        <PanelEmpty
+          action={
+            <Button onClick={() => void refresh()} size="sm">
+              {t.common.retry}
+            </Button>
+          }
+          description={listError}
+          icon="warning"
+          title={p.failedLoad}
+        />
+      ) : !profiles ? (
         <PageLoader label={p.loading} />
       ) : profiles.length === 0 ? (
         <PanelEmpty
@@ -396,6 +405,8 @@ function SoulEditor({ profileName }: { profileName: string }) {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<null | string>(null)
+  const [loadFailed, setLoadFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
   const requestRef = useRef<string>(profileName)
 
   // eslint-disable-next-line no-restricted-syntax -- legitimate non-atom ref write (see eslint rule comment)
@@ -403,6 +414,7 @@ function SoulEditor({ profileName }: { profileName: string }) {
     requestRef.current = profileName
     setLoading(true)
     setError(null)
+    setLoadFailed(false)
     setContent('')
     setOriginal('')
 
@@ -416,6 +428,7 @@ function SoulEditor({ profileName }: { profileName: string }) {
         }
       } catch (err) {
         if (requestRef.current === profileName) {
+          setLoadFailed(true)
           setError(errorText(err, p.failedLoadSoul))
         }
       } finally {
@@ -424,7 +437,7 @@ function SoulEditor({ profileName }: { profileName: string }) {
         }
       }
     })()
-  }, [p, profileName])
+  }, [attempt, p, profileName])
 
   const dirty = content !== original
 
@@ -455,6 +468,11 @@ function SoulEditor({ profileName }: { profileName: string }) {
 
       {loading ? (
         <PageLoader className="min-h-44" label={p.loadingSoul} />
+      ) : loadFailed ? (
+        // No editor here: saving an empty box would erase the real file.
+        <Button onClick={() => setAttempt(n => n + 1)} size="sm" variant="secondary">
+          {t.common.retry}
+        </Button>
       ) : (
         <div className="min-h-48">
           <CodeEditor

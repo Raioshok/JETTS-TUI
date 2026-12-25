@@ -9,6 +9,7 @@ import { GlyphSpinner } from '@/components/ui/glyph-spinner'
 import { useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'
 import { notifyError } from '@/store/notifications'
+import { $orchestratorTaskDraft } from '@/store/page-drafts'
 import { $activeSessionId, $currentCwd, $gatewayState } from '@/store/session'
 
 import { useGatewayRequest } from '../gateway/hooks/use-gateway-request'
@@ -35,7 +36,7 @@ export function RunsPanel() {
   const gatewayState = useStore($gatewayState)
   const { requestGateway } = useGatewayRequest()
   const queryClient = useQueryClient()
-  const [task, setTask] = useState('')
+  const task = useStore($orchestratorTaskDraft)
   const [starting, setStarting] = useState(false)
   const [selected, setSelected] = useState<null | string>(null)
   const connected = gatewayState === 'open' && Boolean(cwd)
@@ -68,7 +69,7 @@ export function RunsPanel() {
       })
 
       setSelected(run.id)
-      setTask('')
+      $orchestratorTaskDraft.set('')
       await queryClient.invalidateQueries({ queryKey: runsKey(cwd) })
     } catch (error) {
       notifyError(error, o.runFailed)
@@ -100,7 +101,7 @@ export function RunsPanel() {
         <textarea
           aria-label={o.runTitle}
           className="block min-h-24 w-full resize-none bg-transparent text-sm leading-6 text-(--ui-text-primary) outline-none placeholder:text-(--ui-text-quaternary)"
-          onChange={event => setTask(event.target.value)}
+          onChange={event => $orchestratorTaskDraft.set(event.target.value)}
           onKeyDown={event => {
             if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
               event.preventDefault()

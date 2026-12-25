@@ -1,5 +1,6 @@
 import { atom } from 'nanostores'
 
+import { translateNow } from '@/i18n'
 import { persistString, storedString } from '@/lib/storage'
 
 import { $gateway } from './gateway'
@@ -183,6 +184,19 @@ export function dispatchNativeNotification(input: NativeNotificationInput): void
   })
 }
 
+/** Answer a session's pending approval from outside its transcript. Rejects
+ *  when the answer did not reach the backend, leaving the prompt parked. */
+export async function answerApproval(sessionId: null | string, choice: 'deny' | 'once'): Promise<void> {
+  const gateway = $gateway.get()
+
+  if (!gateway) {
+    throw new Error(translateNow('assistant.approval.gatewayDisconnected'))
+  }
+
+  await gateway.request('approval.respond', { choice, session_id: sessionId ?? undefined })
+  clearApprovalRequest(sessionId)
+}
+
 // Resolve a pending approval from a notification button, mirroring the in-app
 // Run/Reject bar. Keyed by session id — a background approval has no local guard.
 export async function respondToApprovalAction(sessionId: null | string, actionId: string): Promise<void> {
@@ -192,15 +206,8 @@ export async function respondToApprovalAction(sessionId: null | string, actionId
     return
   }
 
-  const gateway = $gateway.get()
-
-  if (!gateway) {
-    return
-  }
-
   try {
-    await gateway.request('approval.respond', { choice, session_id: sessionId ?? undefined })
-    clearApprovalRequest(sessionId)
+    await answerApproval(sessionId, choice)
   } catch {
     // Leave the prompt parked so the user can still resolve it in-app.
   }

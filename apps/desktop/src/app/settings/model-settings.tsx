@@ -514,8 +514,8 @@ export function ModelSettings({ onMainModelChanged }: ModelSettingsProps) {
 
   const fastOn = isFastTier(getNested(config ?? {}, 'agent.service_tier'))
 
-  // Persist a single agent.* default by round-tripping the whole config record
-  // (PUT /api/config replaces it) — optimistic, with rollback on failure.
+  // Persist a single agent.* default (PUT /api/config merges it in) —
+  // optimistic, with rollback on failure.
   const writeAgentDefault = useCallback(
     async (key: string, value: string) => {
       if (!config) {
@@ -527,7 +527,7 @@ export function ModelSettings({ onMainModelChanged }: ModelSettingsProps) {
       setConfig(next)
 
       try {
-        await saveJettsTUIConfig(next)
+        await saveJettsTUIConfig(setNested({}, key, value))
       } catch (err) {
         setConfig(prev)
         notifyError(err, m.defaultsFailed)

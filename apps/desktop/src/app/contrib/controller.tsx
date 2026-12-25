@@ -7,6 +7,7 @@ import { SessionStatusDot } from '@/app/chat/session-status-dot'
 import { PALETTE_AREA, type PaletteContribution } from '@/app/command-palette/contrib'
 import { type StatusbarItem } from '@/app/shell/statusbar-controls'
 import { $titlebarClusters, titlebarDragGaps } from '@/app/shell/titlebar-drag'
+import { ConfirmHost } from '@/components/confirm-host'
 import { IdleMount } from '@/components/idle-mount'
 import { toggleLayoutEditMode } from '@/components/pane-shell/edit-mode'
 import { allPaneIds, group, groupLeafIds, split } from '@/components/pane-shell/tree/model'
@@ -29,7 +30,6 @@ import {
   setPaneCollapsed,
   setTreePaneHidden,
   setTreeSideCollapsed,
-  treeSideOfPane,
   watchContributedPanes
 } from '@/components/pane-shell/tree/store'
 import { SidebarProvider } from '@/components/ui/sidebar'
@@ -50,6 +50,7 @@ import {
   FILE_BROWSER_DEFAULT_WIDTH,
   FILE_BROWSER_MAX_WIDTH,
   FILE_BROWSER_MIN_WIDTH,
+  revealNarrowPane,
   setFileBrowserOpen,
   setSidebarOpen,
   SIDEBAR_DEFAULT_WIDTH,
@@ -576,7 +577,17 @@ $panesFlipped.listen(flipped => {
 // LEFT side of the main zone, $fileBrowserOpen ≙ the RIGHT — everything on
 // that side hides together, whatever panes have been rearranged there.
 bindTreeSideVisibility('left', $sidebarOpen, setSidebarOpen)
-bindTreeSideVisibility('right', $fileBrowserOpen, setFileBrowserOpen)
+
+// The right column has no flag of its own: it is open exactly while something
+// in it is. Each toggle therefore shows and hides only its own pane — opening
+// the terminal never drags the file tree along, and closing Files never hides
+// a terminal whose own switch still says "on".
+const $rightColumnOpen = computed(
+  [$fileBrowserOpen, $reviewOpen, $previewTabs, $flowPanelOpen, $terminalTakeover],
+  (files, review, previews, flow, terminal) => files || review || previews.length > 0 || flow || terminal
+)
+
+bindTreeSideVisibility('right', $rightColumnOpen, open => setTreeSideCollapsed('right', !open))
 
 // Workspace-scoped surfaces: the file tree and git diff only mean something
 // inside a project. A detached chat (no cwd) hides them — their zones
@@ -674,17 +685,6 @@ registerPaneCloser('files', () =>
 const revealPreview = () => {
   dockPaneBeside('preview', 'files')
 
-  // The preview shares a collapsible column with the file tree, and
-  // revealTreePane un-collapses a column through its bound store — here ⌘J /
-  // $fileBrowserOpen, which IS the tree's toggle. Going through it would open
-  // the tree every time a preview opened. Un-collapse the column directly and
-  // leave the toggle alone, so a preview can appear on its own.
-  const side = treeSideOfPane('preview')
-
-  if (side) {
-    setTreeSideCollapsed(side, false)
-  }
-
   revealTreePane('preview')
 }
 
@@ -694,20 +694,12 @@ const revealPreview = () => {
 $previewOpenRequest.listen(() => revealPreview())
 
 // Opening the flow sidebar (Run on the Orchestrator page, the flow toast's
-// "Show flow", ⌘K) fronts it even when its column is collapsed — un-collapsed
-// directly, like the preview, so it never drags the file tree (⌘J) along.
+// "Show flow", ⌘K) fronts it.
 $flowPanelOpen.listen(open => {
-  if (!open) {
-    return
+  if (open) {
+    revealTreePane('flow')
+    revealNarrowPane('flow', 'open')
   }
-
-  const side = treeSideOfPane('flow')
-
-  if (side) {
-    setTreeSideCollapsed(side, false)
-  }
-
-  revealTreePane('flow')
 })
 
 // ---------------------------------------------------------------------------
@@ -760,7 +752,10 @@ export function ContribController() {
                   tree-published --workspace-left/right vars (pure CSS, no rect
                   threading), clamped to clear the REAL TitlebarControls
                   clusters (fixed, z-70); center is truly window-centered. */}
-          <div className="relative flex h-[34px] shrink-0 items-center bg-(--ui-sidebar-surface-background) text-xs">
+          <div
+            className="relative flex h-[34px] shrink-0 items-center bg-(--ui-sidebar-surface-background) text-xs"
+            data-slot="titlebar"
+          >
             {/* Drag strips: the measured gaps between the fixed control
                 clusters, never overlapping them — Electron's no-drag carve-out
                 of fixed/transformed elements is unreliable, so a strip under a
@@ -771,14 +766,16 @@ export function ContribController() {
                 aria-hidden="true"
                 className="pointer-events-none absolute inset-y-0 [-webkit-app-region:drag]"
                 key={gap.left}
-                style={gap.right === null ? { left: gap.left, right: 0 } : { left: gap.left, width: gap.right - gap.left }}
+                style={
+                  gap.right === null ? { left: gap.left, right: 0 } : { left: gap.left, width: gap.right - gap.left }
+                }
               />
             ))}
             <TitlebarSlot
               area="titleBar.left"
               className="pointer-events-auto absolute z-10 flex w-max items-center gap-2 [-webkit-app-region:no-drag]"
               style={{
-                left: 'max(calc(var(--workspace-left, 0px) + 0.5rem), calc(var(--titlebar-controls-left, 14px) + 2 * var(--titlebar-control-size, 1.25rem) + 1rem))'
+                left: 'max(calc(var(--workspace-left, 0px) + 0.5rem), calc(var(--titlebar-controls-left, 14px) + 4 * (var(--titlebar-control-size, 1.25rem) + 0.25rem) + 0.75rem))'
               }}
             />
             <TitlebarSlot
@@ -790,7 +787,7 @@ export function ContribController() {
               className="pointer-events-auto absolute z-10 flex w-max items-center gap-2 [-webkit-app-region:no-drag]"
               style={{
                 right:
-                  'max(calc(var(--workspace-right, 0px) + 0.5rem), calc(var(--titlebar-tools-right, 0.75rem) + 4 * (var(--titlebar-control-size, 1.25rem) + 0.25rem) + 0.5rem))'
+                  'max(calc(var(--workspace-right, 0px) + 0.5rem), calc(var(--titlebar-tools-right, 0.75rem) + var(--titlebar-tools-width, 0px) + 0.5rem))'
               }}
             />
           </div>
@@ -799,6 +796,7 @@ export function ContribController() {
 
           {/* "Close running tab?" — the busy/input-blocked tile close gate. */}
           <SessionTileCloseConfirm />
+          <ConfirmHost />
 
           {/* The REAL statusbar (model pill, command center, agents, …) with
               statusBar.left/right contributions merged in. Unmounted — not

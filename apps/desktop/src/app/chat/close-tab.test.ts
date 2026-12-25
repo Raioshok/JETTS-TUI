@@ -1,9 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { $confirmRequest } from '@/store/confirm'
 import { $rightRailActiveTabId } from '@/store/layout'
 import { $previewTabs, closeRightRail, openPreview, type PreviewTarget } from '@/store/preview'
+import { setPreviewDirty } from '@/store/preview-edit'
 
 import { closeActiveTab } from './close-tab'
+import { requestClosePreviewTab } from './right-rail/close-preview'
 
 function fileTarget(path: string): PreviewTarget {
   return {
@@ -48,5 +51,22 @@ describe('closeActiveTab', () => {
     expect($previewTabs.get()).toHaveLength(1)
     expect(closeActiveTab()).toBe(true)
     expect($previewTabs.get()).toHaveLength(0)
+  })
+})
+
+describe('closing an edited file', () => {
+  it('asks before dropping unsaved changes', () => {
+    closeRightRail()
+    openPreview(fileTarget('/work/notes.md'), 'manual')
+    setPreviewDirty('file:///work/notes.md', true)
+
+    requestClosePreviewTab('file:file:///work/notes.md')
+    expect($previewTabs.get()).toHaveLength(1)
+
+    void $confirmRequest.get()?.onConfirm()
+    expect($previewTabs.get()).toHaveLength(0)
+
+    setPreviewDirty('file:///work/notes.md', false)
+    $confirmRequest.set(null)
   })
 })

@@ -17,7 +17,7 @@ import { startMockServer } from './mock-server'
 import { RealSessionBuilder } from './real-session-builder'
 import { expect, test } from './test'
 
-// The default Ivory look + Code mode, driven end to end against a real
+// The default Clay look + Code mode, driven end to end against a real
 // backend: the header "Code" switch rearranges the layout (file tree | editor
 // | chat), files open as tabs with a breadcrumb + status bar, Copy reaches the
 // clipboard, and "Chat" restores the layout without leaving the session.
@@ -79,10 +79,10 @@ test.afterAll(async () => {
   fixture = null
 })
 
-test('Ivory is the default look', async () => {
+test('Clay is the default look', async () => {
   const root = fixture!.page.locator('html')
 
-  await expect(root).toHaveAttribute('data-jettstui-theme', 'ivory')
+  await expect(root).toHaveAttribute('data-jettstui-theme', 'clay')
   await expect(root).toHaveAttribute('data-jettstui-mode', 'light')
 })
 

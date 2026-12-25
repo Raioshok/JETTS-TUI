@@ -1,6 +1,9 @@
 import { defineLocale } from './define-locale'
+import { workspacePages } from './workspace-pages'
 
 export const ar = defineLocale({
+  ...workspacePages.ar,
+
   common: {
     apply: 'تطبيق',
     back: 'رجوع',
@@ -159,6 +162,11 @@ export const ar = defineLocale({
     message: reason => `العرض البرمجي نشط — تم اكتشاف شاشة بعيدة (${reason}). تم تعطيل تسريع GPU لمنع الوميض.`
   },
   titlebar: {
+    terminal: 'الطرفية',
+    changes: 'التغييرات',
+    files: 'الملفات',
+    flow: 'التدفق',
+    details: 'تفاصيل الجلسة',
     back: 'رجوع',
     forward: 'تقدم',
     lightMode: 'الوضع الفاتح',
@@ -1282,6 +1290,12 @@ export const ar = defineLocale({
   },
 
   commandCenter: {
+    maintenance: { debugShareConfirm: 'يرفع هذا سجلاتك وتفاصيل النظام إلى رابط عام.' },
+    usageFailed: 'تعذّر تحميل الاستخدام',
+    statusFailed: 'تعذّر تحميل الحالة',
+    deleteConfirm: title => `حذف «${title}»؟ لا يمكن التراجع عن ذلك.`,
+    updateConfirm: 'سيُثبَّت أحدث إصدار ويُعاد تشغيل الخلفية، وتتوقف الجلسات الجارية.',
+    restartConfirm: 'ستنقطع المراسلة لحظات أثناء إعادة تشغيل البوابة.',
     close: 'إغلاق',
     paletteTitle: 'لوحة الأوامر',
     back: 'رجوع',
@@ -1871,10 +1885,30 @@ export const ar = defineLocale({
       orchestrator: 'المنسّق',
       bots: 'البوتات',
       specs: 'المواصفات',
-      chat: 'المحادثة',
-      settings: 'الإعدادات',
+      inbox: 'الوارد',
+      board: 'اللوحة',
+      brain: 'الدماغ',
+      agents: 'شجرة الوكلاء',
       cron: 'المهام المجدولة',
-      agents: 'الوكلاء'
+      webhooks: 'Webhooks',
+      starmap: 'رسم الذاكرة',
+      usage: 'الاستخدام',
+      'command-center': 'مركز الأوامر',
+      profiles: 'الملفات الشخصية',
+      settings: 'الإعدادات'
+    },
+    navGroups: {
+      build: 'البناء',
+      team: 'الفريق',
+      automate: 'الأتمتة',
+      library: 'المكتبة',
+      system: 'النظام'
+    },
+    account: {
+      profile: 'ملف شخصي',
+      layout: 'التخطيط',
+      editLayout: 'تحرير التخطيط',
+      resetLayout: 'إعادة ضبط التخطيط'
     },
     searchAria: 'البحث في الجلسات',
     searchPlaceholder: 'البحث في الجلسات...',
@@ -1974,6 +2008,9 @@ export const ar = defineLocale({
       tokensCached: 'رموز مخزّنة'
     },
     row: {
+      statusNeedsYou: 'بحاجة إليك',
+      statusWorking: 'يعمل',
+      statusDone: 'تم',
       pin: 'تثبيت',
       unpin: 'إلغاء التثبيت',
       copyId: 'نسخ المعرف',

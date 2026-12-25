@@ -18,7 +18,6 @@ export type SidebarActions = Pick<
   | 'onLoadMoreProfileSessions'
   | 'onLoadMoreSessions'
   | 'onManageCronJob'
-  | 'onNavigate'
   | 'onNewSessionInWorkspace'
   | 'onNewSessionSplit'
   | 'onResumeSession'

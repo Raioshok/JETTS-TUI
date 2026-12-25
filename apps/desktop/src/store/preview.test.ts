@@ -8,7 +8,6 @@ import {
   $previewTabs,
   $previewTarget,
   beginPreviewServerRestart,
-  closeActiveRightRailTab,
   closePreviewForSource,
   closeRightRail,
   closeRightRailTab,
@@ -98,14 +97,10 @@ describe('preview store', () => {
     expect($previewTarget.get()?.path).toBe('/work/one.html')
     expect($paneOpen(PREVIEW_PANE_ID).get()).toBe(true)
 
-    expect(closeActiveRightRailTab()).toBe(true)
+    closeRightRailTab(previewTabId(fileTarget('/work/one.html')))
     expect($previewTarget.get()).toBeNull()
     expect($rightRailActiveTabId.get()).toBeNull()
     expect($paneOpen(PREVIEW_PANE_ID).get()).toBe(false)
-  })
-
-  it('reports nothing to close when the rail is empty, so the shortcut falls through', () => {
-    expect(closeActiveRightRailTab()).toBe(false)
   })
 
   it('closes by the raw source the composer rows were handed', () => {

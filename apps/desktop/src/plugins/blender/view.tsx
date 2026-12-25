@@ -335,7 +335,7 @@ export function BlenderStudioView({ ctx }: { ctx: PluginContext }) {
             <span className="flex size-7 items-center justify-center rounded-lg bg-primary/12 text-primary">
               <Box className="size-4" />
             </span>
-            <span className="text-sm font-semibold tracking-tight">Blender 3D Studio</span>
+            <span className="whitespace-nowrap text-sm font-semibold tracking-tight">Blender 3D Studio</span>
           </div>
 
           <div className="mx-1 h-4 w-px bg-(--ui-stroke-tertiary)" />

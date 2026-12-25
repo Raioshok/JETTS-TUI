@@ -73,11 +73,7 @@ function streamGlyph(entry: SubagentStreamEntry): ReactNode {
   return <span aria-hidden className="mt-0.5 size-1 shrink-0 rounded-full bg-muted-foreground/55" />
 }
 
-interface AgentsViewProps {
-  onClose: () => void
-}
-
-export function AgentsView({ onClose }: AgentsViewProps) {
+export function AgentsView() {
   const { t } = useI18n()
   const subagentsBySession = useStore($subagentsBySession)
 
@@ -87,14 +83,12 @@ export function AgentsView({ onClose }: AgentsViewProps) {
   const tree = useMemo(() => buildSubagentTree(allSubagents(subagentsBySession)), [subagentsBySession])
 
   return (
-    <Panel closeLabel={t.agents.close} onClose={onClose}>
+    <Panel>
+      <PanelHeader subtitle={t.agents.subtitle} title={t.agents.title} />
       {tree.length === 0 ? (
         <PanelEmpty description={t.agents.emptyDesc} icon="hubot" title={t.agents.emptyTitle} />
       ) : (
-        <>
-          <PanelHeader subtitle={t.agents.subtitle} title={t.agents.title} />
-          <SubagentTree tree={tree} />
-        </>
+        <SubagentTree tree={tree} />
       )}
     </Panel>
   )

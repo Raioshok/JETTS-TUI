@@ -814,6 +814,77 @@ export interface CronJob {
   schedule_display?: null | string
   script?: null | string
   state?: null | string
+  workdir?: null | string
+}
+
+export interface BrainFile {
+  modified: number
+  path: string
+  size: number
+}
+
+export interface BrainStatus {
+  files: BrainFile[]
+  inbox_items: number
+  initialized: boolean
+  notes: number
+  obsidian_cli: boolean
+  /** Project folder the vault was set up for. */
+  project: null | string
+  vault: string
+}
+
+export interface BrainNote {
+  /** Notes that link to this one. */
+  backlinks: string[]
+  content: string
+  hash: string
+  modified: number
+  path: string
+}
+
+export interface BrainSearchHit {
+  line: null | number
+  path: string
+  text: string
+}
+
+export interface BrainCheck {
+  missing_folders: string[]
+  ok: boolean
+  unresolved_links: string[]
+}
+
+export type BoardStatus = 'blocked' | 'done' | 'ready' | 'review' | 'running' | 'scheduled' | 'todo' | 'triage'
+
+export interface BoardTask {
+  assignee: null | string
+  body: null | string
+  created_at: number
+  id: string
+  last_failure_error: null | string
+  latest_summary: null | string
+  priority: number
+  result: null | string
+  status: BoardStatus
+  title: string
+}
+
+export interface BoardResponse {
+  assignees: string[]
+  columns: { name: BoardStatus; tasks: BoardTask[] }[]
+}
+
+export interface BoardComment {
+  author: string
+  body: string
+  created_at: number
+  id: number
+}
+
+export interface BoardTaskDetail {
+  comments: BoardComment[]
+  task: BoardTask
 }
 
 export interface CronJobCreatePayload {
@@ -823,6 +894,7 @@ export interface CronJobCreatePayload {
   prompt: string
   provider?: string
   schedule: string
+  workdir?: string
 }
 
 export interface CronJobSchedule {

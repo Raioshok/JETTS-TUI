@@ -6,16 +6,15 @@ import { useI18n } from '@/i18n'
 import { $starmapError, $starmapGraph, $starmapLoading, loadStarmapGraph } from '@/store/starmap'
 import type { StarmapGraph } from '@/types/jettstui'
 
-import { Panel, PanelEmpty } from '../overlays/panel'
+import { Panel, PanelEmpty, PanelHeader } from '../overlays/panel'
 
 import { StarMap } from './star-map'
 
-// Star map overlay: a top-down map of what JettsTUI has learned for a profile,
+// Star map page: a top-down map of what JettsTUI has learned for a profile,
 // over a radial time axis. Data is fetched on demand into the $starmap* atoms;
-// the map itself lives in ./star-map. The chrome is owned by the map itself
-// (timeline scrubber + legend float over the canvas), so there's no panel
-// header here.
-export function StarmapView({ onClose }: { onClose: () => void }) {
+// the map itself lives in ./star-map. Its timeline
+// scrubber and legend float over the canvas.
+export function StarmapView() {
   const { t } = useI18n()
   const graph = useStore($starmapGraph)
   const loading = useStore($starmapLoading)
@@ -38,7 +37,8 @@ export function StarmapView({ onClose }: { onClose: () => void }) {
   const shown = imported ?? graph
 
   return (
-    <Panel closeLabel={t.starmap.close} onClose={onClose}>
+    <Panel className="max-w-none">
+      <PanelHeader title={t.sidebar.nav.starmap} />
       {error ? (
         <PanelEmpty description={error} icon="warning" title={t.starmap.loadFailed} />
       ) : !shown && loading ? (

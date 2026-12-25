@@ -8,36 +8,39 @@
  */
 
 import { useStore } from '@nanostores/react'
-import { type ComponentProps, lazy, memo, type ReactNode, Suspense, useMemo } from 'react'
-import { Navigate, Route, Routes, useParams } from 'react-router-dom'
+import { type ComponentProps, lazy, memo, type ReactNode, Suspense, useMemo, useState } from 'react'
+import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
 
 import { ContribBoundary } from '@/contrib/react/boundary'
 import { useContributions } from '@/contrib/react/use-contributions'
 import { $activeGatewayProfile } from '@/store/profile'
 import { $freshDraftReady, $gatewayState } from '@/store/session'
 
+import { BUILTIN_PAGES } from '../builtin-pages'
 import { ChatView } from '../chat'
+import { ChatWithDetails } from '../chat/session-details'
 import { ChatSidebar } from '../chat/sidebar'
+import { openSession } from '../open-session'
 import { TerminalPaneChrome } from '../right-sidebar/terminal/chrome'
-import { contributedRoutes, NEW_CHAT_ROUTE, ROUTES_AREA, sessionRoute } from '../routes'
+import {
+  appViewForPath,
+  COMMAND_CENTER_ROUTE,
+  contributedRoutes,
+  isOverlayView,
+  NEW_CHAT_ROUTE,
+  ROUTES_AREA,
+  sessionRoute
+} from '../routes'
 import { useStatusSnapshot } from '../shell/hooks/use-status-snapshot'
 import { useStatusbarItems } from '../shell/hooks/use-statusbar-items'
 import { ModelMenuPanel } from '../shell/model-menu-panel'
 import { StatusbarControls } from '../shell/statusbar-controls'
 
 import { latestChatActions, latestSidebarActions } from './latest-actions'
-import { setStatusbarItemGroup, useStatusbarContributions } from './panes'
+import { useStatusbarContributions } from './panes'
 import type { SidebarActions, WiringActions } from './types'
 
-// Same lazy-view split as DesktopController — pages load on demand. The
-// full-page views the workspace route table mounts live here; overlay views
-// (agents/settings/…) are the controller's and stay in wiring.tsx.
-const ArtifactsView = lazy(async () => ({ default: (await import('../artifacts')).ArtifactsView }))
-const MessagingView = lazy(async () => ({ default: (await import('../messaging')).MessagingView }))
-const SkillsView = lazy(async () => ({ default: (await import('../skills')).SkillsView }))
-const OrchestratorView = lazy(async () => ({ default: (await import('../orchestrator')).OrchestratorView }))
-const BotsView = lazy(async () => ({ default: (await import('../bots')).BotsView }))
-const SpecsView = lazy(async () => ({ default: (await import('../specs')).SpecsView }))
+const CommandCenterView = lazy(async () => ({ default: (await import('../command-center')).CommandCenterView }))
 
 export function LegacySessionRedirect() {
   const { sessionId } = useParams()
@@ -144,14 +147,29 @@ export const ChatRoutesSurface = memo(function ChatRoutesSurface({
   )
 
   const chatActions = useMemo(() => latestChatActions(actions), [actions])
+  const navigate = useNavigate()
+  const location = useLocation()
+
+  // Settings floats over whatever is open. Keep rendering the last real
+  // location beneath it, so closing it returns to the same chat or page with
+  // its scroll position and half-typed text intact.
+  const [shown, setShown] = useState(location)
+
+  if (shown !== location && !isOverlayView(appViewForPath(location.pathname))) {
+    setShown(location)
+  }
+
+  const base = isOverlayView(appViewForPath(shown.pathname)) ? NEW_CHAT_ROUTE : shown
 
   const chatView = (
-    <ChatView
-      gateway={gateway}
-      maxVoiceRecordingSeconds={maxVoiceRecordingSeconds}
-      modelMenuContent={modelMenuContent}
-      {...chatActions}
-    />
+    <ChatWithDetails>
+      <ChatView
+        gateway={gateway}
+        maxVoiceRecordingSeconds={maxVoiceRecordingSeconds}
+        modelMenuContent={modelMenuContent}
+        {...chatActions}
+      />
+    </ChatWithDetails>
   )
 
   // FULL-PAGE views (not chat) mark the zone body `data-zone-no-header`: a
@@ -164,22 +182,21 @@ export const ChatRoutesSurface = memo(function ChatRoutesSurface({
   )
 
   return (
-    <Routes>
+    <Routes location={base}>
       <Route element={chatView} index />
       <Route element={chatView} path=":sessionId" />
-      <Route element={page(<SkillsView setStatusbarItemGroup={setStatusbarItemGroup} />)} path="skills" />
-      <Route element={page(<MessagingView setStatusbarItemGroup={setStatusbarItemGroup} />)} path="messaging" />
-      <Route element={page(<ArtifactsView setStatusbarItemGroup={setStatusbarItemGroup} />)} path="artifacts" />
-      <Route element={page(<OrchestratorView />)} path="orchestrator" />
-      <Route element={page(<BotsView />)} path="bots" />
-      <Route element={page(<SpecsView />)} path="specs" />
-      <Route element={null} path="agents" />
-      <Route element={null} path="command-center" />
-      <Route element={null} path="cron" />
-      <Route element={null} path="profiles" />
-      <Route element={null} path="settings" />
-      <Route element={null} path="starmap" />
-      <Route element={null} path="webhooks" />
+      {Object.entries(BUILTIN_PAGES).map(([path, builtin]) => (
+        <Route element={page(builtin.render())} key={path} path={path.slice(1)} />
+      ))}
+      <Route
+        element={page(
+          <CommandCenterView
+            onDeleteSession={async sessionId => actions.onDeleteSession(sessionId)}
+            onOpenSession={sessionId => openSession(sessionId, navigate)}
+          />
+        )}
+        path={COMMAND_CENTER_ROUTE.slice(1)}
+      />
       {/* Registry-contributed pages (core features + plugins) render in the
           workspace pane like any built-in view — behind the same blast wall
           as every other contribution mount. */}

@@ -6,14 +6,13 @@
  * opens toggle-gated panes (terminal, logs): visibility is left as it was.
  */
 
-import { computed } from 'nanostores'
-
 import { group, isLayoutNode, type LayoutNode, split } from '@/components/pane-shell/tree/model'
 import { $activePresetId, $layoutTree, $userPlacedPanes, applyTree } from '@/components/pane-shell/tree/store'
 import { registry } from '@/contrib/registry'
+import { Codecs, persistentAtom } from '@/lib/persisted'
 import { readJson, writeJson } from '@/lib/storage'
 
-import { setFileBrowserOpen } from './layout'
+import { $fileBrowserOpen, setFileBrowserOpen } from './layout'
 import { $paneStates, setPaneHeightOverride, setPaneWidthOverride } from './panes'
 
 export const CODE_PRESET_ID = 'code'
@@ -56,7 +55,22 @@ export const CODE_TREE: LayoutNode = split(
   'spl-code'
 )
 
-export const $codeMode = computed($activePresetId, id => id === CODE_PRESET_ID)
+/** Whether Code is on. Its own switch rather than "is the preset still `code`":
+ *  dragging a pane renames the preset to `custom`, which must not strand the
+ *  user in a rearranged Code layout with no way back to their Chat one. */
+export const $codeMode = persistentAtom(
+  'jettstui.desktop.codeMode.on',
+  $activePresetId.get() === CODE_PRESET_ID,
+  Codecs.bool
+)
+
+// Picking a named layout (or resetting) replaces Code outright.
+$activePresetId.listen(id => {
+  if (id !== CODE_PRESET_ID && id !== 'custom' && $codeMode.get()) {
+    $codeMode.set(false)
+    writeJson(RETURN_KEY, null)
+  }
+})
 
 interface PaneSizes {
   height?: number
@@ -64,6 +78,8 @@ interface PaneSizes {
 }
 
 interface ReturnPoint {
+  /** Whether the file tree was open; absent in return points saved before this field. */
+  filesOpen?: boolean
   presetId: string
   sizes: Record<string, PaneSizes>
   tree: LayoutNode
@@ -111,6 +127,7 @@ export function enterCodeMode(viewportWidth = window.innerWidth) {
   }
 
   writeJson(RETURN_KEY, {
+    filesOpen: $fileBrowserOpen.get(),
     presetId: $activePresetId.get(),
     sizes: currentSizes(),
     tree,
@@ -118,6 +135,7 @@ export function enterCodeMode(viewportWidth = window.innerWidth) {
   } satisfies ReturnPoint)
   // A mode switch rearranges what's there — it doesn't open the terminal/logs.
   applyTree(structuredClone(CODE_TREE), CODE_PRESET_ID, { revealPanes: false })
+  $codeMode.set(true)
   setFileBrowserOpen(true)
   setPaneWidthOverride('preview', codeEditorWidth(viewportWidth))
 }
@@ -130,6 +148,8 @@ export function exitCodeMode() {
   const saved = readReturnPoint()
   const fallback = saved ? null : defaultLayout()
 
+  $codeMode.set(false)
+
   if (saved) {
     applyTree(structuredClone(saved.tree), saved.presetId, {
       revealPanes: false,
@@ -140,6 +160,10 @@ export function exitCodeMode() {
     for (const [id, size] of Object.entries(saved.sizes)) {
       setPaneWidthOverride(id, size.width)
       setPaneHeightOverride(id, size.height)
+    }
+
+    if (saved.filesOpen !== undefined) {
+      setFileBrowserOpen(saved.filesOpen)
     }
   } else if (fallback) {
     applyTree(structuredClone(fallback.tree), fallback.id, { revealPanes: false })

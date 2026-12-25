@@ -39,7 +39,7 @@ const RETIRED_SKINS = new Set(['default', 'gold'])
 
 export type ThemeMode = 'light' | 'dark' | 'system'
 
-/** Mode used when nothing is persisted — light, since the default Ivory skin is light-first. */
+/** Mode used when nothing is persisted — light, since the default Clay skin is light-first. */
 export const DEFAULT_MODE: ThemeMode = 'light'
 
 const INJECTED_FONT_URLS = new Set<string>()
@@ -71,6 +71,35 @@ const profilePref = <T extends string>(record: string, legacy: string, normalize
 
 export const skinPref = profilePref(PROFILE_SKINS_KEY, SKIN_KEY, normalizeSkin)
 export const modePref = profilePref(PROFILE_MODES_KEY, MODE_KEY, normalizeMode)
+
+// Clay replaced Ivory as the default look. Ivory was persisted for everyone who
+// never chose a skin, so move those over once; picking Ivory again sticks.
+const DEFAULT_SKIN_MOVED_KEY = 'jettstui-desktop-default-skin-clay-v1'
+
+export function moveDefaultSkinToClay(): void {
+  if (storedString(DEFAULT_SKIN_MOVED_KEY)) {
+    return
+  }
+
+  if (storedString(SKIN_KEY) === 'ivory') {
+    persistString(SKIN_KEY, 'clay')
+  }
+
+  const perProfile = storedStringRecord(PROFILE_SKINS_KEY)
+
+  if (Object.values(perProfile).includes('ivory')) {
+    persistStringRecord(
+      PROFILE_SKINS_KEY,
+      Object.fromEntries(Object.entries(perProfile).map(([key, skin]) => [key, skin === 'ivory' ? 'clay' : skin]))
+    )
+  }
+
+  persistString(DEFAULT_SKIN_MOVED_KEY, '1')
+}
+
+if (typeof window !== 'undefined') {
+  moveDefaultSkinToClay()
+}
 
 // Last active profile — lets the boot paint pick its appearance before the
 // gateway reports which profile actually launched.

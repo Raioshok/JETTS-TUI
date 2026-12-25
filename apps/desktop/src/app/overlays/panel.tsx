@@ -6,19 +6,17 @@ import { Codicon } from '@/components/ui/codicon'
 import { RowButton } from '@/components/ui/row-button'
 import { SearchField } from '@/components/ui/search-field'
 import { Tip } from '@/components/ui/tooltip'
-import { translateNow } from '@/i18n'
 import { cn } from '@/lib/utils'
 
-import { OVERLAY_TOP_CLEARANCE, OverlayView } from './overlay-view'
+import { PAGE_INSET_X, PAGE_MAX_W } from '../layout-constants'
+import { PageHeader } from '../page-header'
 
-// Overlay "panel" primitive — the centered, capped card + framed chrome lifted
-// straight from the trace / agents overlay so every non-settings overlay (cron,
-// profiles, …) speaks the same visual language: tight type scale, muted
-// opacities, NO container borders (rows separate via the row-hover/active bg
-// vars + gaps, exactly like the trace waterfall labels).
+// Master/detail page primitive shared by cron, webhooks, profiles, agents and
+// the memory graph: tight type scale, muted opacities, NO container borders
+// (rows separate via the row-hover/active bg vars + gaps).
 //
 // Compose it as:
-//   <Panel onClose>
+//   <Panel>
 //     <PanelHeader title subtitle actions={…} />
 //     <PanelBody>                 // master/detail row
 //       <PanelList>…</PanelList>
@@ -28,33 +26,13 @@ import { OVERLAY_TOP_CLEARANCE, OverlayView } from './overlay-view'
 //
 // Single-column views drop their content straight after the header.
 
-interface PanelProps {
-  children: ReactNode
-  // Root layout override (the card already fills the equidistant inset).
-  className?: string
-  closeLabel?: string
-  contentClassName?: string
-  onClose: () => void
-}
-
-export function Panel({
-  children,
-  className,
-  closeLabel = translateNow('common.close'),
-  contentClassName,
-  onClose
-}: PanelProps) {
+export function Panel({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <OverlayView
-      closeLabel={closeLabel}
-      // Header title rides up next to the floating close button — see
-      // OVERLAY_TOP_CLEARANCE, the shared clearance every overlay column uses.
-      contentClassName={cn('flex h-full min-h-0 flex-col px-4 pb-4 sm:px-5', OVERLAY_TOP_CLEARANCE, contentClassName)}
-      onClose={onClose}
-      rootClassName={cn('flex h-full w-full flex-col', className)}
-    >
-      {children}
-    </OverlayView>
+    <section className="flex h-full min-w-0 flex-col overflow-hidden bg-(--ui-chat-surface-background)">
+      <div className={cn('mx-auto flex min-h-0 w-full flex-1 flex-col pb-4 pt-6', PAGE_MAX_W, PAGE_INSET_X, className)}>
+        {children}
+      </div>
+    </section>
   )
 }
 
@@ -65,20 +43,8 @@ interface PanelHeaderProps {
   title: ReactNode
 }
 
-export function PanelHeader({ actions, subtitle, title }: PanelHeaderProps) {
-  return (
-    // The overlay's close (X) is absolutely positioned at right-3 and costs no
-    // layout space, so header actions would otherwise slide right up against it.
-    // Reserve clearance (button footprint from the card edge + a small gap) on
-    // the right whenever actions are present.
-    <header className={cn('mb-3 flex shrink-0 items-start justify-between gap-3', actions ? 'pr-8' : undefined)}>
-      <div className="min-w-0">
-        <h2 className="text-sm font-semibold text-foreground">{title}</h2>
-        {subtitle ? <p className="truncate text-xs text-muted-foreground/80">{subtitle}</p> : null}
-      </div>
-      {actions ? <div className="flex shrink-0 items-center gap-1.5">{actions}</div> : null}
-    </header>
-  )
+export function PanelHeader(props: PanelHeaderProps) {
+  return <PageHeader className="mb-5" {...props} />
 }
 
 export function PanelBody({ children, className }: { children: ReactNode; className?: string }) {

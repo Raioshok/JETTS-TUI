@@ -15,6 +15,7 @@ import { triggerHaptic } from '@/lib/haptics'
 import { handoffOriginSource, sessionSourceLabel } from '@/lib/session-source'
 import { coarseElapsed } from '@/lib/time'
 import { cn } from '@/lib/utils'
+import { $unreadFinishedSessionIds } from '@/store/session'
 import { $attentionSessionIds } from '@/store/session-states'
 
 import { SessionStatusDot } from '../session-status-dot'
@@ -88,6 +89,8 @@ export function SidebarSessionRow({
   const handoffLabel = handoffSource ? (sessionSourceLabel(handoffSource) ?? handoffSource) : null
   // True when a clarify prompt in this session is waiting on the user.
   const needsInput = useStore($attentionSessionIds).includes(session.id)
+  const unread = useStore($unreadFinishedSessionIds).includes(session.id)
+  const status = needsInput ? r.statusNeedsYou : isWorking ? r.statusWorking : unread ? r.statusDone : null
 
   return (
     <SessionContextMenu
@@ -262,6 +265,19 @@ export function SidebarSessionRow({
             )}
           </div>
           {showProfile && <ProfileTag profile={session.profile} />}
+          {status && (
+            // The dot already announces the state; this is the same fact in words.
+            <span
+              aria-hidden
+              className={cn(
+                'shrink-0 text-[0.6875rem] text-(--ui-text-tertiary) group-hover:hidden',
+                needsInput && 'text-amber-700 dark:text-amber-300'
+              )}
+              data-slot="session-status"
+            >
+              {status}
+            </span>
+          )}
         </SidebarRowBody>
       </SidebarRowShell>
     </SessionContextMenu>

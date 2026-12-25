@@ -29,6 +29,7 @@ import {
 } from '@/store/composer-status'
 import { refreshSessionGoal } from '@/store/goals'
 import { $previewStatusBySession, dismissPreviewArtifact } from '@/store/preview-status'
+import { $sessionDetailsVisible } from '@/store/session-details'
 import { $threadScrolledUp } from '@/store/thread-scroll'
 import { openSessionInNewWindow } from '@/store/windows'
 
@@ -108,6 +109,8 @@ export function ComposerStatusStack({ queue, sessionId }: ComposerStatusStackPro
     (scopeTarget === 'main' ? mainSmart3DOpen : Boolean(smart3DScopes[scopeTarget]))
 
   const groups = useMemo(() => groupStatusItems(items), [items])
+  // The details column lists every group but the goal, so nothing shows twice.
+  const inDetails = useStore($sessionDetailsVisible) && scopeTarget === 'main'
 
   // Seed from the registry on session open; event-driven refreshes (terminal /
   // process tool completions) live in use-message-stream.
@@ -149,7 +152,8 @@ export function ComposerStatusStack({ queue, sessionId }: ComposerStatusStackPro
         ))
       : []
 
-  const hasBackgroundGroup = groups.some(g => g.type === 'background')
+  const shownGroups = inDetails ? groups.filter(g => g.type === 'goal') : groups
+  const hasBackgroundGroup = shownGroups.some(g => g.type === 'background')
 
   const previewBlock = <div className="px-1 py-0.5">{previewRows}</div>
 
@@ -162,7 +166,7 @@ export function ComposerStatusStack({ queue, sessionId }: ComposerStatusStackPro
     sections.push({ key: 'billing', node: <BillingBanner sessionId={sessionId} /> })
   }
 
-  for (const group of groups) {
+  for (const group of shownGroups) {
     sections.push({
       key: group.type,
       node: (

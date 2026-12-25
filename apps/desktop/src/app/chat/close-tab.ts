@@ -1,8 +1,10 @@
 import { closeActiveTerminal } from '@/app/right-sidebar/terminal/terminals'
-import { closeFocusedSessionTab } from '@/components/pane-shell/tree/store'
+import { closeFocusedSessionTab, isTreePaneFront } from '@/components/pane-shell/tree/store'
 import { isFocusWithin } from '@/lib/keybinds/combo'
-import { $previewTabs, closeActiveRightRailTab } from '@/store/preview'
+import { $previewTabs, activePreviewTab } from '@/store/preview'
 import { closeSessionTile, nextSessionTileForWorkspace } from '@/store/session-states'
+
+import { requestClosePreviewTab } from './right-rail/close-preview'
 
 /**
  * ⌘W — close the tab of the context you're in, by precedence:
@@ -33,8 +35,17 @@ export function closeActiveTab(loadSessionIntoWorkspace?: (storedSessionId: stri
   // Gate on tab *presence*, not on the selection: a stale `$rightRailActiveTabId`
   // would otherwise make ⌘W fall through to closeFocusedSessionTab() and look
   // broken with a tab still on screen. The store resolves which tab that is.
-  if ($previewTabs.get().length > 0) {
-    return closeActiveRightRailTab()
+  // Only while the preview is on screen: closing a tab nobody can see loses it.
+  if ($previewTabs.get().length > 0 && isTreePaneFront('preview')) {
+    const tab = activePreviewTab()
+
+    if (!tab) {
+      return false
+    }
+
+    requestClosePreviewTab(tab.id)
+
+    return true
   }
 
   // A closeable tab in the focused chat zone (a session tile that's the active

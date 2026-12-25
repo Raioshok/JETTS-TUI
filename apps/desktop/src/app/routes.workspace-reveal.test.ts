@@ -15,10 +15,8 @@ import { registry } from '@/contrib/registry'
 
 import {
   $workspaceIsPage,
-  AGENTS_ROUTE,
   appViewForPath,
   ARTIFACTS_ROUTE,
-  CRON_ROUTE,
   MESSAGING_ROUTE,
   navigateToWorkspacePage,
   NEW_CHAT_ROUTE,
@@ -139,9 +137,7 @@ describe('syncWorkspaceRoute', () => {
     ['a session route', sessionRoute('sess-a')],
     ['the new-chat route', NEW_CHAT_ROUTE],
     ['an overlay', SETTINGS_ROUTE],
-    ['an overlay with a query', `${SETTINGS_ROUTE}?tab=keys`],
-    ['another overlay', CRON_ROUTE],
-    ['yet another overlay', AGENTS_ROUTE]
+    ['an overlay with a query', `${SETTINGS_ROUTE}?tab=keys`]
   ])('leaves the tab alone on %s', (_label, to) => {
     syncWorkspaceRoute(to)
 

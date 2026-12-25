@@ -12,10 +12,11 @@
  *     the bridge has no session-window support.
  */
 import { $newChatBot } from '@/store/bots'
+import { $selectedStoredSessionId } from '@/store/session'
 import { focusedSessionNeedsRoute, focusOpenSession, openSessionTile } from '@/store/session-states'
 import { canOpenSessionWindow, openSessionInNewWindow } from '@/store/windows'
 
-import { $workspaceIsPage, sessionRoute } from './routes'
+import { $workspaceIsPage, appViewForPath, isOverlayView, NEW_CHAT_ROUTE, sessionRoute } from './routes'
 
 export type OpenSessionIntent = 'in-place' | 'tab' | 'window'
 
@@ -87,7 +88,15 @@ export function openSession(
   // otherwise load it into main. From a full page (artifacts, skills, …) a
   // `'main'` hit still has to route back: fronting the workspace tab alone
   // leaves the page showing.
-  if (focusedSessionNeedsRoute(focusOpenSession(storedSessionId), $workspaceIsPage.get())) {
+  // Settings floats over the chat, so it has to be routed away too.
+  const underSettings = isOverlayView(appViewForPath(window.location.hash.slice(1).split('?')[0]))
+  const focused = focusOpenSession(storedSessionId)
+
+  if (focusedSessionNeedsRoute(focused, $workspaceIsPage.get() || underSettings)) {
     navigate(sessionRoute(storedSessionId))
+  } else if (underSettings) {
+    // Its own tab is in front; only the overlay has to go.
+    const main = $selectedStoredSessionId.get()
+    navigate(main ? sessionRoute(main) : NEW_CHAT_ROUTE)
   }
 }

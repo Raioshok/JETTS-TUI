@@ -91,13 +91,16 @@ function useCodePlugin(): CodePlugin | null {
 // Replaces Streamdown's `parseIncompleteMarkdown` (full-text remend per
 // flush) with a tail-bounded repair. Must stay module-scope so the prop
 // identity is stable across renders.
-function preprocessWithTailRepair(text: string): string {
+function preprocessWithTailRepair(text: string, authored = false): string {
   try {
-    return tailBoundedRemend(preprocessMarkdown(text))
+    return tailBoundedRemend(preprocessMarkdown(text, authored))
   } catch {
     return text
   }
 }
+
+const preprocessReply = (text: string) => preprocessWithTailRepair(text)
+const preprocessAuthored = (text: string) => preprocessWithTailRepair(text, true)
 
 async function mediaSrc(path: string): Promise<string> {
   // Stream audio/video through the custom protocol: data URLs are capped and
@@ -402,6 +405,8 @@ function MarkdownImage({ className, src, alt, ...props }: ComponentProps<'img'>)
 }
 
 interface MarkdownTextSurfaceProps {
+  /** A file someone wrote (a note), not model output. */
+  authored?: boolean
   containerClassName?: string
   containerProps?: ComponentProps<'div'>
   defer?: boolean
@@ -460,6 +465,7 @@ function MarkdownTextSurface({
   containerClassName,
   containerProps,
   defer,
+  authored = false,
   disableArtifacts
 }: MarkdownTextSurfaceProps) {
   const { status, text } = useMessagePartText()
@@ -612,7 +618,7 @@ function MarkdownTextSurface({
       parseIncompleteMarkdown={false}
       parseMarkdownIntoBlocksFn={parseMarkdownIntoBlocksCached}
       plugins={plugins}
-      preprocess={preprocessWithTailRepair}
+      preprocess={authored ? preprocessAuthored : preprocessReply}
     />
   )
 }

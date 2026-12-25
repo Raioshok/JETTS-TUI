@@ -9,6 +9,8 @@ const getMessagingPlatforms = vi.fn()
 const updateMessagingPlatform = vi.fn()
 const openExternalLink = vi.fn()
 
+vi.mock('../hooks/use-on-profile-switch', () => ({ useOnProfileSwitch: () => {} }))
+
 vi.mock('@/jettstui', () => ({
   getMessagingPlatforms: () => getMessagingPlatforms(),
   updateMessagingPlatform: (id: string, body: unknown) => updateMessagingPlatform(id, body)
