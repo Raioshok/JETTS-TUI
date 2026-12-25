@@ -1400,6 +1400,13 @@ export const en: Translations = {
     runFailedNote: 'The agent stopped without finishing.'
   },
   agents: {
+    message: 'Message',
+    messagePlaceholder: 'Tell this agent something',
+    messageSent: 'Sent. The agent reads it at its next step.',
+    stop: 'Stop',
+    stopping: 'Stopping…',
+    notRunning: 'This agent is not running any more.',
+    controlFailed: 'Could not reach the agent',
     close: 'Close agents',
     title: 'Spawn tree',
     subtitle: 'Live subagent activity for the current turn.',

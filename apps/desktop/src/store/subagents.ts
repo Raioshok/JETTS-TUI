@@ -218,6 +218,9 @@ export function pruneFinishedSessionSubagents(sid: string) {
   $subagentsBySession.set({ ...map, [sid]: next })
 }
 
+/** A row drawn from the tool call, before the backend named the real agent. */
+export const isPlaceholderSubagent = (id: string) => id.startsWith('delegate-tool:')
+
 export function pruneDelegateFallbackSubagents(sid: string) {
   const map = $subagentsBySession.get()
   const list = map[sid]
@@ -226,7 +229,7 @@ export function pruneDelegateFallbackSubagents(sid: string) {
     return
   }
 
-  const next = list.filter(item => !item.id.startsWith('delegate-tool:'))
+  const next = list.filter(item => !isPlaceholderSubagent(item.id))
 
   if (next.length === list.length) {
     return

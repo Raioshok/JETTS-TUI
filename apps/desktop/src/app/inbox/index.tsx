@@ -2,6 +2,7 @@ import { useStore } from '@nanostores/react'
 import { type ReactNode, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
+import { SecretDialog, SudoDialog } from '@/components/prompt-overlays'
 import { Button } from '@/components/ui/button'
 import { Codicon } from '@/components/ui/codicon'
 import { Input } from '@/components/ui/input'
@@ -161,7 +162,8 @@ function InboxRow({
 function NeedsYouCard({ onOpen, request, title }: { onOpen: () => void; request: InboxRequest; title: string }) {
   const { t } = useI18n()
   const c = t.inbox
-  const { approval, question } = request
+  const { approval, question, secret, sudo } = request
+  const [entering, setEntering] = useState(false)
   const [answer, setAnswer] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -248,6 +250,16 @@ function NeedsYouCard({ onOpen, request, title }: { onOpen: () => void; request:
               {c.send}
             </Button>
           </form>
+        </>
+      ) : secret || sudo ? (
+        <>
+          <p className="text-sm text-(--ui-text-secondary)">
+            {sudo ? t.prompts.sudoDesc : secret?.prompt || t.prompts.secretDesc}
+          </p>
+          <Button className="justify-self-start" onClick={() => setEntering(true)} size="sm">
+            {sudo ? c.enterPassword : c.enterSecret(secret?.envVar || t.prompts.secretPlaceholder)}
+          </Button>
+          {entering && (sudo ? <SudoDialog sessionId={request.runtimeId} /> : <SecretDialog sessionId={request.runtimeId} />)}
         </>
       ) : (
         <p className="text-sm text-(--ui-text-secondary)">{c.answerInSession}</p>

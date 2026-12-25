@@ -1567,6 +1567,13 @@ export const zh: Translations = {
     runFailedNote: '智能体未完成就停止了。'
   },
   agents: {
+    message: '发消息',
+    messagePlaceholder: '告诉这个代理',
+    messageSent: '已发送。代理会在下一步读取。',
+    stop: '停止',
+    stopping: '正在停止…',
+    notRunning: '该代理已不在运行。',
+    controlFailed: '无法联系该代理',
     close: '关闭代理',
     title: '派生树',
     subtitle: '当前回合的子代理实时活动。',

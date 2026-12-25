@@ -3,22 +3,30 @@ import { computed } from 'nanostores'
 import { $clarifyRequests, type ClarifyRequest, clearClarifyRequest } from './clarify'
 import { $cronJobs } from './cron'
 import { $gateway } from './gateway'
-import { $approvalRequests, type ApprovalRequest } from './prompts'
+import {
+  $approvalRequests,
+  $secretRequests,
+  $sudoRequests,
+  type ApprovalRequest,
+  type SecretRequest,
+  type SudoRequest
+} from './prompts'
 import { $attentionSessionIds, $sessionStates } from './session-states'
 
-/** A session stopped until the user answers. `approval` / `question` are set
- *  when it can be answered from the Inbox; otherwise (a password or secret) the
- *  user opens the session. */
+/** A session stopped until the user answers. With none of the requests set (it
+ *  was raised before this window connected) the user opens the session. */
 export interface InboxRequest {
   approval?: ApprovalRequest
   question?: ClarifyRequest
   runtimeId: string
+  secret?: SecretRequest
   storedId: string
+  sudo?: SudoRequest
 }
 
 export const $inboxRequests = computed(
-  [$attentionSessionIds, $approvalRequests, $clarifyRequests],
-  (attention, approvals, questions): InboxRequest[] => {
+  [$attentionSessionIds, $approvalRequests, $clarifyRequests, $secretRequests, $sudoRequests],
+  (attention, approvals, questions, secrets, sudos): InboxRequest[] => {
     if (attention.length === 0) {
       return []
     }
@@ -28,7 +36,16 @@ export const $inboxRequests = computed(
     // Read, not subscribed: states change on every streamed token.
     return Object.entries($sessionStates.get()).flatMap(([runtimeId, { needsInput, storedSessionId }]) =>
       storedSessionId && needsInput && waiting.has(storedSessionId)
-        ? [{ approval: approvals[runtimeId], question: questions[runtimeId], runtimeId, storedId: storedSessionId }]
+        ? [
+            {
+              approval: approvals[runtimeId],
+              question: questions[runtimeId],
+              runtimeId,
+              secret: secrets[runtimeId],
+              storedId: storedSessionId,
+              sudo: sudos[runtimeId]
+            }
+          ]
         : []
     )
   }

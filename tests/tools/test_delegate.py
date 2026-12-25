@@ -2200,6 +2200,53 @@ class TestChildCredentialPoolResolution(unittest.TestCase):
         )
 
 
+class TestMessagingRunningChild(unittest.TestCase):
+    def _run(self, during):
+        from tools import delegate_tool
+
+        child = MagicMock()
+        child._credential_pool = None
+        child._subagent_id = "sa-0-test"
+        child.api_mode = "chat_completions"
+        child.run_conversation.side_effect = lambda *a, **k: {
+            "final_response": "done",
+            "completed": True,
+            "interrupted": False,
+            "api_calls": 1,
+            "messages": [],
+            **during(delegate_tool, child),
+        }
+        result = delegate_tool._run_single_child(
+            task_index=0, goal="x", child=child, parent_agent=_make_mock_parent()
+        )
+        return delegate_tool, child, result
+
+    def test_message_reaches_the_child_only_while_it_runs(self):
+        seen = []
+        module, child, result = self._run(
+            lambda module, child: seen.append(module.steer_subagent("sa-0-test", "use v2")) or {}
+        )
+        self.assertEqual(seen, [True])
+        child.steer.assert_called_once_with("use v2")
+        self.assertEqual(result["summary"], "done")
+        self.assertFalse(module.steer_subagent("sa-0-test", "too late"))
+
+    def test_parent_is_told_when_the_user_stopped_the_child(self):
+        def stop(module, child):
+            self.assertTrue(module.interrupt_subagent("sa-0-test"))
+            return {"interrupted": True, "completed": False}
+
+        _, child, result = self._run(stop)
+        child.interrupt.assert_called_once()
+        self.assertEqual(result["status"], "interrupted")
+        self.assertIn("The user stopped this subagent", result["summary"])
+
+    def test_message_the_child_never_read_is_passed_to_the_parent(self):
+        _, _, result = self._run(lambda *_: {"pending_steer": "use v2"})
+        self.assertTrue(result["summary"].startswith("done"))
+        self.assertIn("use v2", result["summary"])
+
+
 class TestChildCredentialLeasing(unittest.TestCase):
     def test_run_single_child_acquires_and_releases_lease(self):
         from tools.delegate_tool import _run_single_child

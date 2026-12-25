@@ -1428,6 +1428,13 @@ export const pt = defineLocale({
     runFailedNote: 'O agente parou sem terminar.'
   },
   agents: {
+    message: 'Mensagem',
+    messagePlaceholder: 'Diga algo a este agente',
+    messageSent: 'Enviado. O agente lê no próximo passo.',
+    stop: 'Parar',
+    stopping: 'Parando…',
+    notRunning: 'Este agente não está mais em execução.',
+    controlFailed: 'Não foi possível falar com o agente',
     close: 'Fechar agentes',
     title: 'Árvore de subagentes',
     subtitle: 'Atividade dos subagentes ao vivo no turno atual.',

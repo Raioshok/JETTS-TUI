@@ -10427,6 +10427,21 @@ def _(rid, params: dict) -> dict:
     return _ok(rid, {"found": ok, "subagent_id": subagent_id})
 
 
+@method("subagent.steer")
+def _(rid, params: dict) -> dict:
+    from tools.delegate_tool import steer_subagent
+
+    subagent_id = str(params.get("subagent_id") or "").strip()
+    text = str(params.get("text") or "").strip()
+    if not subagent_id or not text:
+        return _err(rid, 4000, "subagent_id and text required")
+    try:
+        ok = steer_subagent(subagent_id, text)
+    except Exception as exc:
+        return _err(rid, 5000, f"message failed: {exc}")
+    return _ok(rid, {"found": ok, "subagent_id": subagent_id})
+
+
 # ── Spawn-tree snapshots: TUI-written, disk-persisted ────────────────
 # The TUI is the source of truth for subagent state (it assembles payloads
 # from the event stream).  On turn-complete it posts the final tree here;

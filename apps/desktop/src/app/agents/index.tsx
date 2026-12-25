@@ -15,12 +15,15 @@ import {
   $subagentsBySession,
   allSubagents,
   buildSubagentTree,
+  isPlaceholderSubagent,
   type SubagentNode,
   type SubagentStatus,
   type SubagentStreamEntry
 } from '@/store/subagents'
 
 import { Panel, PanelEmpty, PanelHeader } from '../overlays/panel'
+
+import { AgentControls } from './agent-controls'
 
 // Mirrors statusGlyph() in tool-fallback.tsx so subagent rows speak the
 // same visual vocabulary as the chat tool blocks.
@@ -339,6 +342,10 @@ function SubagentRow({ node, depth = 0, nowMs }: { node: SubagentNode; depth?: n
         </span>
         {running ? <ActivityTimerText className="mt-1 shrink-0 text-[0.6rem]" seconds={durationSeconds} /> : null}
       </button>
+
+      {node.status === 'running' && !isPlaceholderSubagent(node.id) ? (
+        <AgentControls goal={node.goal} id={node.id} />
+      ) : null}
 
       {visibleRows.length > 0 ? (
         <div className="grid min-w-0 gap-1 pl-6" data-selectable-text="true">

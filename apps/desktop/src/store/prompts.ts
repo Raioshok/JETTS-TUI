@@ -132,10 +132,12 @@ export const sessionApprovalInlineVisible = (sessionId: string | null) =>
   computed($approvalInlineAnchors, anchors => (anchors[keyFor(sessionId)] ?? 0) > 0)
 
 export const $sudoRequest = sudo.$active
+export const $sudoRequests = sudo.$all
 export const setSudoRequest = sudo.set
 export const clearSudoRequest = sudo.clear
 
 export const $secretRequest = secret.$active
+export const $secretRequests = secret.$all
 export const setSecretRequest = secret.set
 export const clearSecretRequest = secret.clear
 

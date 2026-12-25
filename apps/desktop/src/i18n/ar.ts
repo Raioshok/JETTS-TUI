@@ -1243,6 +1243,13 @@ export const ar = defineLocale({
     runFailedNote: 'توقف الوكيل دون أن ينتهي.'
   },
   agents: {
+    message: 'رسالة',
+    messagePlaceholder: 'أخبر هذا الوكيل بشيء',
+    messageSent: 'أُرسلت. سيقرؤها الوكيل في خطوته التالية.',
+    stop: 'إيقاف',
+    stopping: 'جارٍ الإيقاف…',
+    notRunning: 'هذا الوكيل لم يعد يعمل.',
+    controlFailed: 'تعذر الوصول إلى الوكيل',
     close: 'إغلاق الوكلاء',
     title: 'شجرة التوليد',
     subtitle: 'نشاط الوكلاء الفرعيين المباشر للدور الحالي.',

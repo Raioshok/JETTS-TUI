@@ -202,7 +202,24 @@ def interrupt_subagent(subagent_id: str) -> bool:
     except Exception as exc:
         logger.debug("interrupt_subagent(%s) failed: %s", subagent_id, exc)
         return False
+    record["stopped_by_user"] = True
     return True
+
+
+def steer_subagent(subagent_id: str, text: str) -> bool:
+    """Hand a user message to one running subagent without stopping it.
+
+    The child reads it at its next step. Returns False when no such subagent
+    is running or the message was not accepted.
+    """
+    with _active_subagents_lock:
+        record = _active_subagents.get(subagent_id)
+    agent = record.get("agent") if record else None
+    if agent is None:
+        return False
+    # Codex runs its own tool loop, which never drains a stashed steer.
+    codex = getattr(agent, "api_mode", None) == "codex_app_server"
+    return bool((agent.redirect if codex else agent.steer)(text))
 
 
 def list_active_subagents() -> List[Dict[str, Any]]:
@@ -2402,6 +2419,21 @@ def _run_single_child(
                     elif tool_trace:
                         # Fallback for messages without tool_call_id
                         tool_trace[-1].update(result_meta)
+
+        # Without this the parent sees a bare "interrupted" and may just retry.
+        with _active_subagents_lock:
+            stopped = (_active_subagents.get(_subagent_id) or {}).get("stopped_by_user")
+        if interrupted and stopped:
+            note = "[The user stopped this subagent. Do not start it again unless they ask.]"
+            summary = f"{summary}\n\n{note}".strip()
+
+        # A user message that arrived too late for the child still reaches the parent.
+        unread = result.get("pending_steer")
+        if isinstance(unread, str) and unread.strip():
+            summary = (
+                f"{summary}\n\n[The user sent this subagent a message it finished "
+                f"before reading: {unread.strip()}]"
+            )
 
         # Determine exit reason
         if interrupted:

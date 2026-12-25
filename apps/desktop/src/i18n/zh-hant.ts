@@ -1338,6 +1338,13 @@ export const zhHant = defineLocale({
     runFailedNote: '代理未完成就停止了。'
   },
   agents: {
+    message: '傳送訊息',
+    messagePlaceholder: '告訴這個代理',
+    messageSent: '已傳送。代理會在下一步讀取。',
+    stop: '停止',
+    stopping: '正在停止…',
+    notRunning: '此代理已不在執行。',
+    controlFailed: '無法聯絡此代理',
     close: '關閉代理',
     title: '派生樹',
     subtitle: '目前回合的子代理即時活動。',

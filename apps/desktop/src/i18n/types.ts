@@ -1190,6 +1190,13 @@ export interface Translations extends WorkspacePageStrings {
     runFailedNote: string
   }
   agents: {
+    message: string
+    messagePlaceholder: string
+    messageSent: string
+    stop: string
+    stopping: string
+    notRunning: string
+    controlFailed: string
     close: string
     title: string
     subtitle: string

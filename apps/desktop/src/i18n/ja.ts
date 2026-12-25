@@ -1392,6 +1392,13 @@ export const ja = defineLocale({
     runFailedNote: 'エージェントは完了せずに停止しました。'
   },
   agents: {
+    message: 'メッセージ',
+    messagePlaceholder: 'このエージェントに伝える',
+    messageSent: '送信しました。エージェントは次のステップで読みます。',
+    stop: '停止',
+    stopping: '停止中…',
+    notRunning: 'このエージェントはもう実行されていません。',
+    controlFailed: 'エージェントに接続できませんでした',
     close: 'エージェントを閉じる',
     title: 'スポーンツリー',
     subtitle: '現在のターンのライブサブエージェントのアクティビティ。',

@@ -35,7 +35,7 @@ import { clearSecretRequest, clearSudoRequest, sessionSecretRequest, sessionSudo
 // fire a second `*.respond` alongside onOpenChange (double-send) or block the
 // backdrop-dismiss path.
 
-function SudoDialog({ sessionId }: { sessionId: string | null }) {
+export function SudoDialog({ sessionId }: { sessionId: string | null }) {
   const { t } = useI18n()
   const copy = t.prompts
   const $request = useMemo(() => sessionSudoRequest(sessionId), [sessionId])
@@ -138,7 +138,7 @@ function SudoDialog({ sessionId }: { sessionId: string | null }) {
   )
 }
 
-function SecretDialog({ sessionId }: { sessionId: string | null }) {
+export function SecretDialog({ sessionId }: { sessionId: string | null }) {
   const { t } = useI18n()
   const copy = t.prompts
   const $request = useMemo(() => sessionSecretRequest(sessionId), [sessionId])
