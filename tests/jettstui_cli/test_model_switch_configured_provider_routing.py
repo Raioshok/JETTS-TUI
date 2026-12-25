@@ -308,3 +308,10 @@ def test_xai_oauth_soft_accept_preserved_when_no_match():
     )
     assert result.success is True, result.error_message
     assert result.target_provider == "xai-oauth"
+
+
+def test_keyed_provider_seen_in_both_views_is_one_match():
+    from jettstui.model_switch import _configured_provider_matches
+
+    entry = {"name": "Mock", "provider_key": "mock", "model": "m"}
+    assert _configured_provider_matches("m", {"mock": {"model": "m"}}, [entry]) == {"mock": "m"}

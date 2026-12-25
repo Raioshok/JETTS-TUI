@@ -263,3 +263,12 @@ def test_prune_defaults():
     assert args.days == 90
     assert args.yes is False
     assert args.dry_run is False
+
+
+def test_pin_refuses_a_skill_that_does_not_exist(monkeypatch, capsys):
+    import jettstui.curator as curator_cli
+    import tools.skill_usage as skill_usage
+
+    monkeypatch.setattr(skill_usage, "set_pinned", lambda *a: (_ for _ in ()).throw(AssertionError))
+    assert curator_cli._cmd_pin(_ns(skill="nope")) == 1
+    assert "no skill named 'nope'" in capsys.readouterr().out

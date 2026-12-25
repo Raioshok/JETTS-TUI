@@ -295,6 +295,9 @@ def _cmd_pin(args) -> int:
             "(only agent-created skills participate in curation)"
         )
         return 1
+    if skill_usage._find_skill_dir(args.skill) is None:
+        print(f"curator: no skill named '{args.skill}'")
+        return 1
     skill_usage.set_pinned(args.skill, True)
     print(f"curator: pinned '{args.skill}' (will bypass auto-transitions)")
     return 0

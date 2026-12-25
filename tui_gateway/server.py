@@ -4075,6 +4075,37 @@ class CompressionLockHeld(Exception):
         super().__init__(f"Compression lock held: {holder or 'unknown'}")
 
 
+def _compress_report_only(session: dict, raw_args: str) -> list[str] | None:
+    """Lines to show when these /compress flags must not change the chat, else None."""
+    from agent.model_metadata import estimate_request_tokens_rough
+    from jettstui.partial_compress import (
+        extract_compress_flags,
+        parse_partial_compress_args,
+        summarize_compress_preview,
+    )
+
+    args, preview, aggressive = extract_compress_flags(raw_args)
+    lines = []
+    if aggressive:
+        lines.append(
+            "--aggressive is not supported; use '/compress here [N]' to keep only "
+            "recent exchanges, or /undo to drop turns."
+        )
+    if preview:
+        agent = session["agent"]
+        with session["history_lock"]:
+            history = list(session.get("history", []))
+        tokens = estimate_request_tokens_rough(
+            history,
+            system_prompt=getattr(agent, "_cached_system_prompt", "") or "",
+            tools=getattr(agent, "tools", None) or None,
+        )
+        lines += summarize_compress_preview(
+            history, *parse_partial_compress_args(args), tokens
+        )["lines"]
+    return lines or None
+
+
 def _compress_session_history(
     session: dict,
     focus_topic: str | None = None,
@@ -5284,9 +5315,9 @@ def _render_personality_prompt(value) -> str:
 
 def _available_personalities(cfg: dict | None = None) -> dict:
     try:
-        from jettstui.config import load_config
+        from jettstui.config import BUILTIN_PERSONALITIES, load_config
 
-        return (load_config().get("agent") or {}).get("personalities", {}) or {}
+        return (load_config().get("agent") or {}).get("personalities") or BUILTIN_PERSONALITIES
     except Exception:
         try:
             from jettstui.config import load_config as _load_full_cfg
@@ -6164,6 +6195,8 @@ def _resolve_checkpoint_hash(mgr, cwd: str, ref: str) -> str:
         return ref
     if 0 <= idx < len(checkpoints):
         return checkpoints[idx].get("hash", ref)
+    if not checkpoints:
+        raise ValueError("There are no checkpoints for this folder yet.")
     raise ValueError(f"Invalid checkpoint number. Use 1-{len(checkpoints)}.")
 
 
@@ -9983,6 +10016,20 @@ def _(rid, params: dict) -> dict:
 
     sid = params.get("session_id", "")
     focus_topic = str(params.get("focus_topic", "") or "").strip()
+    report = _compress_report_only(session, focus_topic)
+    if report:
+        return _ok(
+            rid,
+            {
+                "status": "preview",
+                "removed": 0,
+                "summary": {
+                    "headline": report[0],
+                    "token_line": "\n".join(report[1:]),
+                    "noop": True,
+                },
+            },
+        )
     try:
         from agent.manual_compression_feedback import summarize_manual_compression
         from agent.model_metadata import estimate_request_tokens_rough
@@ -12165,6 +12212,11 @@ def _run_prompt_submit(
             if one_turn_restore:
                 try:
                     _restore_agent_model_runtime(agent, one_turn_restore)
+                    _append_model_switch_marker(
+                        session,
+                        model=one_turn_restore.get("model", ""),
+                        provider=one_turn_restore.get("provider", ""),
+                    )
                     _restart_slash_worker(sid, session)
                     _persist_live_session_runtime(session)
                     _persist_live_session_system_prompt(session)
@@ -15743,32 +15795,34 @@ def _(rid, params: dict) -> dict:
             # one-shot turn, then swap the agent's client in place (#53444:
             # setting session["model_override"] alone never switched the
             # already-built agent, so the turn silently ran on the old model).
+            if session.get("agent") is None and not _session_uses_compute_host(session):
+                # A new chat's agent may already be building with the old model.
+                _start_agent_build(sid, session)
+                build_err = _wait_agent(session, rid)
+                if build_err:
+                    return build_err
             agent = session.get("agent")
-            session["moa_one_shot_restore"] = {
-                "override": session.get("model_override"),
-                "model": getattr(agent, "model", None) if agent else None,
-                "provider": getattr(agent, "provider", None) if agent else None,
-            }
             if agent is not None:
                 # Live agent: swap its client in place so THIS turn runs MoA.
+                # --once restores the exact runtime afterwards, even when the
+                # turn fails; re-resolving a custom endpoint from MoA cannot.
                 try:
                     _apply_model_switch(
                         sid,
                         session,
-                        f"{preset} --provider moa",
+                        f"{preset} --provider moa --once",
                         confirm_expensive_model=False,
-                        pin_session_override=True,
                         # One-shot turn-scoped swap — never persist the MoA
                         # virtual provider to config.yaml.
                         persist_override=False,
                     )
                 except Exception as exc:
-                    session.pop("moa_one_shot_restore", None)
                     return _err(rid, 5030, f"moa unavailable: {exc}")
             else:
                 # No agent built yet (lazy/fresh session): the override is
                 # consumed by the first build, so the turn runs MoA without an
                 # in-place switch.
+                session["moa_one_shot_restore"] = {"override": session.get("model_override")}
                 session["model_override"] = {
                     "provider": "moa",
                     "model": preset,
@@ -15930,7 +15984,7 @@ def _(rid, params: dict) -> dict:
         if not arg:
             return _err(rid, 4004, "usage: /steer <prompt>")
         agent = session.get("agent") if session else None
-        if agent and hasattr(agent, "steer"):
+        if agent and session.get("running") and hasattr(agent, "steer"):
             try:
                 accepted = agent.steer(arg)
                 if accepted:
@@ -16211,6 +16265,9 @@ def _(rid, params: dict) -> dict:
                 rid,
                 {"type": "exec", "output": str(ack.get("output") or "")},
             )
+        report = _compress_report_only(session, arg)
+        if report:
+            return _ok(rid, {"type": "exec", "output": "\n".join(report)})
         try:
             from agent.manual_compression_feedback import summarize_manual_compression
             from agent.model_metadata import estimate_request_tokens_rough
@@ -17583,7 +17640,7 @@ def _format_live_prompt_output(session: dict) -> str:
     return f"Current system prompt:\n{prompt}"
 
 
-def _format_live_context_output(session: dict) -> str:
+def _format_live_context_output(session: dict, arg: str = "") -> str:
     messages = []
     db = _get_db()
     if db is not None and session.get("session_key"):
@@ -17610,7 +17667,8 @@ def _format_live_context_output(session: dict) -> str:
         f"tool: {roles.get('tool', 0)}, system: {roles.get('system', 0)}"
     )
     model = mirror.get("model") or usage.get("model") or ""
-    provider = mirror.get("provider") or "auto"
+    agent = session.get("agent")
+    provider = mirror.get("provider") or getattr(agent, "provider", None) or "auto"
     if model:
         lines.append(f"Model: {model}")
     lines.append(f"Provider: {provider}")
@@ -17626,7 +17684,36 @@ def _format_live_context_output(session: dict) -> str:
             lines.append(f"Context usage: ~{context_used:,} tokens")
     if usage.get("compressions"):
         lines.append(f"Compressions: {int(usage.get('compressions') or 0):,}")
+    if agent is not None:
+        try:
+            from agent.context_breakdown import (
+                compute_context_details,
+                compute_session_context_breakdown,
+                render_context_breakdown_lines,
+            )
+
+            with session["history_lock"]:
+                history = list(session.get("history", []))
+            expanded = arg.strip().lower() in {"all", "full", "details"}
+            lines += ["", *render_context_breakdown_lines(
+                compute_session_context_breakdown(agent, history),
+                details=compute_context_details(agent) if expanded else None,
+                grid=False,
+            )]
+        except Exception:
+            logger.debug("context breakdown unavailable", exc_info=True)
     return "\n".join(lines)
+
+
+def _format_live_session_diff(session: dict, stat_only: bool) -> str:
+    """/diff session: everything JettsTUI changed since the first checkpoint."""
+    if not _with_checkpoints(session, lambda mgr, _cwd: mgr.enabled):
+        return "File checkpoints are off. Turn on Settings → Safety → File Checkpoints, then start a new chat."
+    result = _with_checkpoints(session, lambda mgr, cwd: mgr.session_diff(cwd))
+    if not result.get("success"):
+        return str(result.get("error") or "Could not generate diff")
+    parts = [result.get("stat"), None if stat_only else result.get("diff")]
+    return "\n\n".join(p for p in parts if p) or "No changes — JettsTUI hasn't edited any files here yet."
 
 
 def _format_live_tools_output(session: dict) -> str:
@@ -17779,7 +17866,9 @@ def _format_live_review_output(arg: str, cwd: str | None = None) -> str:
     except Exception as exc:
         return f"Review unavailable: {exc}"
     if stat.returncode != 0:
-        return (stat.stderr or stat.stdout or "git diff failed").strip()
+        from tools.working_diff import git_failure_line
+
+        return git_failure_line(stat.stderr)
     files = [line.strip() for line in (names.stdout or "").splitlines() if line.strip()]
     if not (stat.stdout or "").strip() and not files:
         return f"No {label}."
@@ -17827,6 +17916,8 @@ def _live_slash_command_output(sid: str, session: Optional[dict], name: str, arg
         return "\n".join(lines)
     if name == "model" and not arg.strip():
         return _format_live_model_output(session or {})
+    if name == "diff" and "session" in arg.lower().split() and (session or {}).get("agent"):
+        return _format_live_session_diff(session, "stat" in arg.lower())
     if name not in _LIVE_SESSION_DIRECT_COMMANDS:
         if not (
             name in _ISOLATED_SESSION_READ_COMMANDS
@@ -17898,7 +17989,7 @@ def _live_slash_command_output(sid: str, session: Optional[dict], name: str, arg
     if name == "context":
         if session is None:
             return "Conversation is empty (no messages yet)."
-        return _format_live_context_output(session)
+        return _format_live_context_output(session, arg)
     if name == "tools":
         if session is None:
             return "No tools available."
@@ -17960,7 +18051,9 @@ def _mirror_slash_side_effects(sid: str, session: dict, command: str) -> str:
         return f"session busy — /interrupt the current turn before running /{name}"
 
     try:
-        if name == "model" and arg and agent:
+        if name == "model" and arg.lower() in {"update", "--update", "-u", "--refresh"}:
+            return ""  # catalogue maintenance, not a model to switch to
+        elif name == "model" and arg and agent:
             result = _apply_model_switch(sid, session, arg)
             return result.get("warning", "")
         elif name == "personality" and arg and agent:
@@ -17971,6 +18064,8 @@ def _mirror_slash_side_effects(sid: str, session: dict, command: str) -> str:
             new_prompt = _prompt_text((cfg.get("agent") or {}).get("system_prompt", ""))
             agent.ephemeral_system_prompt = new_prompt or None
             agent._cached_system_prompt = None
+        elif name == "compress" and agent and (report := _compress_report_only(session, arg)):
+            return "\n".join(report)
         elif name == "compress" and agent:
             # Mirror the session.compress RPC: build a before/after summary so
             # the user gets feedback (#46686). The slash path previously just

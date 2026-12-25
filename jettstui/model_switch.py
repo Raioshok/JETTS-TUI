@@ -978,7 +978,8 @@ def _configured_provider_matches(
             if not isinstance(name, str) or not name.strip():
                 continue
             slug = f"custom:{name}"
-            if slug in matches:
+            # A providers.<key> entry is also listed here; it is one provider, not two.
+            if slug in matches or entry.get("provider_key") in matches:
                 continue
             for key in ("models", "model", "default_model"):
                 hit = _match(entry.get(key))

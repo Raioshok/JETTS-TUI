@@ -103,7 +103,17 @@ export const sessionCommands: SlashCommand[] = [
   {
     help: 'change or show model',
     name: 'model',
-    run: (arg, ctx) => {
+    run: (arg, ctx, cmd) => {
+      // Refreshes the model catalogue; "update" is not a model to switch to.
+      if (/^(update|--update|-u)$/i.test(arg.trim())) {
+        ctx.gateway.gw
+          .request<SlashExecResponse>('slash.exec', { command: cmd.slice(1), session_id: ctx.sid })
+          .then(ctx.guarded<SlashExecResponse>(r => ctx.transcript.sys(r.output || '/model: no output')))
+          .catch(ctx.guardedErr)
+
+        return
+      }
+
       if (ctx.session.guardBusySessionSwitch('change models')) {
         return
       }

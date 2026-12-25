@@ -2933,7 +2933,9 @@ class CLICommandsMixin:
             self._console_print(f"Review unavailable: {exc}")
             return
         if stat.returncode != 0:
-            self._console_print((stat.stderr or stat.stdout or "git diff failed").strip())
+            from tools.working_diff import git_failure_line
+
+            self._console_print(git_failure_line(stat.stderr))
             return
         files = [line.strip() for line in (names.stdout or "").splitlines() if line.strip()]
         if not (stat.stdout or "").strip() and not files:

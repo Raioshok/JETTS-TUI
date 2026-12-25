@@ -30,6 +30,14 @@ _MAX_UNTRACKED_FILES = 50  # sanity cap so a node_modules explosion can't hang u
 VALID_MODES = ("working", "staged", "all")
 
 
+def git_failure_line(stderr: str) -> str:
+    """One readable line from git's stderr, which can be a whole help page."""
+    text = (stderr or "").strip()
+    if "not a git repository" in text.lower():
+        return "Not a git repository."
+    return text.splitlines()[0] if text else "git diff failed"
+
+
 def _run(args: List[str], cwd: str, timeout: int = _GIT_TIMEOUT):
     """Run git, returning (returncode, stdout). Never raises on git failure."""
     proc = subprocess.run(
