@@ -456,3 +456,50 @@ class TestBotLimits:
         with pytest.raises(ValueError):
             bots.update_bot("research", tools="web_search; rm -rf /")
         assert bots.update_bot("research", tools="")["tools"] is None
+
+
+def test_notes_round_trip_and_refuse_a_stale_edit():
+    bots.create_bot("Scout", "Find talent")
+    saved = bots.save_bot_notes("scout", ["Dana approves", " ", "Dana approves", "Weekly report"], [])
+    assert saved["notes"] == ["Dana approves", "Weekly report"]
+
+    # The Bot learned something while the user was editing.
+    with pytest.raises(ValueError, match="meantime"):
+        bots.save_bot_notes("scout", ["Only mine"], ["Dana approves"])
+    with pytest.raises(ValueError, match="longer"):
+        bots.save_bot_notes("scout", ["x" * (saved["limit"] + 1)], saved["notes"])
+    assert bots.bot_notes("scout")["notes"] == ["Dana approves", "Weekly report"]
+
+
+def test_replies_come_from_the_thread_newest_first():
+    from jettstui_state import SessionDB
+
+    db = SessionDB()
+    for sid, parent in (("root", None), ("tip", "root"), ("other", None)):
+        db.create_session(sid, source="desktop", parent_session_id=parent)
+    db.append_message("root", "assistant", "First report")
+    db.append_message("tip", "user", "thanks")
+    db.append_message("tip", "assistant", "Second report")
+    db.append_message("other", "assistant", "Not mine")
+    bots.create_bot("Scout", "Find talent")
+    assert bots.bot_replies("scout", db=db) == []
+    bots.update_bot("scout", session_id="root")
+
+    assert [r["text"] for r in bots.bot_replies("scout", db=db)] == ["Second report", "First report"]
+
+
+def test_stop_interrupts_only_that_bots_running_turns():
+    from tui_gateway import server
+
+    live = {
+        "a": {"bot": "scout", "running": True},
+        "b": {"bot": "scout", "running": False},
+        "c": {"bot": "other", "running": True},
+    }
+    seen = []
+    interrupt = lambda rid, params: seen.append(params["session_id"]) or {"result": {}}  # noqa: E731
+    with patch.dict(server._sessions, live, clear=True), patch.dict(
+        server._methods, {"session.interrupt": interrupt}
+    ):
+        assert server._methods["bots.stop"]("r", {"id": "scout"})["result"] == {"stopped": 1}
+    assert seen == ["a"]

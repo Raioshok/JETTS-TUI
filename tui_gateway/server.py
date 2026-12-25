@@ -14549,12 +14549,52 @@ def _(rid, params: dict) -> dict:
     """Edit a Bot's job and limits (takes effect in its next conversation)."""
     from agent import bots
 
-    fields = {k: params[k] for k in ("name", "role", "tools", "ask_before") if k in params}
+    fields = {k: params[k] for k in ("name", "role", "model", "provider", "tools", "ask_before") if k in params}
     try:
         bot = bots.update_bot(str(params.get("id") or ""), **fields)
     except ValueError as e:
         return _err(rid, 4045, str(e))
     return _ok(rid, {"bot": bot})
+
+
+@method("bots.detail")
+@_profile_scoped
+def _(rid, params: dict) -> dict:
+    """What a Bot remembers and what it last reported."""
+    from agent import bots
+
+    bot_id = str(params.get("id") or "")
+    try:
+        return _ok(rid, {**bots.bot_notes(bot_id), "replies": bots.bot_replies(bot_id)})
+    except ValueError as e:
+        return _err(rid, 4044, str(e))
+
+
+@method("bots.save_notes")
+@_profile_scoped
+def _(rid, params: dict) -> dict:
+    from agent import bots
+
+    notes, expected = params.get("notes"), params.get("expected")
+    if not isinstance(notes, list) or not isinstance(expected, list):
+        return _err(rid, 4006, "notes and expected must be lists")
+    try:
+        return _ok(rid, bots.save_bot_notes(str(params.get("id") or ""), notes, expected))
+    except ValueError as e:
+        return _err(rid, 4045, str(e))
+
+
+@method("bots.stop")
+def _(rid, params: dict) -> dict:
+    """Stop what a Bot is doing now; its chat and memory stay."""
+    bot_id = str(params.get("id") or "")
+    with _sessions_lock:
+        running = [k for k, v in _sessions.items() if v.get("bot") == bot_id and v.get("running")]
+    for sid in running:
+        stopped = _methods["session.interrupt"](rid, {"session_id": sid})
+        if "error" in stopped:
+            return stopped
+    return _ok(rid, {"stopped": len(running)})
 
 
 @method("bots.remove")

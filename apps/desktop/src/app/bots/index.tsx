@@ -1,305 +1,124 @@
-import { useStore } from '@nanostores/react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 
 import { PageLoader } from '@/components/page-loader'
 import { Button } from '@/components/ui/button'
-import { ConfirmDialog } from '@/components/ui/confirm-dialog'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle
-} from '@/components/ui/dialog'
-import { EmptyState } from '@/components/ui/empty-state'
 import { ErrorState } from '@/components/ui/error-state'
-import { Field } from '@/components/ui/field'
-import { Input } from '@/components/ui/input'
-import { Textarea } from '@/components/ui/textarea'
 import { useI18n } from '@/i18n'
-import { $newChatBot, botsNeedingNotice, formatBotCost, type JettsBot } from '@/store/bots'
-import { notify, notifyError } from '@/store/notifications'
-import { $activeGatewayProfile, normalizeProfileKey } from '@/store/profile'
-import { $gatewayState } from '@/store/session'
+import { errorText } from '@/lib/error-text'
 
-import { useGatewayRequest } from '../gateway/hooks/use-gateway-request'
-import { PAGE_INSET_X, PAGE_MAX_W } from '../layout-constants'
-import { openSession } from '../open-session'
-import { PageHeader } from '../page-header'
-import { NEW_CHAT_ROUTE } from '../routes'
+import { useRefreshHotkey } from '../hooks/use-refresh-hotkey'
+import { Panel, PanelBody, PanelHeader, PanelList, PanelListRow } from '../overlays/panel'
 
 import { BotsComputer } from './computer'
-import { EditBotButton } from './edit'
-import { TeachButton } from './teach'
+import { CreateBotDialog } from './create'
+import { BotDetail } from './detail'
+import { BotGlyph } from './glyph'
+import { useBots } from './use-bots'
 
-export function BotsView(props: React.ComponentProps<'section'>) {
+export function BotsView() {
   const { t } = useI18n()
   const b = t.bots
-  const navigate = useNavigate()
-  const { requestGateway } = useGatewayRequest()
-  const queryClient = useQueryClient()
-  const gatewayState = useStore($gatewayState)
-  const profile = normalizeProfileKey(useStore($activeGatewayProfile))
-  const scope = { profile }
-  const queryKey = ['bots', profile] as const
+  const { bots, connected, markWorking, openBot, profile, refresh } = useBots()
+  const [creating, setCreating] = useState<null | string>(null)
+  const [selectedId, setSelectedId] = useState<null | string>(null)
 
-  const [createOpen, setCreateOpen] = useState(false)
-  const [name, setName] = useState('')
-  const [role, setRole] = useState('')
-  const [pendingRemove, setPendingRemove] = useState<JettsBot | null>(null)
-  const [taskFor, setTaskFor] = useState<JettsBot | null>(null)
-  const [task, setTask] = useState('')
-
-  const bots = useQuery({
-    queryKey,
-    queryFn: async () => {
-      const next = await requestGateway<{ bots: JettsBot[] }>('bots.list', scope)
-      // Compare with the cached list so only real transitions notify; the
-      // first load has nothing cached and stays quiet.
-      const previous = queryClient.getQueryData<{ bots: JettsBot[] }>(queryKey)
-
-      if (previous) {
-        const seen = new Map(previous.bots.map(bot => [bot.id, bot.status ?? 'idle']))
-
-        for (const { bot, status } of botsNeedingNotice(seen, next.bots)) {
-          notify({
-            kind: status === 'needs_you' ? 'warning' : 'success',
-            title: bot.name,
-            message: status === 'needs_you' ? b.needsYou(bot.name) : b.finished(bot.name),
-            action: { label: b.open, onClick: () => openBot(bot) }
-          })
-        }
-      }
-
-      return next
-    },
-    enabled: gatewayState === 'open',
-    // Poll only while a bot is busy; idle rosters stay quiet.
-    refetchInterval: query => (query.state.data?.bots.some(bot => (bot.status ?? 'idle') !== 'idle') ? 3000 : false)
-  })
-
-  const assign = useMutation({
-    mutationFn: (bot: JettsBot) => requestGateway('bots.assign', { ...scope, id: bot.id, task }),
-    onError: error => notifyError(error, b.assignFailed),
-    onSuccess: (_result, bot) => {
-      notify({ kind: 'info', title: bot.name, message: b.assigned(bot.name) })
-      // Optimistic: a task that finishes before the next poll still notifies.
-      queryClient.setQueryData<{ bots: JettsBot[] }>(queryKey, current =>
-        current
-          ? { bots: current.bots.map(item => (item.id === bot.id ? { ...item, status: 'working' } : item)) }
-          : current
-      )
-      setTaskFor(null)
-      setTask('')
-      void queryClient.invalidateQueries({ queryKey })
-    }
-  })
-
-  const create = useMutation({
-    mutationFn: () => requestGateway<{ bot: JettsBot }>('bots.create', { ...scope, name, role }),
-    onError: error => notifyError(error, b.createFailed),
-    onSuccess: () => {
-      setCreateOpen(false)
-      setName('')
-      setRole('')
-      void queryClient.invalidateQueries({ queryKey })
-    }
-  })
-
-  const openBot = (bot: JettsBot) => {
-    if (bot.session_id) {
-      openSession(bot.session_id, navigate)
-
-      return
-    }
-
-    // First chat: the next message creates the session as this bot's thread.
-    $newChatBot.set({ id: bot.id, name: bot.name })
-    navigate(NEW_CHAT_ROUTE)
-  }
+  useRefreshHotkey(() => void refresh())
 
   const list = bots.data?.bots
+  const selected = list?.find(bot => bot.id === selectedId) ?? list?.[0]
 
-  const remove = async () => {
-    if (!pendingRemove) {
-      return
-    }
-
-    await requestGateway('bots.remove', { ...scope, id: pendingRemove.id })
-    await queryClient.invalidateQueries({ queryKey })
-  }
-
-  if (bots.isError) {
-    return (
-      <section {...props} className="grid h-full place-items-center bg-(--ui-chat-surface-background) px-6">
-        <ErrorState description={String(bots.error)} title={b.loadFailed}>
-          <Button onClick={() => void bots.refetch()} variant="secondary">
+  return (
+    <Panel>
+      <PanelHeader
+        actions={
+          list && (
+            <Button onClick={() => setCreating('')} size="sm">
+              {b.newBot}
+            </Button>
+          )
+        }
+        subtitle={b.subtitle}
+        title={b.title}
+      />
+      {!list && bots.isError ? (
+        <ErrorState className="m-auto max-w-md" description={errorText(bots.error)} title={b.loadFailed}>
+          <Button className="mx-auto" onClick={() => void bots.refetch()} size="sm" variant="outline">
             {b.retry}
           </Button>
         </ErrorState>
-      </section>
-    )
-  }
+      ) : !list ? (
+        <PageLoader />
+      ) : !selected ? (
+        <BotTemplates onPick={setCreating} />
+      ) : (
+        <PanelBody>
+          <PanelList>
+            {list.map(bot => (
+              <PanelListRow
+                active={bot.id === selected.id}
+                key={bot.id}
+                lead={<BotGlyph bot={bot} />}
+                meta={bot.status && bot.status !== 'idle' ? b.status[bot.status] : undefined}
+                onSelect={() => setSelectedId(bot.id)}
+                rowKey={bot.id}
+                title={bot.name}
+              />
+            ))}
+          </PanelList>
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-6 overflow-y-auto pb-8">
+            <BotDetail
+              bot={selected}
+              key={`${profile}:${selected.id}`}
+              markWorking={markWorking}
+              onChanged={() => void refresh()}
+              onOpenChat={() => openBot(selected)}
+              profile={profile}
+            />
+            <div className="border-t border-(--ui-stroke-tertiary) pt-5">
+              <BotsComputer enabled={connected} profile={profile} />
+            </div>
+          </div>
+        </PanelBody>
+      )}
+      {creating !== null && (
+        <CreateBotDialog
+          onClose={() => setCreating(null)}
+          onCreated={bot => {
+            setSelectedId(bot.id)
+            void refresh()
+          }}
+          profile={profile}
+          templateId={creating}
+        />
+      )}
+    </Panel>
+  )
+}
 
-  if (!list) {
-    return <PageLoader />
-  }
+/** The empty page: pick a ready-made teammate, or start blank. */
+function BotTemplates({ onPick }: { onPick: (templateId: string) => void }) {
+  const { t } = useI18n()
+  const d = t.botDesk
 
   return (
-    <section
-      {...props}
-      className="flex h-full min-w-0 flex-col overflow-hidden bg-(--ui-chat-surface-background)"
-      data-testid="bots-view"
-    >
-      <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
-        <div className={`mx-auto grid w-full gap-6 pb-8 pt-6 ${PAGE_MAX_W} ${PAGE_INSET_X}`}>
-          <PageHeader
-            actions={<Button onClick={() => setCreateOpen(true)}>{b.newBot}</Button>}
-            subtitle={b.subtitle}
-            title={b.title}
-          />
-
-          <BotsComputer enabled={gatewayState === 'open'} profile={profile} />
-
-          {list.length === 0 ? (
-            <EmptyState description={b.empty} title={b.title} />
-          ) : (
-            <ul className="divide-y divide-(--ui-stroke-tertiary)">
-              {list.map(bot => (
-                <li className="flex items-start justify-between gap-4 py-3" key={bot.id}>
-                  <div className="grid min-w-0 gap-1">
-                    <span className="flex items-center gap-2 text-sm font-medium text-(--ui-text-primary)">
-                      {bot.name}
-                      {bot.watching && (
-                        <span className="rounded-full bg-foreground/5 px-2 py-0.5 text-xs font-normal text-(--ui-text-secondary)">
-                          {b.watchingPill}
-                        </span>
-                      )}
-                      {bot.status && bot.status !== 'idle' && (
-                        <span className="rounded-full bg-foreground/5 px-2 py-0.5 text-xs font-normal text-(--ui-text-secondary)">
-                          {b.status[bot.status]}
-                        </span>
-                      )}
-                    </span>
-                    <span className="line-clamp-2 text-sm text-(--ui-text-secondary)">{bot.role}</span>
-                    {(bot.model || bot.usage?.tokens) && (
-                      <span className="text-xs text-(--ui-text-tertiary)">
-                        {[bot.model, bot.usage?.tokens ? b.usageThisWeek(formatBotCost(bot.usage.cost_usd_week)) : '']
-                          .filter(Boolean)
-                          .join(' · ')}
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex shrink-0 gap-2">
-                    <EditBotButton
-                      bot={bot}
-                      onChanged={() => void queryClient.invalidateQueries({ queryKey })}
-                      profile={profile}
-                    />
-                    <TeachButton
-                      bot={bot}
-                      onChanged={() => void queryClient.invalidateQueries({ queryKey })}
-                      profile={profile}
-                    />
-                    <Button onClick={() => setTaskFor(bot)} size="sm" variant="secondary">
-                      {b.giveTask}
-                    </Button>
-                    <Button onClick={() => openBot(bot)} size="sm">
-                      {bot.session_id ? b.open : b.start}
-                    </Button>
-                    <Button onClick={() => setPendingRemove(bot)} size="sm" variant="ghost">
-                      {b.remove}
-                    </Button>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+    <div className="grid max-w-3xl gap-4">
+      <p className="text-sm text-(--ui-text-secondary)">{d.firstBot}</p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {Object.entries(d.templates).map(([id, template]) => (
+          <button
+            className="grid content-start gap-1 rounded-xl border border-(--ui-stroke-tertiary) bg-(--ui-bg-elevated) p-4 text-left transition-colors hover:border-(--ui-stroke-secondary) focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            key={id}
+            onClick={() => onPick(id)}
+            type="button"
+          >
+            <span className="text-[0.8125rem] font-medium">{template.name}</span>
+            <span className="text-xs leading-5 text-(--ui-text-tertiary)">{template.role}</span>
+          </button>
+        ))}
       </div>
-
-      <Dialog onOpenChange={setCreateOpen} open={createOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{b.newBot}</DialogTitle>
-            <DialogDescription>{b.createHint}</DialogDescription>
-          </DialogHeader>
-          <form
-            className="grid gap-4"
-            onSubmit={event => {
-              event.preventDefault()
-              create.mutate()
-            }}
-          >
-            <Field label={b.nameLabel}>
-              <Input
-                autoFocus
-                onChange={event => setName(event.target.value)}
-                placeholder={b.namePlaceholder}
-                value={name}
-              />
-            </Field>
-            <Field label={b.roleLabel}>
-              <Textarea
-                onChange={event => setRole(event.target.value)}
-                placeholder={b.rolePlaceholder}
-                rows={4}
-                value={role}
-              />
-            </Field>
-            <DialogFooter>
-              <Button disabled={!name.trim() || !role.trim() || create.isPending} type="submit">
-                {b.create}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog onOpenChange={open => !open && setTaskFor(null)} open={taskFor !== null}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{taskFor ? b.giveTaskTitle(taskFor.name) : b.giveTask}</DialogTitle>
-            <DialogDescription>{b.giveTaskHint}</DialogDescription>
-          </DialogHeader>
-          <form
-            className="grid gap-4"
-            onSubmit={event => {
-              event.preventDefault()
-
-              if (taskFor) {
-                assign.mutate(taskFor)
-              }
-            }}
-          >
-            <Textarea
-              autoFocus
-              onChange={event => setTask(event.target.value)}
-              placeholder={b.taskPlaceholder}
-              rows={5}
-              value={task}
-            />
-            <DialogFooter>
-              <Button disabled={!task.trim() || assign.isPending} type="submit">
-                {b.assign}
-              </Button>
-            </DialogFooter>
-          </form>
-        </DialogContent>
-      </Dialog>
-
-      <ConfirmDialog
-        confirmLabel={b.remove}
-        description={pendingRemove ? b.removeHint(pendingRemove.name) : ''}
-        destructive
-        onClose={() => setPendingRemove(null)}
-        onConfirm={remove}
-        open={pendingRemove !== null}
-        title={b.removeTitle}
-      />
-    </section>
+      <Button className="w-fit" onClick={() => onPick('')} size="sm" variant="outline">
+        {d.blank}
+      </Button>
+    </div>
   )
 }

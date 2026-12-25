@@ -266,6 +266,73 @@ def bot_usage(slug: str, db: Any = None) -> Dict[str, float]:
     return usage
 
 
+def bot_replies(slug: str, limit: int = 5, db: Any = None) -> List[Dict[str, Any]]:
+    """The Bot's latest replies in its thread, newest first."""
+    bot = get_bot(slug)
+    root = (bot or {}).get("session_id")
+    if not root:
+        return []
+    if db is None:
+        from jettstui_state import SessionDB
+
+        db = SessionDB(read_only=True)
+    with db._lock:
+        rows = db._conn.execute(
+            """WITH RECURSIVE thread(id) AS (
+                    SELECT ? UNION SELECT s.id FROM sessions s JOIN thread t ON s.parent_session_id = t.id
+                    WHERE COALESCE(s.source, '') != 'subagent')
+                SELECT content, MAX(timestamp) AS at FROM messages
+                WHERE session_id IN thread AND role = 'assistant' AND TRIM(COALESCE(content, '')) != ''
+                  AND COALESCE(tool_calls, '') IN ('', '[]')
+                GROUP BY content ORDER BY at DESC LIMIT ?""",
+            (root, limit),
+        ).fetchall()
+    return [{"text": str(r[0])[:2000], "at": float(r[1])} for r in rows]
+
+
+def _notes_store(slug: str) -> Any:
+    from jettstui.config import load_config
+    from tools.memory_tool import MemoryStore
+
+    if get_bot(slug) is None:
+        raise ValueError(f"no bot named {slug!r}")
+    limit = (load_config().get("memory") or {}).get("memory_char_limit")
+    kwargs = {"memory_char_limit": int(limit)} if limit else {}
+    return MemoryStore(memory_dir=_bot_path(slug), **kwargs)
+
+
+def bot_notes(slug: str) -> Dict[str, Any]:
+    store = _notes_store(slug)
+    entries, ok = store._read_entries_checked(store._path_for("memory"))
+    if not ok:
+        raise ValueError("could not read this Bot's notes")
+    return {"notes": entries, "limit": store.memory_char_limit}
+
+
+def save_bot_notes(slug: str, notes: List[str], expected: List[str]) -> Dict[str, Any]:
+    """Replace the Bot's notes with the user's edit of ``expected``.
+
+    The Bot writes the same file while it works, so an edit made against an
+    older list is refused instead of erasing what it just learned.
+    """
+    from tools.memory_tool import ENTRY_DELIMITER
+
+    store = _notes_store(slug)
+    cleaned = list(dict.fromkeys(str(n).strip() for n in notes if str(n).strip()))
+    if any(ENTRY_DELIMITER in n for n in cleaned):
+        raise ValueError("a note can't contain a line with only §")
+    if len(ENTRY_DELIMITER.join(cleaned)) > store.memory_char_limit:
+        raise ValueError(f"notes are longer than {store.memory_char_limit} characters in total")
+    path = store._path_for("memory")
+    with store._file_lock(path):
+        current, ok = store._read_entries_checked(path)
+        if not ok or current != list(expected):
+            raise ValueError("the Bot changed its notes in the meantime; reopen them and try again")
+        store.memory_entries = cleaned
+        store.save_to_disk("memory")
+    return bot_notes(slug)
+
+
 def bot_prompt(bot: Dict[str, Any], computer: Optional[str] = None) -> str:
     prompt = (
         f"You are {bot['name']}, one of the user's AI teammates (a Jetts Bot).\n"

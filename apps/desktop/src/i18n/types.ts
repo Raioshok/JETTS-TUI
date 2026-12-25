@@ -1008,7 +1008,6 @@ export interface Translations extends WorkspacePageStrings {
     rolePlaceholder: string
     create: string
     createFailed: string
-    empty: string
     start: string
     open: string
     remove: string
@@ -1016,13 +1015,9 @@ export interface Translations extends WorkspacePageStrings {
     removeHint: (name: string) => string
     loadFailed: string
     retry: string
-    giveTask: string
     giveTaskTitle: (name: string) => string
-    giveTaskHint: string
-    taskPlaceholder: string
     assign: string
     assignFailed: string
-    assigned: (name: string) => string
     finished: (name: string) => string
     needsYou: (name: string) => string
     status: Record<'idle' | 'working' | 'needs_you', string>
@@ -1051,13 +1046,6 @@ export interface Translations extends WorkspacePageStrings {
     learning: (name: string, frames: number) => string
     learnFailed: string
     usageThisWeek: (cost: string) => string
-    edit: string
-    editTitle: (name: string) => string
-    editHint: string
-    toolsLabel: string
-    toolsHint: string
-    askLabel: string
-    askHint: string
     save: string
     saveFailed: string
   }

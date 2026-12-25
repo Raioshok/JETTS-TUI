@@ -799,6 +799,8 @@ export interface ProviderQuotaResponse {
 }
 
 export interface CronJob {
+  /** The Jetts Bot whose routine this is. */
+  bot?: null | string
   deliver?: null | string
   enabled: boolean
   id: string
@@ -888,6 +890,7 @@ export interface BoardTaskDetail {
 }
 
 export interface CronJobCreatePayload {
+  bot?: string
   deliver?: string
   model?: string
   name?: string

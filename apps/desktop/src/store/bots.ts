@@ -52,3 +52,47 @@ export const $newChatBot = atom<null | Pick<JettsBot, 'id' | 'name'>>(null)
 
 /** The Jetts Bot the foreground chat is with ('' for an ordinary chat), from session.info. */
 export const $currentBotName = atom('')
+
+/** What a Bot may do with one capability. `custom` is a hand-made mix of its
+ *  tools, shown as is and left alone until the user picks something else. */
+export type BotAccess = 'allow' | 'ask' | 'custom' | 'off'
+
+export interface BotLimits {
+  ask_before: string[]
+  /** null = every tool. */
+  tools: null | string[]
+}
+
+export function botAccess({ ask_before, tools }: BotLimits, toolset: readonly string[]): BotAccess {
+  const allowed = toolset.filter(tool => !tools || tools.includes(tool)).length
+  const asked = toolset.filter(tool => ask_before.includes(tool)).length
+
+  if (allowed === 0) {
+    return 'off'
+  }
+
+  if (allowed < toolset.length || (asked > 0 && asked < toolset.length)) {
+    return 'custom'
+  }
+
+  return asked > 0 ? 'ask' : 'allow'
+}
+
+export function withBotAccess(
+  limits: BotLimits,
+  toolset: readonly string[],
+  access: Exclude<BotAccess, 'custom'>,
+  everyTool: readonly string[]
+): BotLimits {
+  const others = (list: readonly string[]) => list.filter(tool => !toolset.includes(tool))
+  const kept = others(limits.tools ?? everyTool)
+  const tools = access === 'off' ? kept : [...kept, ...toolset]
+  const unlimited = everyTool.every(tool => tools.includes(tool))
+
+  return {
+    ask_before: access === 'ask' ? [...others(limits.ask_before), ...toolset] : others(limits.ask_before),
+    // An empty list means "every tool" to the backend, so "nothing" is spelled
+    // with the one tool a Bot always keeps.
+    tools: access !== 'off' && (!limits.tools || unlimited) ? null : tools.length > 0 ? tools : ['memory']
+  }
+}

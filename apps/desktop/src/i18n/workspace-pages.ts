@@ -42,6 +42,61 @@ const en = {
     unavailableBody: 'The kanban plugin is turned off, or this backend is too old to have it.',
     unavailableTitle: 'The board is not available'
   },
+  botDesk: {
+    access: { allow: 'Allowed', ask: 'Ask me first', custom: 'Custom', off: 'Off' },
+    addNote: 'Add note',
+    addRoutine: 'Add routine',
+    blank: 'Start blank',
+    firstBot: 'Bots do ongoing work for you. Start with one of these and change anything you like.',
+    latest: 'Latest reports',
+    model: 'Model',
+    modelDefault: 'Same as new chats',
+    modelHint: 'Applies when the Bot starts a new conversation.',
+    nextRun: (when: string) => `Next run ${when}`,
+    noNotes: 'No notes yet.',
+    noReplies: 'Nothing yet. Give it a first task above.',
+    notesFailed: 'Could not save the notes',
+    notesHint: 'What this Bot has learned about its job. It reads these notes in every task and adds its own.',
+    notesSaved: 'Notes saved',
+    notesUsed: (used: number, limit: number) => `${used} of ${limit} characters`,
+    offHint: 'While something is off, tools not listed here, such as connected servers, are off too.',
+    paused: 'Paused',
+    permissions: 'What it may use',
+    permissionsHint: 'These limits are enforced, not suggested. They apply from its next conversation.',
+    queueHint: 'It is busy, so a new task waits its turn.',
+    removeRoutine: 'Remove this routine?',
+    routineFailed: 'Could not update the routine',
+    routinePlaceholder: 'Check the open pull requests and summarize what needs me.',
+    routineStarted: 'Routine started',
+    routineWhat: 'What should it do each time?',
+    routineWhen: 'When',
+    routinesHint: 'Work it does on a schedule. Each run starts fresh with the job and notes above.',
+    saved: 'Bot saved',
+    schedules: { daily: 'Every day at 9:00', hourly: 'Every hour', weekdays: 'Weekdays at 9:00', weekly: 'Mondays at 9:00' },
+    stop: 'Stop',
+    stopFailed: 'Could not stop the Bot',
+    tabs: { notes: 'Notes', overview: 'Overview', routines: 'Routines', settings: 'Settings' },
+    taskHint: 'Runs in the background. You will hear when it is done or needs you.',
+    taskPlaceholder: (name: string) => `What should ${name} do next?`,
+    templates: {
+      researcher: {
+        name: 'Researcher',
+        role: 'Research questions on the web. Compare several sources, link every claim, and finish with a short answer and what is still uncertain.'
+      },
+      reviewer: {
+        name: 'Code reviewer',
+        role: 'Review changes in my projects for bugs, security problems and missing tests. Report findings by severity with file and line. Never change code yourself.'
+      },
+      writer: {
+        name: 'Writer',
+        role: 'Draft and edit text in my voice: posts, docs and emails. Keep it short and plain. Never publish or send anything; give me the draft.'
+      },
+      planner: {
+        name: 'Daily planner',
+        role: 'Every time you run, look at my open tasks and recent chats and propose the three things that matter most today, with the first step for each.'
+      }
+    }
+  },
   brain: {
     aboutVault: 'Where it lives',
     brokenLinks: (count: number) => `${count} links point to notes that do not exist:`,
@@ -194,6 +249,61 @@ const pt: WorkspacePageStrings = {
     unavailableBody: 'O plugin kanban está desativado ou este backend é antigo demais para tê-lo.',
     unavailableTitle: 'O quadro não está disponível'
   },
+  botDesk: {
+    access: { allow: 'Permitido', ask: 'Perguntar antes', custom: 'Personalizado', off: 'Desligado' },
+    addNote: 'Adicionar nota',
+    addRoutine: 'Adicionar rotina',
+    blank: 'Começar do zero',
+    firstBot: 'Bots cuidam de trabalho contínuo para você. Comece por um destes e mude o que quiser.',
+    latest: 'Últimos relatos',
+    model: 'Modelo',
+    modelDefault: 'O mesmo dos novos chats',
+    modelHint: 'Vale quando o Bot inicia uma nova conversa.',
+    nextRun: (when: string) => `Próxima execução ${when}`,
+    noNotes: 'Nenhuma nota ainda.',
+    noReplies: 'Nada ainda. Dê a primeira tarefa acima.',
+    notesFailed: 'Não foi possível salvar as notas',
+    notesHint: 'O que este Bot aprendeu sobre o trabalho. Ele lê estas notas em toda tarefa e acrescenta as dele.',
+    notesSaved: 'Notas salvas',
+    notesUsed: (used: number, limit: number) => `${used} de ${limit} caracteres`,
+    offHint: 'Enquanto algo estiver desligado, ferramentas fora desta lista, como servidores conectados, também ficam desligadas.',
+    paused: 'Pausada',
+    permissions: 'O que ele pode usar',
+    permissionsHint: 'Estes limites são aplicados de verdade. Valem a partir da próxima conversa.',
+    queueHint: 'Ele está ocupado, então uma nova tarefa espera a vez.',
+    removeRoutine: 'Remover esta rotina?',
+    routineFailed: 'Não foi possível atualizar a rotina',
+    routinePlaceholder: 'Veja os pull requests abertos e resuma o que precisa de mim.',
+    routineStarted: 'Rotina iniciada',
+    routineWhat: 'O que ele deve fazer a cada vez?',
+    routineWhen: 'Quando',
+    routinesHint: 'Trabalho que ele faz em horários marcados. Cada execução começa do zero, com a função e as notas dele.',
+    saved: 'Bot salvo',
+    schedules: { daily: 'Todo dia às 9:00', hourly: 'A cada hora', weekdays: 'Dias úteis às 9:00', weekly: 'Segundas às 9:00' },
+    stop: 'Parar',
+    stopFailed: 'Não foi possível parar o Bot',
+    tabs: { notes: 'Notas', overview: 'Visão geral', routines: 'Rotinas', settings: 'Configurações' },
+    taskHint: 'Roda em segundo plano. Você é avisado quando terminar ou precisar de você.',
+    taskPlaceholder: (name: string) => `O que ${name} deve fazer agora?`,
+    templates: {
+      researcher: {
+        name: 'Pesquisador',
+        role: 'Pesquise perguntas na web. Compare várias fontes, coloque link em cada afirmação e termine com uma resposta curta e o que ainda é incerto.'
+      },
+      reviewer: {
+        name: 'Revisor de código',
+        role: 'Revise mudanças nos meus projetos em busca de bugs, falhas de segurança e testes ausentes. Relate por gravidade, com arquivo e linha. Nunca altere o código.'
+      },
+      writer: {
+        name: 'Redator',
+        role: 'Escreva e edite textos na minha voz: posts, documentos e emails. Curto e simples. Nunca publique nem envie nada; me entregue o rascunho.'
+      },
+      planner: {
+        name: 'Planejador diário',
+        role: 'A cada execução, veja minhas tarefas abertas e conversas recentes e proponha as três coisas mais importantes de hoje, com o primeiro passo de cada uma.'
+      }
+    }
+  },
   brain: {
     aboutVault: 'Onde fica',
     brokenLinks: count => `${count} links apontam para notas que não existem:`,
@@ -345,6 +455,61 @@ const ja: WorkspacePageStrings = {
     unavailableBody: 'kanban プラグインが無効か、バックエンドが古く対応していません。',
     unavailableTitle: 'ボードを利用できません'
   },
+  botDesk: {
+    access: { allow: '許可', ask: '先に確認', custom: 'カスタム', off: 'オフ' },
+    addNote: 'メモを追加',
+    addRoutine: 'ルーティンを追加',
+    blank: '空白から始める',
+    firstBot: 'ボットは継続的な仕事を任せられる相手です。どれかから始めて、自由に変更できます。',
+    latest: '最新の報告',
+    model: 'モデル',
+    modelDefault: '新しいチャットと同じ',
+    modelHint: 'ボットが新しい会話を始めるときに適用されます。',
+    nextRun: (when: string) => `次回 ${when}`,
+    noNotes: 'メモはまだありません。',
+    noReplies: 'まだありません。上から最初のタスクを頼みましょう。',
+    notesFailed: 'メモを保存できませんでした',
+    notesHint: 'このボットが仕事について学んだことです。毎回読み、自分でも追記します。',
+    notesSaved: 'メモを保存しました',
+    notesUsed: (used: number, limit: number) => `${limit} 文字中 ${used} 文字`,
+    offHint: '何かがオフの間は、接続済みサーバーなど、ここにないツールもオフになります。',
+    paused: '一時停止中',
+    permissions: '使用できるもの',
+    permissionsHint: 'この制限は必ず守られます。次の会話から適用されます。',
+    queueHint: '作業中のため、新しいタスクは順番を待ちます。',
+    removeRoutine: 'このルーティンを削除しますか？',
+    routineFailed: 'ルーティンを更新できませんでした',
+    routinePlaceholder: '未処理のプルリクエストを確認し、私の対応が必要なものをまとめる。',
+    routineStarted: 'ルーティンを開始しました',
+    routineWhat: '毎回何をしますか？',
+    routineWhen: '実行時刻',
+    routinesHint: '決まった時刻に行う仕事です。毎回、役割とメモだけを持って新しく始まります。',
+    saved: 'ボットを保存しました',
+    schedules: { daily: '毎日 9:00', hourly: '毎時', weekdays: '平日 9:00', weekly: '毎週月曜 9:00' },
+    stop: '停止',
+    stopFailed: 'ボットを停止できませんでした',
+    tabs: { notes: 'メモ', overview: '概要', routines: 'ルーティン', settings: '設定' },
+    taskHint: 'バックグラウンドで実行され、完了時や確認が必要なときに通知します。',
+    taskPlaceholder: (name: string) => `${name} に次に何を頼みますか？`,
+    templates: {
+      researcher: {
+        name: 'リサーチャー',
+        role: 'Web で調査する。複数の情報源を比べ、すべての主張にリンクを付け、短い答えとまだ不確かな点で締めくくる。'
+      },
+      reviewer: {
+        name: 'コードレビュアー',
+        role: 'プロジェクトの変更について、バグ、セキュリティ問題、テスト不足を調べる。重大度順にファイルと行を添えて報告する。コードは変更しない。'
+      },
+      writer: {
+        name: 'ライター',
+        role: '投稿、文書、メールを私の文体で書き、直す。短く平易に。公開や送信はせず、下書きを渡す。'
+      },
+      planner: {
+        name: 'デイリープランナー',
+        role: '実行のたびに未完了のタスクと最近のチャットを見て、今日最も重要な三つと、それぞれの最初の一歩を提案する。'
+      }
+    }
+  },
   brain: {
     aboutVault: '保存場所',
     brokenLinks: count => `存在しないノートへのリンクが ${count} 件あります:`,
@@ -490,6 +655,61 @@ const zh: WorkspacePageStrings = {
     unavailableBody: 'kanban 插件已关闭，或此后端版本过旧。',
     unavailableTitle: '看板不可用'
   },
+  botDesk: {
+    access: { allow: '允许', ask: '先询问我', custom: '自定义', off: '关闭' },
+    addNote: '添加笔记',
+    addRoutine: '添加例行任务',
+    blank: '从空白开始',
+    firstBot: 'Bot 为你处理持续性的工作。从下面选一个开始，任何内容都可以修改。',
+    latest: '最新汇报',
+    model: '模型',
+    modelDefault: '与新聊天相同',
+    modelHint: '在 Bot 开始新对话时生效。',
+    nextRun: (when: string) => `下次运行 ${when}`,
+    noNotes: '还没有笔记。',
+    noReplies: '暂时没有。在上面给它第一个任务吧。',
+    notesFailed: '无法保存笔记',
+    notesHint: '这个 Bot 对自己工作的了解。它每次任务都会阅读，并自行补充。',
+    notesSaved: '笔记已保存',
+    notesUsed: (used: number, limit: number) => `${used} / ${limit} 个字符`,
+    offHint: '只要有一项关闭，未列出的工具（例如已连接的服务器）也会关闭。',
+    paused: '已暂停',
+    permissions: '它可以使用什么',
+    permissionsHint: '这些限制会强制执行，从下一次对话开始生效。',
+    queueHint: '它正在忙，新任务会排队等候。',
+    removeRoutine: '移除这个例行任务？',
+    routineFailed: '无法更新例行任务',
+    routinePlaceholder: '检查未处理的拉取请求，总结需要我处理的内容。',
+    routineStarted: '例行任务已开始',
+    routineWhat: '每次要做什么？',
+    routineWhen: '时间',
+    routinesHint: '按计划执行的工作。每次运行都只带着职责和笔记重新开始。',
+    saved: 'Bot 已保存',
+    schedules: { daily: '每天 9:00', hourly: '每小时', weekdays: '工作日 9:00', weekly: '每周一 9:00' },
+    stop: '停止',
+    stopFailed: '无法停止 Bot',
+    tabs: { notes: '笔记', overview: '概览', routines: '例行任务', settings: '设置' },
+    taskHint: '在后台运行，完成或需要你时会通知你。',
+    taskPlaceholder: (name: string) => `接下来让 ${name} 做什么？`,
+    templates: {
+      researcher: {
+        name: '研究员',
+        role: '在网上调研问题。比较多个来源，为每个结论附上链接，最后给出简短答案和仍不确定之处。'
+      },
+      reviewer: {
+        name: '代码审查员',
+        role: '审查我项目中的改动，查找缺陷、安全问题和缺失的测试。按严重程度报告，附文件和行号。绝不自行修改代码。'
+      },
+      writer: {
+        name: '写作助手',
+        role: '用我的口吻起草和修改文字：帖子、文档和邮件。简短直白。绝不发布或发送，只交给我草稿。'
+      },
+      planner: {
+        name: '每日规划',
+        role: '每次运行时查看我的未完成任务和最近聊天，提出今天最重要的三件事，以及每件事的第一步。'
+      }
+    }
+  },
   brain: {
     aboutVault: '存放位置',
     brokenLinks: count => `有 ${count} 个链接指向不存在的笔记：`,
@@ -634,6 +854,61 @@ const zhHant: WorkspacePageStrings = {
     unavailableBody: 'kanban 外掛已關閉，或此後端版本過舊。',
     unavailableTitle: '看板無法使用'
   },
+  botDesk: {
+    access: { allow: '允許', ask: '先詢問我', custom: '自訂', off: '關閉' },
+    addNote: '新增筆記',
+    addRoutine: '新增例行任務',
+    blank: '從空白開始',
+    firstBot: 'Bot 為你處理持續性的工作。從下面選一個開始，任何內容都可以修改。',
+    latest: '最新回報',
+    model: '模型',
+    modelDefault: '與新聊天相同',
+    modelHint: '在 Bot 開始新對話時生效。',
+    nextRun: (when: string) => `下次執行 ${when}`,
+    noNotes: '還沒有筆記。',
+    noReplies: '暫時沒有。在上面給它第一個任務吧。',
+    notesFailed: '無法儲存筆記',
+    notesHint: '這個 Bot 對自己工作的了解。它每次任務都會閱讀，並自行補充。',
+    notesSaved: '筆記已儲存',
+    notesUsed: (used: number, limit: number) => `${used} / ${limit} 個字元`,
+    offHint: '只要有一項關閉，未列出的工具（例如已連接的伺服器）也會關閉。',
+    paused: '已暫停',
+    permissions: '它可以使用什麼',
+    permissionsHint: '這些限制會強制執行，從下一次對話開始生效。',
+    queueHint: '它正在忙，新任務會排隊等候。',
+    removeRoutine: '移除這個例行任務？',
+    routineFailed: '無法更新例行任務',
+    routinePlaceholder: '檢查未處理的拉取請求，總結需要我處理的內容。',
+    routineStarted: '例行任務已開始',
+    routineWhat: '每次要做什麼？',
+    routineWhen: '時間',
+    routinesHint: '依排程執行的工作。每次執行都只帶著職責和筆記重新開始。',
+    saved: 'Bot 已儲存',
+    schedules: { daily: '每天 9:00', hourly: '每小時', weekdays: '工作日 9:00', weekly: '每週一 9:00' },
+    stop: '停止',
+    stopFailed: '無法停止 Bot',
+    tabs: { notes: '筆記', overview: '概覽', routines: '例行任務', settings: '設定' },
+    taskHint: '在背景執行，完成或需要你時會通知你。',
+    taskPlaceholder: (name: string) => `接下來讓 ${name} 做什麼？`,
+    templates: {
+      researcher: {
+        name: '研究員',
+        role: '在網路上調查問題。比較多個來源，為每個結論附上連結，最後給出簡短答案和仍不確定之處。'
+      },
+      reviewer: {
+        name: '程式碼審查員',
+        role: '審查我專案中的變更，尋找錯誤、安全問題和缺少的測試。依嚴重程度回報，附檔案和行號。絕不自行修改程式碼。'
+      },
+      writer: {
+        name: '寫作助手',
+        role: '用我的口吻起草和修改文字：貼文、文件和郵件。簡短直白。絕不發布或傳送，只交給我草稿。'
+      },
+      planner: {
+        name: '每日規劃',
+        role: '每次執行時查看我的未完成任務和最近聊天，提出今天最重要的三件事，以及每件事的第一步。'
+      }
+    }
+  },
   brain: {
     aboutVault: '存放位置',
     brokenLinks: count => `有 ${count} 個連結指向不存在的筆記：`,
@@ -777,6 +1052,61 @@ const ar: WorkspacePageStrings = {
     unassigned: 'لا أحد',
     unavailableBody: 'إضافة kanban معطّلة، أو أن هذه الخلفية أقدم من أن تدعمها.',
     unavailableTitle: 'اللوحة غير متاحة'
+  },
+  botDesk: {
+    access: { allow: 'مسموح', ask: 'اسألني أولًا', custom: 'مخصص', off: 'متوقف' },
+    addNote: 'إضافة ملاحظة',
+    addRoutine: 'إضافة مهمة دورية',
+    blank: 'ابدأ من الصفر',
+    firstBot: 'تتولى البوتات أعمالك المستمرة. ابدأ بواحد من هؤلاء وغيّر ما تشاء.',
+    latest: 'أحدث التقارير',
+    model: 'النموذج',
+    modelDefault: 'كما في المحادثات الجديدة',
+    modelHint: 'يسري عندما يبدأ البوت محادثة جديدة.',
+    nextRun: (when: string) => `التشغيل التالي ${when}`,
+    noNotes: 'لا ملاحظات بعد.',
+    noReplies: 'لا شيء بعد. أعطه أول مهمة في الأعلى.',
+    notesFailed: 'تعذّر حفظ الملاحظات',
+    notesHint: 'ما تعلمه هذا البوت عن عمله. يقرأ هذه الملاحظات في كل مهمة ويضيف إليها.',
+    notesSaved: 'حُفظت الملاحظات',
+    notesUsed: (used: number, limit: number) => `${used} من ${limit} حرفًا`,
+    offHint: 'عند إيقاف أي عنصر تتوقف أيضًا الأدوات غير المدرجة هنا، مثل الخوادم المتصلة.',
+    paused: 'متوقفة مؤقتًا',
+    permissions: 'ما يمكنه استخدامه',
+    permissionsHint: 'هذه القيود مفروضة فعليًا، وتسري من محادثته التالية.',
+    queueHint: 'إنه مشغول، لذا تنتظر المهمة الجديدة دورها.',
+    removeRoutine: 'إزالة هذه المهمة الدورية؟',
+    routineFailed: 'تعذّر تحديث المهمة الدورية',
+    routinePlaceholder: 'راجع طلبات السحب المفتوحة ولخّص ما يحتاج إليّ.',
+    routineStarted: 'بدأت المهمة الدورية',
+    routineWhat: 'ماذا يفعل في كل مرة؟',
+    routineWhen: 'الموعد',
+    routinesHint: 'عمل ينفذه وفق جدول. يبدأ كل تشغيل من جديد بوظيفته وملاحظاته.',
+    saved: 'حُفظ البوت',
+    schedules: { daily: 'كل يوم 9:00', hourly: 'كل ساعة', weekdays: 'أيام العمل 9:00', weekly: 'كل اثنين 9:00' },
+    stop: 'إيقاف',
+    stopFailed: 'تعذّر إيقاف البوت',
+    tabs: { notes: 'ملاحظات', overview: 'نظرة عامة', routines: 'المهام الدورية', settings: 'الإعدادات' },
+    taskHint: 'يعمل في الخلفية، وستُبلَّغ عند انتهائه أو حاجته إليك.',
+    taskPlaceholder: (name: string) => `ما المهمة التالية لـ ${name}؟`,
+    templates: {
+      researcher: {
+        name: 'باحث',
+        role: 'ابحث عن الأسئلة في الويب. قارن عدة مصادر، وأرفق رابطًا لكل معلومة، واختم بإجابة قصيرة وما يزال غير مؤكد.'
+      },
+      reviewer: {
+        name: 'مراجع الشيفرة',
+        role: 'راجع تغييرات مشاريعي بحثًا عن الأخطاء والثغرات والاختبارات الناقصة. رتّب النتائج حسب الخطورة مع الملف والسطر. لا تعدّل الشيفرة أبدًا.'
+      },
+      writer: {
+        name: 'كاتب',
+        role: 'اكتب وحرّر النصوص بأسلوبي: منشورات ومستندات ورسائل. باختصار ووضوح. لا تنشر ولا ترسل شيئًا، بل سلّمني المسودة.'
+      },
+      planner: {
+        name: 'مخطط يومي',
+        role: 'في كل تشغيل، انظر إلى مهامي المفتوحة ومحادثاتي الأخيرة واقترح أهم ثلاثة أمور اليوم مع الخطوة الأولى لكل منها.'
+      }
+    }
   },
   brain: {
     aboutVault: 'مكان الحفظ',
