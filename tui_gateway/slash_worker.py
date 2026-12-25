@@ -102,6 +102,10 @@ def _run(cli: JettsTUICLI, command: str) -> str:
     # underlying file to our buffer so self.console.print() is captured.
     cli.console = Console(file=buf, force_terminal=True, width=120)
 
+    # stdin is the request pipe. A command that prompts would block on it, then
+    # take the next request as its answer; an empty one makes it cancel instead.
+    request_pipe, sys.stdin = sys.stdin, io.StringIO()
+
     old = getattr(cli_mod, "_cprint", None)
     if old is not None:
         cli_mod._cprint = lambda text: print(text)
@@ -110,6 +114,7 @@ def _run(cli: JettsTUICLI, command: str) -> str:
         with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
             cli.process_command(cmd)
     finally:
+        sys.stdin = request_pipe
         if old is not None:
             cli_mod._cprint = old
 
