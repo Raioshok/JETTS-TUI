@@ -1,84 +1,73 @@
-"""Unit tests for Blender FastAPI plugin API router (auth, uploads, and generation)."""
+"""REST for the Blender page: validation, status codes and uploads."""
 
-import asyncio
-import io
-import tempfile
-import unittest
-from pathlib import Path
-from unittest.mock import AsyncMock, MagicMock, patch
+import time
 
-from fastapi import HTTPException, UploadFile, status as http_status
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
 from plugins.blender.dashboard import plugin_api
-from plugins.blender.dashboard.plugin_api import (
-    GenerateRequest,
-    blender_events_ws,
-    generate_model,
-    get_status,
-    list_models,
-    upload_model,
-)
+from tools import blender_studio as studio
 
 
-class TestBlenderPluginApi(unittest.TestCase):
-    """Test Blender dashboard plugin API endpoints directly."""
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    monkeypatch.setenv("JETTSTUI_HOME", str(tmp_path))
+    monkeypatch.setattr(studio, "find_blender_binary", lambda: "blender")
+    monkeypatch.setattr(studio, "blender_version", lambda _: "Blender 5.0")
+    studio._jobs.clear()
 
-    def test_status_endpoint(self):
-        """Test get_status() handler."""
-        with patch("plugins.blender.dashboard.plugin_api.find_blender_binary", return_value=None):
-            data = asyncio.run(get_status())
-            self.assertFalse(data["available"])
-            self.assertEqual(data["version"], "Not installed")
+    def run(job, spec, base=None, timeout=0):
+        for key in ("blend", "glb", "thumb", "output"):
+            if key in spec:
+                open(spec[key], "wb").write(b"x")
+        return {"ok": True, "scene": {"objects": [], "triangles": 0, "size": [0, 0, 0]}}
 
-    def test_models_endpoint(self):
-        """Test list_models() handler."""
-        data = asyncio.run(list_models())
-        self.assertIn("models", data)
-        self.assertIsInstance(data["models"], list)
-
-    def test_generate_requires_blender(self):
-        """Test generate_model() raises 503 if Blender not installed."""
-        req = GenerateRequest(
-            prompt="Low poly pine tree",
-            format="glb",
-            preset="nature",
-            quality="draft",
-        )
-        with patch("plugins.blender.dashboard.plugin_api.find_blender_binary", return_value=None):
-            with self.assertRaises(HTTPException) as ctx:
-                asyncio.run(generate_model(req))
-            self.assertEqual(ctx.exception.status_code, 503)
-            self.assertIn("not installed", str(ctx.exception.detail).lower())
-
-    def test_ws_rejects_unauthorized_upgrade(self):
-        """Verify /events WebSocket closes with WS_1008_POLICY_VIOLATION when unauthorized."""
-        ws = MagicMock()
-        ws.close = AsyncMock()
-        ws.accept = AsyncMock()
-        with patch("plugins.blender.dashboard.plugin_api._ws_upgrade_authorized", return_value=False):
-            asyncio.run(blender_events_ws(ws))
-        ws.close.assert_awaited_once_with(code=http_status.WS_1008_POLICY_VIOLATION)
-        ws.accept.assert_not_awaited()
-
-    def test_upload_enforces_size_cap_and_sanitizes_filename(self):
-        """Verify /upload rejects oversized files with 413 and sanitizes valid filenames."""
-        with tempfile.TemporaryDirectory() as tmp:
-            with (
-                patch("plugins.blender.dashboard.plugin_api._get_output_dir", return_value=Path(tmp)),
-                patch.object(plugin_api, "MAX_UPLOAD_BYTES", 16),
-            ):
-                oversized = UploadFile(filename="huge$bad!.glb", file=io.BytesIO(b"x" * 32))
-                with self.assertRaises(HTTPException) as ctx:
-                    asyncio.run(upload_model(oversized))
-                self.assertEqual(ctx.exception.status_code, 413)
-                # Partial file must be cleaned up
-                self.assertEqual(list(Path(tmp).iterdir()), [])
-
-                valid = UploadFile(filename="my weird/../chair#1!.obj", file=io.BytesIO(b"v 0 0 0\n"))
-                res = asyncio.run(upload_model(valid))
-                self.assertTrue(res["success"])
-                self.assertEqual(res["format"], "obj")
-                self.assertTrue(res["filename"].endswith("_chair_1.obj"))
+    monkeypatch.setattr(studio, "run_blender", run)
+    app = FastAPI()
+    app.include_router(plugin_api.router)
+    return TestClient(app)
 
 
-if __name__ == "__main__":
-    unittest.main()
+def settle(client, project_id):
+    for _ in range(100):
+        project = client.get(f"/projects/{project_id}").json()
+        if project["job"]["state"] != "running":
+            return project
+        time.sleep(0.05)
+    raise AssertionError("the job never finished")
+
+
+def test_without_blender_nothing_is_created(client, monkeypatch):
+    monkeypatch.setattr(studio, "find_blender_binary", lambda: None)
+    assert client.get("/status").json()["available"] is False
+    assert client.post("/projects", json={"text": "a chair"}).status_code == 503
+    assert client.get("/projects").json()["projects"] == []
+
+
+def test_upload_becomes_a_project_and_round_trips(client):
+    made = client.post("/upload", files={"file": ("my weird/../chair#1!.obj", b"v 0 0 0\n")})
+    assert made.status_code == 200
+    project = settle(client, made.json()["id"])
+    assert project["job"]["state"] == "done" and project["current"] == 1
+    name = f"{project['id']}~v1.glb"
+    assert client.get(f"/files/{name}").content == b"x"
+    assert client.get(f"/data/{name}").json()["url"].startswith("data:model/gltf-binary;base64,")
+    assert client.delete(f"/projects/{project['id']}").status_code == 200
+    assert client.get(f"/projects/{project['id']}").status_code == 404
+
+
+def test_upload_limits(client, monkeypatch, tmp_path):
+    monkeypatch.setattr(plugin_api, "MAX_UPLOAD_BYTES", 16)
+    assert client.post("/upload", files={"file": ("big.glb", b"x" * 32)}).status_code == 413
+    assert client.post("/upload", files={"file": ("run.exe", b"x")}).status_code == 400
+    assert not [p for p in (tmp_path / "blender_models").iterdir() if p.is_file()]
+
+
+def test_bad_requests_are_refused(client):
+    project_id = studio.create("x")
+    assert client.post("/import", json={"path": __file__}).status_code == 400
+    assert client.post(f"/projects/{project_id}/render", json={"width": 99999}).status_code == 422
+    assert client.post(f"/projects/{project_id}/edit", json={"changes": [{"object": "a", "action": "explode"}]}).status_code == 422
+    assert client.post(f"/projects/{project_id}/script", json={"script": "import bpy"}).status_code == 409
+    assert client.get("/files/..%5Cproject.json").status_code == 404

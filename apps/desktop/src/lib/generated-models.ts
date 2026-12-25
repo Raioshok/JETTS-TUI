@@ -10,6 +10,7 @@ export interface BlenderModelResultData {
   format: BlenderAssetFormat
   message?: string
   output_path: string
+  project_id?: string
   prompt: string
   success: boolean
 }
@@ -152,6 +153,7 @@ export function blenderModelFromResult(result: unknown): BlenderModelResultData 
     filename,
     format,
     output_path: outputPath,
+    project_id: typeof record.project_id === 'string' ? record.project_id : undefined,
     prompt,
     success: true
   }

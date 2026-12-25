@@ -846,6 +846,7 @@ export const en: Translations = {
         skills_hub: { label: 'Skills hub', hint: 'Skill search' },
         approval: { label: 'Approval', hint: 'Smart auto-approve' },
         mcp: { label: 'MCP', hint: 'MCP tool routing' },
+        blender: { label: 'Blender models', hint: 'Writes 3D studio scripts' },
         title_generation: { label: 'Title gen', hint: 'Session titles' },
         curator: { label: 'Curator', hint: 'Skill-usage review' }
       }
@@ -3301,8 +3302,6 @@ export const en: Translations = {
     runningHeadless: 'Running headless bpy…',
     generatingAsset: 'Generating 3D asset…',
     buildingGeometry: 'Building geometry, shaders & lighting',
-    streamingSpec: 'Streaming 3D model specification…',
-    loadingAsset: 'Loading 3D asset…',
     loadFailed: 'Could not load 3D asset',
     generationFailed: '3D generation failed',
     pngRender: 'PNG render',
@@ -3310,14 +3309,7 @@ export const en: Translations = {
     turntable: 'Toggle turntable rotation',
     snapshot: 'Save preview snapshot',
     orbitHint: 'Drag to spin · ⌘/Ctrl+scroll or click to zoom',
-    orbitActiveHint: 'Drag to spin · Scroll to zoom · Esc to release',
-    presets: {
-      nature: 'Nature',
-      scifi: 'Sci-Fi',
-      architecture: 'Architecture',
-      furniture: 'Furniture',
-      abstract: 'Sculpture'
-    }
+    triangles: count => `${count} triangles`
   },
 
   ui: {

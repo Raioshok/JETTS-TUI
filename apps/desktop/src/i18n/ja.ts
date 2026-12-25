@@ -924,6 +924,7 @@ export const ja = defineLocale({
         skills_hub: { label: 'スキルハブ', hint: 'スキル検索' },
         approval: { label: '承認', hint: 'スマート自動承認' },
         mcp: { label: 'MCP', hint: 'MCP ツールルーティング' },
+        blender: { label: 'Blender モデル', hint: '3D スタジオのスクリプト作成' },
         title_generation: { label: 'タイトル生成', hint: 'セッションタイトル' },
         curator: { label: 'キュレーター', hint: 'スキル使用レビュー' }
       }
@@ -3192,8 +3193,6 @@ export const ja = defineLocale({
     runningHeadless: 'ヘッドレス bpy を実行中…',
     generatingAsset: '3D アセットを生成中…',
     buildingGeometry: 'ジオメトリ・シェーダー・ライティングを構築中',
-    streamingSpec: '3D モデル仕様を受信中…',
-    loadingAsset: '3D アセットを読み込み中…',
     loadFailed: '3D アセットを読み込めませんでした',
     generationFailed: '3D 生成に失敗しました',
     pngRender: 'PNG レンダー',
@@ -3201,14 +3200,7 @@ export const ja = defineLocale({
     turntable: 'ターンテーブル回転切替',
     snapshot: 'プレビュー画像を保存',
     orbitHint: 'ドラッグで回転 · ⌘/Ctrl+ホイールまたはクリックでズーム',
-    orbitActiveHint: 'ドラッグで回転 · ホイールでズーム · Esc で解除',
-    presets: {
-      nature: '自然',
-      scifi: 'SF',
-      architecture: '建築',
-      furniture: '家具',
-      abstract: '彫刻'
-    }
+    triangles: count => `三角形 ${count}`
   },
 
   ui: {

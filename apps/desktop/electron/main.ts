@@ -961,10 +961,12 @@ app.setAboutPanelOptions({
 // range-aware playback. Must be registered before the app is ready.
 const MEDIA_PROTOCOL = 'jettstui-media'
 
-// Only audio/video may be streamed. Without this the handler would read any
+// Only media and 3D files may be streamed. Without this the handler would read any
 // non-blocklisted local file (no size cap) for any `fetch(jettstui-media://…)`.
 const STREAMABLE_MEDIA_EXTS = new Set([
   '.avi',
+  '.blend',
+  '.fbx',
   '.flac',
   '.glb',
   '.gltf',
@@ -976,6 +978,10 @@ const STREAMABLE_MEDIA_EXTS = new Set([
   '.obj',
   '.ogg',
   '.opus',
+  '.ply',
+  '.png',
+  '.stl',
+  '.usdz',
   '.wav',
   '.webm'
 ])
@@ -984,6 +990,7 @@ protocol.registerSchemesAsPrivileged([
   {
     scheme: MEDIA_PROTOCOL,
     privileges: {
+      corsEnabled: true,
       secure: true,
       standard: true,
       stream: true,
@@ -991,6 +998,12 @@ protocol.registerSchemesAsPrivileged([
     }
   }
 ])
+
+/** The app's own page. A sandboxed preview's origin is "null", so a page the
+ *  user merely opened cannot read local files through the media scheme. */
+function isAppOrigin(origin: null | string, devServer?: string): origin is string {
+  return origin === 'file://' || Boolean(origin && devServer && new URL(devServer).origin === origin)
+}
 
 function registerMediaProtocol() {
   protocol.handle(MEDIA_PROTOCOL, async request => {
@@ -1013,10 +1026,22 @@ function registerMediaProtocol() {
     // Delegate to Electron's net stack on a file:// URL — it resolves the
     // content-type and honors Range requests so seeking works. Forward the
     // renderer's headers (notably Range) and skip custom-protocol re-entry.
-    return electronNet.fetch(pathToFileURL(resolvedPath).toString(), {
+    const response = await electronNet.fetch(pathToFileURL(resolvedPath).toString(), {
       bypassCustomProtocolHandlers: true,
       headers: request.headers
     })
+
+    const origin = request.headers.get('origin')
+
+    if (!isAppOrigin(origin, DEV_SERVER)) {
+      return response
+    }
+
+    // The 3D viewer reads models with fetch, which needs this header.
+    const headers = new Headers(response.headers)
+    headers.set('Access-Control-Allow-Origin', origin)
+
+    return new Response(response.body, { headers, status: response.status, statusText: response.statusText })
   })
 }
 

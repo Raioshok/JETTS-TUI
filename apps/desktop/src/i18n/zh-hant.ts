@@ -897,6 +897,7 @@ export const zhHant = defineLocale({
         skills_hub: { label: '技能中心', hint: '技能搜尋' },
         approval: { label: '核准', hint: '智慧自動核准' },
         mcp: { label: 'MCP', hint: 'MCP 工具路由' },
+        blender: { label: 'Blender 模型', hint: '編寫 3D 工作室腳本' },
         title_generation: { label: '標題生成', hint: '工作階段標題' },
         curator: { label: '策展器', hint: '技能使用審查' }
       }
@@ -3055,8 +3056,6 @@ export const zhHant = defineLocale({
     runningHeadless: '正在執行無頭 bpy…',
     generatingAsset: '正在產生 3D 資源…',
     buildingGeometry: '正在建構幾何體、著色器與燈光',
-    streamingSpec: '正在接收 3D 模型定義…',
-    loadingAsset: '正在載入 3D 資源…',
     loadFailed: '無法載入 3D 資源',
     generationFailed: '3D 產生失敗',
     pngRender: 'PNG 算繪圖',
@@ -3064,14 +3063,7 @@ export const zhHant = defineLocale({
     turntable: '切換轉台自動旋轉',
     snapshot: '儲存預覽截圖',
     orbitHint: '拖曳旋轉 · ⌘/Ctrl+滾輪或點擊以縮放',
-    orbitActiveHint: '拖曳旋轉 · 滾輪縮放 · Esc 退出縮放',
-    presets: {
-      nature: '自然',
-      scifi: '科幻',
-      architecture: '建築',
-      furniture: '家具',
-      abstract: '雕塑'
-    }
+    triangles: count => `${count} 個三角形`
   },
 
   ui: {

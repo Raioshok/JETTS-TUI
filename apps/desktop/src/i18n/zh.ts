@@ -1052,6 +1052,7 @@ export const zh: Translations = {
         skills_hub: { label: '技能中心', hint: '技能搜索' },
         approval: { label: '审批', hint: '智能自动批准' },
         mcp: { label: 'MCP', hint: 'MCP 工具路由' },
+        blender: { label: 'Blender 模型', hint: '编写 3D 工作室脚本' },
         title_generation: { label: '标题生成', hint: '会话标题' },
         curator: { label: '维护器', hint: '技能使用审查' }
       }
@@ -3428,8 +3429,6 @@ export const zh: Translations = {
     runningHeadless: '正在运行无头 bpy…',
     generatingAsset: '正在生成 3D 资源…',
     buildingGeometry: '正在构建几何体、着色器与光照',
-    streamingSpec: '正在接收 3D 模型定义…',
-    loadingAsset: '正在加载 3D 资源…',
     loadFailed: '无法加载 3D 资源',
     generationFailed: '3D 生成失败',
     pngRender: 'PNG 渲染图',
@@ -3437,14 +3436,7 @@ export const zh: Translations = {
     turntable: '切换转台自动旋转',
     snapshot: '保存预览截图',
     orbitHint: '拖拽旋转 · ⌘/Ctrl+滚轮或点击以缩放',
-    orbitActiveHint: '拖拽旋转 · 滚轮缩放 · Esc 退出缩放',
-    presets: {
-      nature: '自然',
-      scifi: '科幻',
-      architecture: '建筑',
-      furniture: '家具',
-      abstract: '雕塑'
-    }
+    triangles: count => `${count} 个三角形`
   },
 
   ui: {

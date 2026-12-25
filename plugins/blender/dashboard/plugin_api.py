@@ -1,366 +1,271 @@
-"""Blender 3D plugin backend API router.
+"""REST for the desktop Blender page, mounted at /api/plugins/blender/.
 
-Mounted at /api/plugins/blender/ by the dashboard plugin engine.
-Provides REST and WebSocket endpoints for 3D generation, model inspection,
-file downloads, and live status.
+Thin: every rule lives in ``tools/blender_studio.py``. Work runs as a job; the
+page polls ``GET /projects/{id}`` while one is running.
 """
 
 from __future__ import annotations
 
 import asyncio
-import json
-import logging
-import mimetypes
+import base64
 import re
 import time
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional
 
-from fastapi import (
-    APIRouter,
-    File,
-    HTTPException,
-    UploadFile,
-    WebSocket,
-    WebSocketDisconnect,
-    status as http_status,
-)
+from fastapi import APIRouter, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
-from tools.blender_script_gen import (
-    find_blender_binary,
-    generate_blender_script,
-    wrap_custom_bpy_script,
-)
-from tools.blender_tool import _execute_blender_script, _get_output_dir
-
-logger = logging.getLogger(__name__)
+from tools import blender_studio as studio
 
 router = APIRouter()
 
-MAX_UPLOAD_BYTES = 100 * 1024 * 1024  # 100 MB cap
-_UPLOAD_CHUNK_SIZE = 64 * 1024
+MAX_UPLOAD_BYTES = 100 * 1024 * 1024
+MAX_IMAGE_CHARS = 12_000_000
+_CHUNK = 64 * 1024
+_TYPES = {".glb": "model/gltf-binary", ".gltf": "model/gltf+json", ".mp4": "video/mp4", ".obj": "text/plain", ".png": "image/png"}
 
-# Active WebSocket connections for broadcasting render progress
-_active_ws: List[WebSocket] = []
-
-
-def _ws_upgrade_authorized(ws: WebSocket) -> bool:
-    """Authorize WebSocket upgrades via the canonical dashboard auth gate."""
-    try:
-        from jettstui import web_server as _ws
-    except Exception:
-        # Bare FastAPI unit-test harness without web_server loaded.
-        return True
-    return bool(_ws._ws_auth_ok(ws))
+Vector = List[float]
 
 
-async def _broadcast_event(event: Dict[str, Any]) -> None:
-    """Broadcast an event to all connected WebSocket clients and prune dead sockets."""
-    payload = json.dumps(event)
-    dead: List[WebSocket] = []
-    for ws in list(_active_ws):
-        try:
-            await ws.send_text(payload)
-        except Exception:
-            dead.append(ws)
-    for ws in dead:
-        if ws in _active_ws:
-            _active_ws.remove(ws)
-
-
-def _sanitize_stem(raw_name: str) -> str:
-    stem = re.sub(r"[^A-Za-z0-9._-]", "_", Path(raw_name).stem).strip("._-")
-    return stem[:64] or "model"
-
-
-class GenerateRequest(BaseModel):
-    prompt: str = Field(..., description="Prompt describing the 3D model or scene")
-    format: str = Field("glb", description="'glb' or 'png'")
-    preset: str = Field("auto", description="Style preset: auto, nature, architecture, scifi, furniture, abstract")
-    quality: str = Field("draft", description="'draft' or 'final'")
-    script: Optional[str] = Field(None, description="Optional raw bpy script")
+class PromptRequest(BaseModel):
+    text: str = Field(min_length=1, max_length=8000)
+    image: Optional[str] = Field(None, max_length=MAX_IMAGE_CHARS, pattern=r"^data:image/(png|jpeg|webp|gif);base64,")
+    improve: bool = False
 
 
 class ScriptRequest(BaseModel):
-    script: str = Field(..., description="Complete Python script using bpy")
+    script: str = Field(min_length=1, max_length=400_000)
+    version: Optional[int] = None
+
+
+class MaterialChange(BaseModel):
+    color: Optional[Vector] = Field(None, min_length=3, max_length=3)
+    roughness: Optional[float] = Field(None, ge=0, le=1)
+    metallic: Optional[float] = Field(None, ge=0, le=1)
+    alpha: Optional[float] = Field(None, ge=0, le=1)
+    emission: Optional[float] = Field(None, ge=0, le=100)
+
+
+class ObjectChange(BaseModel):
+    object: str
+    name: Optional[str] = Field(None, min_length=1, max_length=60)
+    location: Optional[Vector] = Field(None, min_length=3, max_length=3)
+    rotation: Optional[Vector] = Field(None, min_length=3, max_length=3)
+    scale: Optional[Vector] = Field(None, min_length=3, max_length=3)
+    material: Optional[MaterialChange] = None
+    action: Optional[Literal["bevel", "delete", "duplicate", "flat", "ground", "simplify", "smooth", "subdivide"]] = None
+
+
+class EditRequest(BaseModel):
+    changes: List[ObjectChange] = Field(min_length=1, max_length=200)
+
+
+class Camera(BaseModel):
+    position: Vector = Field(min_length=3, max_length=3)
+    target: Vector = Field(min_length=3, max_length=3)
+    fov: float = Field(40, gt=1, lt=170)
+
+
+class RenderRequest(BaseModel):
+    width: int = Field(1280, ge=64, le=4096)
+    height: int = Field(960, ge=64, le=4096)
+    final: bool = False
+    samples: int = Field(64, ge=1, le=1024)
+    lighting: Literal["night", "soft", "studio", "sunset"] = "studio"
+    transparent: bool = False
+    frames: int = Field(0, ge=0, le=480)
+    camera: Optional[Camera] = None
+
+
+class NameRequest(BaseModel):
+    name: str = Field(max_length=200)
+
+
+class ImportRequest(BaseModel):
+    path: str
+
+
+def _guard(call, *args, **kwargs) -> Any:
+    try:
+        return call(*args, **kwargs)
+    except studio.StudioError as exc:
+        missing = str(exc).startswith("There is no such")
+        raise HTTPException(status_code=404 if missing else 409, detail=str(exc)) from exc
+
+
+def _start(project_id: str, kind: str, work) -> Dict[str, Any]:
+    if not studio.find_blender_binary():
+        raise HTTPException(status_code=503, detail="Blender is not installed on this computer")
+    _guard(studio.load, project_id)
+    _guard(studio.start, project_id, kind, work)
+    return _guard(studio.detail, project_id)
+
+
+def _require_blender() -> None:
+    """Before a new project is made, so none is left empty."""
+    if not studio.find_blender_binary():
+        raise HTTPException(status_code=503, detail="Blender is not installed on this computer")
 
 
 @router.get("/status")
-async def get_status():
-    """Return local Blender installation status and capabilities."""
-    binary = find_blender_binary()
-    output_dir = _get_output_dir()
-    available = binary is not None
-
-    version = "Not installed"
-    if available:
-        try:
-            import subprocess
-            proc = subprocess.run([binary, "--version"], capture_output=True, text=True, timeout=5)
-            for line in proc.stdout.splitlines():
-                if "Blender" in line:
-                    version = line.strip()
-                    break
-        except Exception:
-            version = "Installed (version query failed)"
-
-    return {
-        "available": available,
-        "version": version,
-        "path": binary,
-        "output_dir": str(output_dir),
-    }
+def get_status():
+    binary = studio.find_blender_binary()
+    return {"available": binary is not None, "version": studio.blender_version(binary) if binary else "",
+            "folder": str(studio.models_dir() / "projects")}
 
 
-@router.get("/models")
-async def list_models():
-    """List all generated 3D models and renders."""
-    out_dir = _get_output_dir()
-    items = []
-
-    if out_dir.is_dir():
-        for file in sorted(out_dir.iterdir(), key=lambda f: f.stat().st_mtime, reverse=True):
-            if file.is_file() and file.suffix.lower() in [".glb", ".gltf", ".png", ".jpg", ".obj"]:
-                stat = file.stat()
-                items.append({
-                    "filename": file.name,
-                    "path": str(file),
-                    "url": f"/api/plugins/blender/files/{file.name}",
-                    "size_bytes": stat.st_size,
-                    "modified_time": int(stat.st_mtime),
-                    "format": file.suffix.lower().lstrip("."),
-                })
-
-    return {"models": items}
+@router.get("/projects")
+def list_projects():
+    # Models made before projects existed sit loose in the folder.
+    loose = [str(p) for p in sorted(studio.models_dir().iterdir()) if p.is_file() and p.suffix.lower() in studio.IMPORT_EXTS]
+    return {"projects": studio.listing(), "loose": loose}
 
 
-@router.get("/files/{filename}")
-async def get_model_file(filename: str):
-    """Serve a 3D model or render file safely."""
-    if ".." in filename or "/" in filename or "\\" in filename:
-        raise HTTPException(status_code=400, detail="Invalid filename")
-
-    out_dir = _get_output_dir().resolve()
-    file_path = (out_dir / filename).resolve()
-
-    if not file_path.is_relative_to(out_dir) or not file_path.is_file():
-        raise HTTPException(status_code=404, detail="File not found")
-
-    ext = file_path.suffix.lower()
-    if ext == ".glb":
-        media_type = "model/gltf-binary"
-    elif ext == ".gltf":
-        media_type = "model/gltf+json"
-    elif ext == ".png":
-        media_type = "image/png"
-    elif ext in [".jpg", ".jpeg"]:
-        media_type = "image/jpeg"
-    elif ext == ".obj":
-        media_type = "text/plain"
-    else:
-        media_type, _ = mimetypes.guess_type(str(file_path))
-        media_type = media_type or "application/octet-stream"
-
-    return FileResponse(
-        path=str(file_path),
-        media_type=media_type,
-        filename=filename,
-    )
+@router.post("/projects")
+def create_project(req: PromptRequest):
+    _require_blender()
+    project_id = studio.create(req.text)
+    return _start(project_id, "prompt", lambda job: studio.write_model(job, req.text, req.image, req.improve))
 
 
-@router.post("/generate")
-async def generate_model(req: GenerateRequest):
-    """Generate a 3D model (GLB) or render (PNG) from prompt."""
-    binary = find_blender_binary()
-    if not binary:
-        raise HTTPException(
-            status_code=503,
-            detail="Blender is not installed on this machine. Please install Blender from https://www.blender.org/download/",
-        )
-
-    out_dir = _get_output_dir()
-    timestamp = int(time.time())
-    safe_name = "".join(c if c.isalnum() else "_" for c in req.prompt[:25].strip()).strip("_") or "model"
-    fmt = req.format.lower()
-    ext = ".glb" if fmt in ["glb", "gltf"] else ".png"
-    filename = f"{safe_name}_{timestamp}{ext}"
-    output_path = out_dir / filename
-
-    await _broadcast_event({
-        "type": "render_start",
-        "prompt": req.prompt,
-        "format": fmt,
-        "filename": filename,
-    })
-
-    if req.script:
-        script = wrap_custom_bpy_script(
-            custom_script=req.script,
-            output_path=str(output_path),
-            output_format=fmt,
-            quality=req.quality,
-        )
-    else:
-        script = generate_blender_script(
-            prompt=req.prompt,
-            output_path=str(output_path),
-            output_format=fmt,
-            preset=req.preset,
-            quality=req.quality,
-        )
-
-    res = await asyncio.to_thread(
-        _execute_blender_script,
-        script,
-        120,
-        {
-            "JETTSTUI_BLENDER_OUTPUT_PATH": str(output_path),
-            "JETTSTUI_BLENDER_FORMAT": fmt,
-        },
-    )
-
-    if not res.get("success") or not output_path.is_file() or output_path.stat().st_size == 0:
-        err_msg = res.get("error") or "Blender finished without producing an output file"
-        await _broadcast_event({
-            "type": "render_error",
-            "error": err_msg,
-            "stderr": res.get("stderr"),
-        })
-        raise HTTPException(
-            status_code=500,
-            detail={
-                "message": err_msg,
-                "stderr": res.get("stderr", ""),
-                "stdout": res.get("stdout", ""),
-            },
-        )
-
-    file_size = output_path.stat().st_size
-
-    response_data = {
-        "success": True,
-        "filename": filename,
-        "path": str(output_path),
-        "url": f"/api/plugins/blender/files/{filename}",
-        "format": fmt,
-        "size_bytes": file_size,
-        "duration_seconds": res.get("duration_seconds", 0),
-        "stdout": res.get("stdout", ""),
-    }
-
-    await _broadcast_event({
-        "type": "render_complete",
-        **response_data,
-    })
-
-    return response_data
+@router.get("/projects/{project_id}")
+def get_project(project_id: str):
+    return _guard(studio.detail, project_id)
 
 
-@router.post("/execute-script")
-async def execute_raw_script(req: ScriptRequest):
-    """Run an arbitrary bpy script supplied by user or AI."""
-    binary = find_blender_binary()
-    if not binary:
-        raise HTTPException(status_code=503, detail="Blender binary not found")
+@router.patch("/projects/{project_id}")
+def rename_project(project_id: str, req: NameRequest):
+    _guard(studio.rename, project_id, req.name)
+    return _guard(studio.detail, project_id)
 
-    res = await asyncio.to_thread(_execute_blender_script, req.script, 180)
-    if not res.get("success"):
-        raise HTTPException(
-            status_code=500,
-            detail={
-                "message": res.get("error", "Script error"),
-                "stderr": res.get("stderr", ""),
-                "stdout": res.get("stdout", ""),
-            },
-        )
 
-    return {
-        "success": True,
-        "duration_seconds": res.get("duration_seconds", 0),
-        "stdout": res.get("stdout", ""),
-    }
+@router.delete("/projects/{project_id}")
+def delete_project(project_id: str):
+    _guard(studio.delete, project_id)
+    return {"ok": True}
+
+
+@router.post("/projects/{project_id}/prompt")
+def prompt_project(project_id: str, req: PromptRequest):
+    return _start(project_id, "prompt", lambda job: studio.write_model(job, req.text, req.image, req.improve))
+
+
+@router.get("/projects/{project_id}/script/{version}")
+def get_script(project_id: str, version: int):
+    return {"script": _guard(studio.script_of, project_id, version)}
+
+
+@router.post("/projects/{project_id}/script")
+def run_project_script(project_id: str, req: ScriptRequest):
+    parent = _guard(lambda: studio.version_of(studio.load(project_id), req.version))
+    return _start(project_id, "script", lambda job: studio.run_script(job, req.script, parent["n"], parent.get("base")))
+
+
+@router.post("/projects/{project_id}/edit")
+def edit_project(project_id: str, req: EditRequest):
+    changes = [c.model_dump(exclude_none=True) for c in req.changes]
+    return _start(project_id, "edit", lambda job: studio.edit(job, changes))
+
+
+@router.post("/projects/{project_id}/restore/{version}")
+def restore_version(project_id: str, version: int):
+    _guard(studio.restore, project_id, version)
+    return _guard(studio.detail, project_id)
+
+
+@router.post("/projects/{project_id}/render")
+def render_project(project_id: str, req: RenderRequest):
+    return _start(project_id, "render", lambda job: studio.render(job, req.model_dump(exclude_none=True)))
+
+
+@router.delete("/projects/{project_id}/renders/{filename}")
+def delete_render(project_id: str, filename: str):
+    _guard(studio.delete_render, project_id, filename)
+    return _guard(studio.detail, project_id)
+
+
+@router.post("/projects/{project_id}/export/{fmt}")
+def export_project(project_id: str, fmt: str):
+    return _start(project_id, "export", lambda job: studio.export(job, fmt))
+
+
+@router.post("/projects/{project_id}/cancel")
+def cancel_job(project_id: str):
+    job = studio.active_job(project_id)
+    if job:
+        job.cancel()
+    return _guard(studio.detail, project_id)
+
+
+@router.post("/projects/{project_id}/open")
+def open_project(project_id: str):
+    _guard(studio.open_in_blender, project_id)
+    return _guard(studio.detail, project_id)
+
+
+@router.post("/projects/{project_id}/bring-back")
+def bring_back(project_id: str):
+    return _start(project_id, "import", studio.bring_back)
+
+
+def _import(path: Path, name: str) -> Dict[str, Any]:
+    _require_blender()
+    project_id = studio.create(Path(name).stem)
+    return _start(project_id, "import", lambda job: studio.import_file(job, path, name))
+
+
+@router.post("/import")
+def import_model(req: ImportRequest):
+    path = Path(req.path)
+    if path.suffix.lower() not in studio.IMPORT_EXTS or not path.is_file():
+        raise HTTPException(status_code=400, detail="Choose a .blend, .glb, .gltf, .fbx, .obj, .stl or .ply file")
+    return _import(path, path.name)
+
+
+def _sanitize_stem(raw_name: str) -> str:
+    return re.sub(r"[^A-Za-z0-9._-]", "_", Path(raw_name).stem).strip("._-")[:64] or "model"
 
 
 @router.post("/upload")
 async def upload_model(file: UploadFile = File(...)):
-    """Upload an existing local 3D model (GLB, GLTF, OBJ) to view with size and filename bounds."""
-    filename = file.filename or "uploaded_model.glb"
-    ext = Path(filename).suffix.lower()
-    if ext not in [".glb", ".gltf", ".obj"]:
-        raise HTTPException(status_code=400, detail="Only .glb, .gltf, and .obj files are supported")
-
-    out_dir = _get_output_dir()
-    safe_name = f"upload_{int(time.time())}_{_sanitize_stem(filename)}{ext}"
-    target = out_dir / safe_name
-
-    total_written = 0
+    """For a remote backend, which cannot read the user's own path."""
+    name = file.filename or "model.glb"
+    ext = Path(name).suffix.lower()
+    if ext not in studio.IMPORT_EXTS:
+        raise HTTPException(status_code=400, detail="Choose a .blend, .glb, .gltf, .fbx, .obj, .stl or .ply file")
+    target = studio.models_dir() / f"upload_{int(time.time())}_{_sanitize_stem(name)}{ext}"
+    written = 0
     try:
         with target.open("wb") as buffer:
-            while True:
-                chunk = await file.read(_UPLOAD_CHUNK_SIZE)
-                if not chunk:
-                    break
-                total_written += len(chunk)
-                if total_written > MAX_UPLOAD_BYTES:
-                    raise HTTPException(
-                        status_code=413,
-                        detail=f"Uploaded file exceeds maximum allowed size ({MAX_UPLOAD_BYTES // (1024 * 1024)} MB)",
-                    )
+            while chunk := await file.read(_CHUNK):
+                written += len(chunk)
+                if written > MAX_UPLOAD_BYTES:
+                    raise HTTPException(status_code=413, detail=f"The file is over {MAX_UPLOAD_BYTES // (1024 * 1024)} MB")
                 buffer.write(chunk)
-    except HTTPException:
+    except BaseException:
         target.unlink(missing_ok=True)
         raise
-    except Exception as exc:
-        target.unlink(missing_ok=True)
-        raise HTTPException(status_code=500, detail=f"Failed to save upload: {exc}") from exc
-
-    return {
-        "success": True,
-        "filename": safe_name,
-        "path": str(target),
-        "url": f"/api/plugins/blender/files/{safe_name}",
-        "format": ext.lstrip("."),
-        "size_bytes": total_written,
-    }
+    return await asyncio.to_thread(_import, target, name)
 
 
-@router.websocket("/events")
-async def blender_events_ws(ws: WebSocket):
-    """Live WebSocket connection streaming generation progress and status (auth-gated)."""
-    if not _ws_upgrade_authorized(ws):
-        await ws.close(code=http_status.WS_1008_POLICY_VIOLATION)
-        return
+def _file(filename: str) -> Path:
+    path = studio.find_file(filename)
+    if not path:
+        raise HTTPException(status_code=404, detail="File not found")
+    return path
 
-    await ws.accept()
-    _active_ws.append(ws)
-    try:
-        binary = find_blender_binary()
-        await ws.send_json({
-            "type": "connected",
-            "blender_available": binary is not None,
-            "path": binary,
-        })
 
-        while True:
-            msg = await ws.receive_text()
-            try:
-                data = json.loads(msg)
-                action = data.get("action")
-                if action == "ping":
-                    await ws.send_json({"type": "pong"})
-                elif action == "status":
-                    b = find_blender_binary()
-                    await ws.send_json({
-                        "type": "status",
-                        "available": b is not None,
-                        "path": b,
-                    })
-            except Exception:
-                pass
-    except (WebSocketDisconnect, asyncio.CancelledError):
-        pass
-    finally:
-        if ws in _active_ws:
-            _active_ws.remove(ws)
+@router.get("/files/{filename}")
+def get_model_file(filename: str):
+    path = _file(filename)
+    return FileResponse(path=str(path), media_type=_TYPES.get(path.suffix.lower(), "application/octet-stream"), filename=filename)
+
+
+@router.get("/data/{filename}")
+def get_model_data(filename: str):
+    """The same file for a remote desktop, whose only door here is JSON."""
+    path = _file(filename)
+    kind = _TYPES.get(path.suffix.lower(), "application/octet-stream")
+    return {"url": f"data:{kind};base64,{base64.b64encode(path.read_bytes()).decode('ascii')}"}

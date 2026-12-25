@@ -50,10 +50,6 @@ export const SessionModelsTray: FC<SessionModelsTrayProps> = ({ sessionId }) => 
   const showQuickModal = scope.target === 'main' ? mainModalOpen : Boolean(scopedModalMap[scope.target])
   const sessionModels = allModels[activeSessionKey] || []
 
-  const [activePreset, setActivePreset] = useState<'abstract' | 'architecture' | 'furniture' | 'nature' | 'scifi'>(
-    'nature'
-  )
-
   const [quickPrompt, setQuickPrompt] = useState<string>('')
 
   const hasOpenLayer = showQuickModal || (isOpen && sessionModels.length > 0)
@@ -124,19 +120,11 @@ export const SessionModelsTray: FC<SessionModelsTrayProps> = ({ sessionId }) => 
       return
     }
 
-    const formatted = `/3d [preset:${activePreset}] ${quickPrompt.trim()}`
+    const formatted = `/3d ${quickPrompt.trim()}`
     requestComposerInsert(formatted, { target: scope.target })
     setSmart3DModalOpen(false, scope.target)
     setQuickPrompt('')
   }
-
-  const presets = [
-    { id: 'nature', label: b3d.presets.nature },
-    { id: 'scifi', label: b3d.presets.scifi },
-    { id: 'architecture', label: b3d.presets.architecture },
-    { id: 'furniture', label: b3d.presets.furniture },
-    { id: 'abstract', label: b3d.presets.abstract }
-  ] as const
 
   return (
     <div className="w-full px-2.5 py-1.5 select-none">
@@ -351,25 +339,6 @@ export const SessionModelsTray: FC<SessionModelsTrayProps> = ({ sessionId }) => 
               type="text"
               value={quickPrompt}
             />
-
-            <div className="flex flex-wrap items-center gap-1.5">
-              {presets.map(p => (
-                <button
-                  aria-pressed={activePreset === p.id}
-                  className={cn(
-                    'cursor-pointer rounded-md border px-2 py-0.5 text-[0.6875rem] transition-colors',
-                    activePreset === p.id
-                      ? 'border-primary/50 bg-primary/12 font-semibold text-(--ui-text-primary)'
-                      : 'border-(--ui-stroke-tertiary) text-(--ui-text-secondary) hover:bg-(--ui-control-hover-background) hover:text-(--ui-text-primary)'
-                  )}
-                  key={p.id}
-                  onClick={() => setActivePreset(p.id)}
-                  type="button"
-                >
-                  {p.label}
-                </button>
-              ))}
-            </div>
 
             <div className="flex justify-end gap-2 pt-0.5">
               <Button onClick={() => setSmart3DModalOpen(false, scope.target)} size="xs" type="button" variant="ghost">

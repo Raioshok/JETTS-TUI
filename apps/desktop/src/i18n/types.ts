@@ -2758,8 +2758,6 @@ export interface Translations extends WorkspacePageStrings {
     runningHeadless: string
     generatingAsset: string
     buildingGeometry: string
-    streamingSpec: string
-    loadingAsset: string
     loadFailed: string
     generationFailed: string
     pngRender: string
@@ -2767,14 +2765,7 @@ export interface Translations extends WorkspacePageStrings {
     turntable: string
     snapshot: string
     orbitHint: string
-    orbitActiveHint: string
-    presets: {
-      nature: string
-      scifi: string
-      architecture: string
-      furniture: string
-      abstract: string
-    }
+    triangles: (count: string) => string
   }
 
   ui: {

@@ -19,11 +19,14 @@
  */
 
 import { atom, type ReadableAtom } from 'nanostores'
+import { lazy } from 'react'
 
 import { navigateWorkspaceHash } from '@/app/routes'
 import { $narrowViewport } from '@/components/pane-shell/tree/store'
 import { onGatewayEvent } from '@/contrib/events'
 import { getLogs, getStatus } from '@/jettstui'
+import { isRemoteGateway, mediaStreamUrl } from '@/lib/media'
+import { askConfirm } from '@/store/confirm'
 import { $gateway } from '@/store/gateway'
 import { notify, notifyError } from '@/store/notifications'
 import { $activeGatewayProfile } from '@/store/profile'
@@ -71,6 +74,14 @@ export const host = {
     /** Window geometry ({ width, height, narrow }). */
     viewport: readonlyAtom<ViewportRect>($viewport)
   },
+
+  /** Ask before something that cannot be undone. */
+  confirm: askConfirm,
+
+  /** A URL for a file on this computer (images, video, 3D models), or null
+   *  when the backend runs elsewhere and has to send the bytes itself. */
+  localFileUrl: (path: string): null | string =>
+    window.jettstuiDesktop && !isRemoteGateway() ? mediaStreamUrl(path) : null,
 
   /** Toast into the app's notification stack. */
   notify,
@@ -122,10 +133,19 @@ export { COMPOSER_AREAS, type ComposerAttachmentProvider, type ComposerMiddlewar
 // -- ui: the design language --------------------------------------------------
 
 export { PALETTE_AREA, type PaletteContribution } from '@/app/command-palette/contrib'
+export { PageHeader } from '@/app/page-header'
 export { type RouteContribution, ROUTES_AREA, SIDEBAR_NAV_AREA, type SidebarNavContribution } from '@/app/routes'
 export type { StatusbarItem } from '@/app/shell/statusbar-controls'
 
 export type { TitlebarTool } from '@/app/shell/titlebar-controls'
+export type {
+  ModelGizmo,
+  ObjectChange as ModelObjectChange,
+  ModelShading,
+  ModelView,
+  ModelViewerHandle,
+  Vec3
+} from '@/components/model-viewer/types'
 /** Pane placement roles. `'floating'` is the one NON-tiling value: the pane is
  *  excluded from the layout tree and rendered as a fixed, draggable card above
  *  it — it takes no width from any zone, has no tab, and can't be docked.
@@ -165,6 +185,7 @@ export {
 } from '@/components/ui/dropdown-menu'
 export { EmptyState } from '@/components/ui/empty-state'
 export { ErrorState } from '@/components/ui/error-state'
+export { Field, FieldHint } from '@/components/ui/field'
 export { GlyphSpinner } from '@/components/ui/glyph-spinner'
 export { Input } from '@/components/ui/input'
 export { Kbd, KbdGroup } from '@/components/ui/kbd'
@@ -173,6 +194,7 @@ export { Kbd, KbdGroup } from '@/components/ui/kbd'
 export { Loader, type LoaderType } from '@/components/ui/loader'
 export { LogView } from '@/components/ui/log-view'
 export { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+export { Progress } from '@/components/ui/progress'
 export { ScrollArea } from '@/components/ui/scroll-area'
 export { SearchField } from '@/components/ui/search-field'
 export { SegmentedControl } from '@/components/ui/segmented-control'
@@ -222,6 +244,9 @@ export { type KeybindContribution, KEYBINDS_AREA } from '@/lib/keybinds/actions'
  *  authors) + its translucent tag fill — so plugin-rendered identities read
  *  the same hue as everywhere else. */
 export { profileColor, profileColorSoft } from '@/lib/profile-color'
+
+/** The app's 3D viewer (GLB, GLTF, OBJ). Lazy: render it inside Suspense. */
+export const ModelViewer = lazy(() => import('@/components/model-viewer'))
 
 export const PANES_AREA = 'panes'
 /** The shared client itself, for invalidation OUTSIDE React (e.g. a

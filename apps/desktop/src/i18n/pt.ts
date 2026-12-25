@@ -856,6 +856,7 @@ export const pt = defineLocale({
         skills_hub: { label: 'Hub de habilidades', hint: 'Busca de habilidades' },
         approval: { label: 'Aprovação', hint: 'Aprovação automática inteligente' },
         mcp: { label: 'MCP', hint: 'Roteamento de ferramentas MCP' },
+        blender: { label: 'Modelos do Blender', hint: 'Escreve os scripts do estúdio 3D' },
         title_generation: { label: 'Títulos', hint: 'Títulos das sessões' },
         curator: { label: 'Curador', hint: 'Revisão do uso de habilidades' }
       }
@@ -3365,8 +3366,6 @@ export const pt = defineLocale({
     runningHeadless: 'Executando bpy headless…',
     generatingAsset: 'Gerando ativo 3D…',
     buildingGeometry: 'Construindo geometria, shaders e iluminação',
-    streamingSpec: 'Recebendo especificação do modelo 3D…',
-    loadingAsset: 'Carregando ativo 3D…',
     loadFailed: 'Não foi possível carregar o ativo 3D',
     generationFailed: 'Falha na geração 3D',
     pngRender: 'Render PNG',
@@ -3374,14 +3373,7 @@ export const pt = defineLocale({
     turntable: 'Alternar rotação automática',
     snapshot: 'Salvar captura da prévia',
     orbitHint: 'Arraste para girar · ⌘/Ctrl+rolagem ou clique para zoom',
-    orbitActiveHint: 'Arraste para girar · Role para zoom · Esc para liberar',
-    presets: {
-      nature: 'Natureza',
-      scifi: 'Sci-Fi',
-      architecture: 'Arquitetura',
-      furniture: 'Móveis',
-      abstract: 'Escultura'
-    }
+    triangles: count => `${count} triângulos`
   },
 
   ui: {

@@ -61,9 +61,13 @@ one-off at the call site.
 - **One action, one home.** A command may have keyboard, palette, and visible
   affordances, but they invoke the same action and state. Do not fork behavior
   per entry point.
-- **The titlebar mode switch owns page destinations.** Capabilities, Artifacts
-  and Orchestrator live there only; the sidebar nav keeps what the switch
-  lacks (New session, Messaging, Specs).
+- **The sidebar owns page destinations.** Chat / Code sits on top, then New
+  session and Inbox, then named groups (Build, Team, Automate, Library,
+  System). A page has one row in one group; plugins add theirs through
+  `SIDEBAR_NAV_AREA`.
+- **3D models have one viewer.** `src/components/model-viewer` draws only when
+  something changed and frees its GPU memory on unmount. Load it with `lazy`
+  (plugins: `ModelViewer` from the SDK); never import `three` anywhere else.
 - **Projects own workspace cwd.** Use Sidebar → Projects for local folders and
   worktrees; do not reintroduce a per-session/right-sidebar folder-picker flow.
 
@@ -272,9 +276,10 @@ Notes:
   JettsTUI four-facet prism (`PrismGlyph`, an inline SVG) on a fixed ink tile,
   identical in light/dark. Use it for hero/brand moments; don't reintroduce
   decorative star/sparkle icons.
-- **Default theme** is `ivory` ("Ivory", `src/themes/presets.ts`),
-  light-first (`DEFAULT_MODE` in `src/themes/context.tsx`), styled as
-  **"Leaf"**: every visible pane zone (`[data-tree-group]`, except the sessions
+- **Default theme** is `clay` ("Clay", `src/themes/presets.ts`), light-first
+  (`DEFAULT_MODE` in `src/themes/context.tsx`): flat warm paper, a slightly
+  darker sidebar, hairline borders, ink primary buttons, and clay only as an
+  accent. **`ivory`** is styled as **"Leaf"**: every visible pane zone (`[data-tree-group]`, except the sessions
   rail and zones collapsed to their tab strip) is a paper card on a warm stone
   ground; surfaces use the icon set's leaf corner via `--leaf-control` /
   `--leaf-row` / `--leaf-card-r` / `--leaf-dialog` (large radius top-left and
@@ -295,7 +300,7 @@ Notes:
   attribute there, as `PaneTab` does.)
 - **Chat backdrop** (`src/components/Backdrop.tsx`) is CSS-only — an accent
   glow and a masked dot grid (layers: `backdrop-glow`, `backdrop-grid`). No
-  images behind the transcript. Graphite and Ivory hide it for flat paper.
+  images behind the transcript. Clay, Graphite and Ivory hide it for flat paper.
 
 ## Motion
 

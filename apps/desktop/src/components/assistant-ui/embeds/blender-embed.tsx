@@ -14,7 +14,7 @@ export default function BlenderEmbed({ code, streaming }: RichFenceProps) {
     return (
       <div className="my-2 flex items-center gap-2 rounded-lg border border-(--ui-stroke-tertiary) bg-(--ui-bg-elevated) px-3 py-2 text-xs text-(--ui-text-secondary)">
         <Loader className="size-4 shrink-0" />
-        <span>{t.blender3d.streamingSpec}</span>
+        <span>{t.blender3d.generatingAsset}</span>
       </div>
     )
   }

@@ -849,6 +849,7 @@ export const ar = defineLocale({
           label: 'MCP',
           hint: 'توجيه أدوات MCP'
         },
+        blender: { label: 'نماذج Blender', hint: 'كتابة سكربتات الاستوديو' },
         title_generation: {
           label: 'توليد العناوين',
           hint: 'عناوين الجلسات'
@@ -2997,8 +2998,6 @@ export const ar = defineLocale({
     runningHeadless: 'جار تشغيل bpy…',
     generatingAsset: 'جار إنشاء نموذج ثلاثي الأبعاد…',
     buildingGeometry: 'جار بناء الهندسة والمواد والإضاءة',
-    streamingSpec: 'جار استقبال مواصفات النموذج ثلاثي الأبعاد…',
-    loadingAsset: 'جار تحميل النموذج ثلاثي الأبعاد…',
     loadFailed: 'تعذر تحميل النموذج ثلاثي الأبعاد',
     generationFailed: 'فشل إنشاء النموذج ثلاثي الأبعاد',
     pngRender: 'صورة PNG',
@@ -3006,14 +3005,7 @@ export const ar = defineLocale({
     turntable: 'تبديل الدوران التلقائي',
     snapshot: 'حفظ لقطة معاينة',
     orbitHint: 'اسحب للدوران · ⌘/Ctrl+تمرير أو انقر للتكبير',
-    orbitActiveHint: 'اسحب للدوران · مرر للتكبير · Esc للإلغاء',
-    presets: {
-      nature: 'طبيعة',
-      scifi: 'خيال علمي',
-      architecture: 'عمارة',
-      furniture: 'أثاث',
-      abstract: 'منحوتة'
-    }
+    triangles: count => `${count} مثلث`
   },
   ui: {
     search: {
