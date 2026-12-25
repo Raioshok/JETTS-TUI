@@ -590,16 +590,17 @@ function PlatformActionBar({
         size="xs"
       />
 
+      {canTest && (
+        <Tip label={m.testHint}>
+          {/* Unsaved keys would not be used, so save first. */}
+          <Button disabled={hasEdits || saving !== null} onClick={onTest} size="sm" variant="outline">
+            {isTesting ? m.testSending : m.testSend}
+          </Button>
+        </Tip>
+      )}
+
       <div className="ml-auto flex items-center gap-2">
         {hasEdits && <span className="text-xs text-muted-foreground">{m.unsavedChanges}</span>}
-        {canTest && (
-          <Tip label={m.testHint}>
-            {/* Unsaved keys would not be used, so save first. */}
-            <Button disabled={hasEdits || saving !== null} onClick={onTest} size="sm" variant="outline">
-              {isTesting ? m.testSending : m.testSend}
-            </Button>
-          </Tip>
-        )}
         <Button disabled={!hasEdits || isSavingEnv} onClick={onSave} size="sm">
           <Save />
           {isSavingEnv ? m.saving : m.saveChanges}
