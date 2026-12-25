@@ -1065,6 +1065,8 @@ export const pt = defineLocale({
     skillUpdated: 'Habilidade atualizada',
     edit: 'Editar',
     archive: 'Arquivar',
+    archiveConfirmTitle: name => `Arquivar ${name}?`,
+    archiveConfirmBody: 'A habilidade é arquivada e pode ser restaurada com `jettstui curator restore`.',
     skillArchivedTitle: 'Habilidade arquivada',
     skillArchivedMessage: 'Pode ser restaurada com jettstui curator restore.',
     hub: {
@@ -1143,7 +1145,13 @@ export const pt = defineLocale({
     importEmpty: 'Cole um código de mapa para carregá-lo.',
     importSuccess: nodes => `Mapa carregado com ${nodes} ${nodes === 1 ? 'nó' : 'nós'}.`,
     importedBadge: 'mapa importado',
-    resetToMine: 'Voltar ao meu mapa'
+    resetToMine: 'Voltar ao meu mapa',
+    menuEditSkill: 'Editar habilidade…',
+    menuEditMemory: 'Editar memória…',
+    menuArchiveSkill: 'Arquivar habilidade',
+    menuDeleteMemory: 'Excluir memória',
+    editTitle: name => `Editar ${name}`,
+    deleteMemoryBody: 'Esta memória é removida permanentemente.'
   },
   bots: {
     title: 'Bots',

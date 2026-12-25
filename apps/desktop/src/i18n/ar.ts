@@ -964,6 +964,11 @@ export const ar = defineLocale({
     }
   },
   skills: {
+    archive: 'أرشفة',
+    archiveConfirmTitle: name => `أرشفة ${name}؟`,
+    archiveConfirmBody: 'ستتم أرشفة المهارة ويمكن استعادتها عبر `jettstui curator restore`.',
+    skillArchivedTitle: 'تمت أرشفة المهارة',
+    skillArchivedMessage: 'يمكن استعادتها عبر jettstui curator restore.',
     tabSkills: 'المهارات',
     tabToolsets: 'مجموعات الأدوات',
     all: 'الكل',
@@ -1625,6 +1630,14 @@ export const ar = defineLocale({
       }
     },
     platformIntro: {}
+  },
+  starmap: {
+    menuEditSkill: 'تعديل المهارة…',
+    menuEditMemory: 'تعديل الذاكرة…',
+    menuArchiveSkill: 'أرشفة المهارة',
+    menuDeleteMemory: 'حذف الذاكرة',
+    editTitle: name => `تعديل ${name}`,
+    deleteMemoryBody: 'ستُحذف هذه الذاكرة نهائيًا.'
   },
   webhooks: {
     fieldChatId: 'معرّف المحادثة أو القناة',

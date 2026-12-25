@@ -1117,6 +1117,8 @@ export const ja = defineLocale({
     skillUpdated: 'スキルを更新しました',
     edit: '編集',
     archive: 'アーカイブ',
+    archiveConfirmTitle: name => `${name} をアーカイブしますか？`,
+    archiveConfirmBody: 'スキルはアーカイブされ、`jettstui curator restore` で復元できます。',
     skillArchivedTitle: 'スキルをアーカイブしました',
     skillArchivedMessage: 'jettstui curator restore で復元できます。'
   },
@@ -1134,7 +1136,13 @@ export const ja = defineLocale({
     loadFailed: 'メモリグラフを読み込めませんでした',
     loading: '読み込み中…',
     emptyTitle: 'まだ学習はありません',
-    emptyDesc: 'JettsTUI がスキルやメモリを蓄積すると、ここに表示されます。'
+    emptyDesc: 'JettsTUI がスキルやメモリを蓄積すると、ここに表示されます。',
+    menuEditSkill: 'スキルを編集…',
+    menuEditMemory: 'メモリを編集…',
+    menuArchiveSkill: 'スキルをアーカイブ',
+    menuDeleteMemory: 'メモリを削除',
+    editTitle: name => `${name} を編集`,
+    deleteMemoryBody: 'このメモリは完全に削除されます。'
   },
   bots: {
     title: 'ボット',

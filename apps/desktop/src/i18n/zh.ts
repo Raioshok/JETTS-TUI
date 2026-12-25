@@ -1254,6 +1254,8 @@ export const zh: Translations = {
     skillUpdated: '技能已更新',
     edit: '编辑',
     archive: '归档',
+    archiveConfirmTitle: name => `归档 ${name}？`,
+    archiveConfirmBody: '技能将被归档，可通过 `jettstui curator restore` 恢复。',
     skillArchivedTitle: '技能已归档',
     skillArchivedMessage: '可通过 jettstui curator restore 恢复。',
     hub: {
@@ -1330,7 +1332,13 @@ export const zh: Translations = {
     importEmpty: '粘贴图谱代码以加载。',
     importSuccess: nodes => `已加载包含 ${nodes} 个节点的图谱。`,
     importedBadge: '导入的图谱',
-    resetToMine: '返回我的图谱'
+    resetToMine: '返回我的图谱',
+    menuEditSkill: '编辑技能…',
+    menuEditMemory: '编辑记忆…',
+    menuArchiveSkill: '归档技能',
+    menuDeleteMemory: '删除记忆',
+    editTitle: name => `编辑 ${name}`,
+    deleteMemoryBody: '此记忆将被永久删除。'
   },
   bots: {
     title: 'Bots',

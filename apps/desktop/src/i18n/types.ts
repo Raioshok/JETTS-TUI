@@ -923,6 +923,8 @@ export interface Translations extends WorkspacePageStrings {
     skillUpdated: string
     edit: string
     archive: string
+    archiveConfirmTitle: (name: string) => string
+    archiveConfirmBody: string
     skillArchivedTitle: string
     skillArchivedMessage: string
     hub: {
@@ -996,6 +998,12 @@ export interface Translations extends WorkspacePageStrings {
     importSuccess: (nodes: number) => string
     importedBadge: string
     resetToMine: string
+    menuEditSkill: string
+    menuEditMemory: string
+    menuArchiveSkill: string
+    menuDeleteMemory: string
+    editTitle: (name: string) => string
+    deleteMemoryBody: string
   }
   bots: {
     title: string

@@ -1053,6 +1053,8 @@ export const en: Translations = {
     skillUpdated: 'Skill updated',
     edit: 'Edit',
     archive: 'Archive',
+    archiveConfirmTitle: name => `Archive ${name}?`,
+    archiveConfirmBody: 'The skill is archived and can be restored with `jettstui curator restore`.',
     skillArchivedTitle: 'Skill archived',
     skillArchivedMessage: 'Restorable via jettstui curator restore.',
     hub: {
@@ -1131,7 +1133,13 @@ export const en: Translations = {
     importEmpty: 'Paste a map code to load it.',
     importSuccess: nodes => `Loaded a map with ${nodes} ${nodes === 1 ? 'node' : 'nodes'}.`,
     importedBadge: 'imported map',
-    resetToMine: 'Back to my map'
+    resetToMine: 'Back to my map',
+    menuEditSkill: 'Edit skill…',
+    menuEditMemory: 'Edit memory…',
+    menuArchiveSkill: 'Archive skill',
+    menuDeleteMemory: 'Delete memory',
+    editTitle: name => `Edit ${name}`,
+    deleteMemoryBody: 'This memory is removed permanently.'
   },
   bots: {
     title: 'Bots',

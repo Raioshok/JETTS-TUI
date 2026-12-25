@@ -1084,6 +1084,8 @@ export const zhHant = defineLocale({
     skillUpdated: '技能已更新',
     edit: '編輯',
     archive: '封存',
+    archiveConfirmTitle: name => `封存 ${name}？`,
+    archiveConfirmBody: '技能將被封存，可透過 `jettstui curator restore` 還原。',
     skillArchivedTitle: '技能已封存',
     skillArchivedMessage: '可透過 jettstui curator restore 還原。'
   },
@@ -1101,7 +1103,13 @@ export const zhHant = defineLocale({
     loadFailed: '無法載入記憶圖譜',
     loading: '載入中…',
     emptyTitle: '尚無學習內容',
-    emptyDesc: '當 JettsTUI 為你的工作建立技能與記憶時，會顯示在這裡。'
+    emptyDesc: '當 JettsTUI 為你的工作建立技能與記憶時，會顯示在這裡。',
+    menuEditSkill: '編輯技能…',
+    menuEditMemory: '編輯記憶…',
+    menuArchiveSkill: '封存技能',
+    menuDeleteMemory: '刪除記憶',
+    editTitle: name => `編輯 ${name}`,
+    deleteMemoryBody: '此記憶將被永久刪除。'
   },
   bots: {
     title: 'Bots',
