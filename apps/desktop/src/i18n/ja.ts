@@ -1726,6 +1726,10 @@ export const ja = defineLocale({
   webhooks: {
     fieldChatId: 'チャットまたはチャンネル ID',
     fieldChatIdPlaceholder: '空欄 = ホームチャンネル',
+    fieldRepo: 'リポジトリ',
+    fieldPrNumber: 'PR 番号',
+    fieldFromEvent: '空欄 = イベントから取得',
+    githubHint: 'コメントは GitHub CLI（gh）で投稿されます。ゲートウェイを実行するコンピューターでサインインしておいてください。',
     edit: '編集',
     editMenu: '編集…',
     editTitle: name => `${name} を編集`,

@@ -557,6 +557,20 @@ class TestRenderDeliveryExtra:
         assert result["pr_number"] == "7"
         assert result["static"] == 42  # non-string left as-is
 
+    def test_github_comment_defaults_to_the_events_pull_request(self):
+        adapter = _make_adapter()
+        route = {"deliver": "github_comment"}
+        event = {"repository": {"full_name": "org/repo"}, "pull_request": {"number": 7}}
+
+        assert adapter._delivery_extra(route, event) == {"repo": "org/repo", "pr_number": 7}
+        assert adapter._delivery_extra({**route, "deliver_extra": {"repo": "a/b"}}, event) == {
+            "repo": "a/b", "pr_number": 7,
+        }
+        # A comment event must not pick a target by itself: that would answer our own comment.
+        comment = {"repository": {"full_name": "org/repo"}, "issue": {"number": 7}}
+        assert "pr_number" not in adapter._delivery_extra(route, comment)
+        assert adapter._delivery_extra({"deliver": "log"}, event) == {}
+
 
 # ===================================================================
 # Event filtering

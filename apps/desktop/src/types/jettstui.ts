@@ -281,6 +281,8 @@ export interface WebhookRoute {
   deliver: string
   deliver_chat_id?: string
   deliver_only: boolean
+  deliver_pr_number?: string
+  deliver_repo?: string
   description: string
   enabled: boolean
   events: string[]
@@ -301,6 +303,8 @@ export interface WebhookCreatePayload {
   deliver?: string
   deliver_chat_id?: string
   deliver_only?: boolean
+  deliver_pr_number?: string
+  deliver_repo?: string
   description?: string
   events?: string[]
   name: string

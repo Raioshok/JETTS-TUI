@@ -1022,6 +1022,35 @@ class TestWebhookToggleEndpoint:
         assert wh._load_subscriptions()["hook1"] == after
         assert self.client.put("/api/webhooks/nope", json={}).status_code == 404
 
+    def test_create_never_replaces_an_existing_webhook(self):
+        import jettstui.webhook as wh
+
+        assert self.client.post("/api/webhooks", json={"name": "my hook"}).status_code == 200
+        before = wh._load_subscriptions()
+        r = self.client.post("/api/webhooks", json={"name": "My-Hook", "prompt": "other"})
+        assert r.status_code == 409 and "my-hook" in r.json()["detail"]
+        assert wh._load_subscriptions() == before
+
+    def test_github_comment_target(self):
+        import jettstui.webhook as wh
+
+        def extra():
+            return wh._load_subscriptions()["gh"].get("deliver_extra")
+
+        base = {"name": "gh", "deliver": "github_comment"}
+        for bad in ({"deliver_repo": "nope"}, {"deliver_pr_number": "0"}, {"deliver_pr_number": "#3"}):
+            assert self.client.post("/api/webhooks", json={**base, **bad}).status_code == 400
+        r = self.client.post(
+            "/api/webhooks", json={**base, "deliver_repo": "a/b", "deliver_pr_number": "{issue.number}"}
+        )
+        assert r.json()["deliver_repo"] == "a/b" and r.json()["deliver_pr_number"] == "{issue.number}"
+
+        self.client.put("/api/webhooks/gh", json={"prompt": "x"})
+        assert extra() == {"repo": "a/b", "pr_number": "{issue.number}"}
+        assert self.client.put("/api/webhooks/gh", json={"deliver_repo": "nope"}).status_code == 400
+        self.client.put("/api/webhooks/gh", json={"deliver_repo": "", "deliver_pr_number": "7"})
+        assert extra() == {"pr_number": "7"}
+
 
 
 class TestAdminEndpointsAuthGate:

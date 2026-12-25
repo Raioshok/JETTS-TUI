@@ -59,6 +59,8 @@ it('edits a webhook from its saved values and sends cleared fields', async () =>
       deliver: 'matrix',
       deliver_chat_id: '43',
       deliver_only: false,
+      deliver_pr_number: '',
+      deliver_repo: '',
       description: '',
       events: ['push', 'tag'],
       prompt: 'Summarise',

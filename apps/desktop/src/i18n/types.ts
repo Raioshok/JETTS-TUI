@@ -1505,6 +1505,10 @@ export interface Translations extends WorkspacePageStrings {
     fieldDeliver: string
     fieldChatId: string
     fieldChatIdPlaceholder: string
+    fieldRepo: string
+    fieldPrNumber: string
+    fieldFromEvent: string
+    githubHint: string
     edit: string
     editMenu: string
     editTitle: (name: string) => string

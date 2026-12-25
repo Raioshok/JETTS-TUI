@@ -1655,6 +1655,10 @@ export const zhHant = defineLocale({
   webhooks: {
     fieldChatId: '聊天或頻道 ID',
     fieldChatIdPlaceholder: '留空 = 主頻道',
+    fieldRepo: '儲存庫',
+    fieldPrNumber: 'PR 編號',
+    fieldFromEvent: '留空 = 取自事件',
+    githubHint: '留言透過 GitHub CLI（gh）發佈，需在執行閘道的電腦上登入。',
     edit: '編輯',
     editMenu: '編輯…',
     editTitle: name => `編輯 ${name}`,

@@ -1642,6 +1642,10 @@ export const ar = defineLocale({
   webhooks: {
     fieldChatId: 'معرّف المحادثة أو القناة',
     fieldChatIdPlaceholder: 'فارغ = القناة الرئيسية',
+    fieldRepo: 'المستودع',
+    fieldPrNumber: 'رقم طلب السحب',
+    fieldFromEvent: 'فارغ = من الحدث',
+    githubHint: 'تُنشر التعليقات عبر GitHub CLI ‏(gh) بعد تسجيل الدخول على الحاسوب الذي يشغّل البوابة.',
     edit: 'تعديل',
     editMenu: 'تعديل…',
     editTitle: name => `تعديل ${name}`,

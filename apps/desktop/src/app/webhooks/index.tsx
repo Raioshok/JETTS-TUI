@@ -16,7 +16,7 @@ import {
   DialogTitle
 } from '@/components/ui/dialog'
 import { ErrorState } from '@/components/ui/error-state'
-import { Field } from '@/components/ui/field'
+import { Field, FieldHint } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
@@ -108,6 +108,8 @@ export function WebhooksView() {
   const [events, setEvents] = useState('')
   const [deliver, setDeliver] = useState('log')
   const [chatId, setChatId] = useState('')
+  const [repo, setRepo] = useState('')
+  const [prNumber, setPrNumber] = useState('')
   const [deliverOnly, setDeliverOnly] = useState(false)
   const [prompt, setPrompt] = useState('')
   const [skills, setSkills] = useState('')
@@ -203,6 +205,8 @@ export function WebhooksView() {
     setEvents('')
     setDeliver('log')
     setChatId('')
+    setRepo('')
+    setPrNumber('')
     setDeliverOnly(false)
     setPrompt('')
     setSkills('')
@@ -224,6 +228,8 @@ export function WebhooksView() {
     setEvents(sub.events.join(', '))
     setDeliver(sub.deliver)
     setChatId(sub.deliver_chat_id ?? '')
+    setRepo(sub.deliver_repo ?? '')
+    setPrNumber(sub.deliver_pr_number ?? '')
     setDeliverOnly(sub.deliver_only)
     setPrompt(sub.prompt)
     setSkills(sub.skills.join(', '))
@@ -254,6 +260,8 @@ export function WebhooksView() {
         deliver,
         deliver_chat_id: deliversToChat(deliver) ? chatId.trim() : '',
         deliver_only: deliverOnly,
+        deliver_pr_number: deliver === 'github_comment' ? prNumber.trim() : '',
+        deliver_repo: deliver === 'github_comment' ? repo.trim() : '',
         description: description.trim(),
         events: splitList(events),
         prompt: prompt.trim(),
@@ -267,7 +275,7 @@ export function WebhooksView() {
     } finally {
       setCreating(false)
     }
-  }, [chatId, deliver, deliverOnly, description, editing, events, prompt, reload, skills, w])
+  }, [chatId, deliver, deliverOnly, description, editing, events, prNumber, prompt, reload, repo, skills, w])
 
   const handleCreate = useCallback(async () => {
     if (!name.trim()) {
@@ -286,6 +294,8 @@ export function WebhooksView() {
         deliver,
         deliver_chat_id: (deliversToChat(deliver) && chatId.trim()) || undefined,
         deliver_only: deliverOnly,
+        deliver_pr_number: (deliver === 'github_comment' && prNumber.trim()) || undefined,
+        deliver_repo: (deliver === 'github_comment' && repo.trim()) || undefined,
         description: description.trim() || undefined,
         events: eventsList.length ? eventsList : undefined,
         name: name.trim(),
@@ -302,7 +312,7 @@ export function WebhooksView() {
     } finally {
       setCreating(false)
     }
-  }, [chatId, deliver, deliverOnly, description, events, name, prompt, reload, resetForm, skills, w])
+  }, [chatId, deliver, deliverOnly, description, events, name, prNumber, prompt, reload, repo, resetForm, skills, w])
 
   const handleToggle = useCallback(
     async (subName: string, nextEnabled: boolean) => {
@@ -576,12 +586,33 @@ export function WebhooksView() {
                     />
                   </Field>
                 )}
+                {deliver === 'github_comment' && (
+                  <>
+                    <Field htmlFor="webhook-repo" label={w.fieldRepo}>
+                      <Input
+                        id="webhook-repo"
+                        onChange={e => setRepo(e.target.value)}
+                        placeholder={w.fieldFromEvent}
+                        value={repo}
+                      />
+                    </Field>
+                    <Field htmlFor="webhook-pr-number" label={w.fieldPrNumber}>
+                      <Input
+                        id="webhook-pr-number"
+                        onChange={e => setPrNumber(e.target.value)}
+                        placeholder={w.fieldFromEvent}
+                        value={prNumber}
+                      />
+                    </Field>
+                  </>
+                )}
                 <Field htmlFor="webhook-deliver-only" label={w.fieldDeliverOnly}>
                   <div className="flex h-9 items-center">
                     <Switch checked={deliverOnly} id="webhook-deliver-only" onCheckedChange={setDeliverOnly} />
                   </div>
                 </Field>
               </div>
+              {deliver === 'github_comment' && <FieldHint>{w.githubHint}</FieldHint>}
 
               <DialogFooter>
                 <Button disabled={creating} size="sm" type="submit">
@@ -635,6 +666,8 @@ function WebhookDetail({ onEdit, sub }: { onEdit: () => void; sub: WebhookRoute 
           rows={[
             { label: w.fieldDeliver, value: w.deliverOptions[sub.deliver] ?? sub.deliver },
             ...(sub.deliver_chat_id ? [{ label: w.fieldChatId, value: sub.deliver_chat_id }] : []),
+            ...(sub.deliver_repo ? [{ label: w.fieldRepo, value: sub.deliver_repo }] : []),
+            ...(sub.deliver_pr_number ? [{ label: w.fieldPrNumber, value: sub.deliver_pr_number }] : []),
             {
               label: w.fieldEvents,
               value:

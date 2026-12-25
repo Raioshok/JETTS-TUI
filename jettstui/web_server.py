@@ -13621,6 +13621,9 @@ class WebhookCreate(BaseModel):
     deliver: str = "log"
     deliver_only: bool = False
     deliver_chat_id: Optional[str] = None
+    # github_comment target; blank = the pull request that sent the event
+    deliver_repo: Optional[str] = None
+    deliver_pr_number: Optional[str] = None
     # secret: omit to auto-generate
     secret: Optional[str] = None
 
@@ -13635,6 +13638,9 @@ class WebhookUpdate(BaseModel):
     deliver: Optional[str] = None
     deliver_only: Optional[bool] = None
     deliver_chat_id: Optional[str] = None
+    # github_comment target; blank = the pull request that sent the event
+    deliver_repo: Optional[str] = None
+    deliver_pr_number: Optional[str] = None
 
 
 def _check_webhook_delivery(deliver: str, deliver_only: bool) -> None:
@@ -13645,6 +13651,14 @@ def _check_webhook_delivery(deliver: str, deliver_only: bool) -> None:
         )
 
 
+def _check_github_target(repo: str, pr_number: str) -> None:
+    """Catch typos on save. Values with {placeholders} are filled in per event."""
+    if repo and "{" not in repo and not re.fullmatch(r"[A-Za-z0-9._-]+/[A-Za-z0-9._-]+", repo):
+        raise HTTPException(status_code=400, detail="Repository must look like owner/name.")
+    if pr_number and "{" not in pr_number and not re.fullmatch(r"[1-9][0-9]*", pr_number):
+        raise HTTPException(status_code=400, detail="PR number must be a whole number.")
+
+
 def _webhook_route_summary(name: str, route: Dict[str, Any], base_url: str) -> Dict[str, Any]:
     return {
         "name": name,
@@ -13653,6 +13667,8 @@ def _webhook_route_summary(name: str, route: Dict[str, Any], base_url: str) -> D
         "deliver": route.get("deliver", "log"),
         "deliver_only": bool(route.get("deliver_only")),
         "deliver_chat_id": str((route.get("deliver_extra") or {}).get("chat_id") or ""),
+        "deliver_repo": str((route.get("deliver_extra") or {}).get("repo") or ""),
+        "deliver_pr_number": str((route.get("deliver_extra") or {}).get("pr_number") or ""),
         "prompt": route.get("prompt", ""),
         "script": route.get("script", ""),
         "skills": list(route.get("skills") or []),
@@ -13847,10 +13863,22 @@ async def create_webhook(body: WebhookCreate):
         route["script"] = body.script.strip()
     if body.deliver_only:
         route["deliver_only"] = True
-    if body.deliver_chat_id:
-        route["deliver_extra"] = {"chat_id": body.deliver_chat_id}
+    extra = {
+        "chat_id": (body.deliver_chat_id or "").strip(),
+        "repo": (body.deliver_repo or "").strip(),
+        "pr_number": (body.deliver_pr_number or "").strip(),
+    }
+    _check_github_target(extra["repo"], extra["pr_number"])
+    if any(extra.values()):
+        route["deliver_extra"] = {k: v for k, v in extra.items() if v}
 
     subs = wh._load_subscriptions()
+    # Replacing it would swap the secret and break whoever already sends to it.
+    if name in subs:
+        raise HTTPException(
+            status_code=409,
+            detail=f"A webhook named '{name}' already exists. Edit it or pick another name.",
+        )
     subs[name] = route
     wh._save_subscriptions(subs)
 
@@ -13887,20 +13915,31 @@ async def update_webhook(name: str, body: WebhookUpdate):
     route = dict(subs[key])
     changes = body.model_dump(exclude_none=True)
     chat_id = changes.pop("deliver_chat_id", None)
+    github = {
+        key: changes.pop(f"deliver_{key}").strip()
+        for key in ("repo", "pr_number")
+        if f"deliver_{key}" in changes
+    }
+    _check_github_target(github.get("repo", ""), github.get("pr_number", ""))
     for field in ("events", "skills"):
         if field in changes:
             changes[field] = [v.strip() for v in changes[field] if v.strip()]
     route.update(changes)
     _check_webhook_delivery(route.get("deliver") or "log", bool(route.get("deliver_only")))
 
+    extra = dict(route.get("deliver_extra") or {})
     if chat_id is not None:
-        extra = dict(route.get("deliver_extra") or {})
         if chat_id.strip() != str(extra.get("chat_id") or ""):
             # A topic id belongs to the chat it was set for.
             for stale in ("chat_id", "thread_id", "message_thread_id"):
                 extra.pop(stale, None)
             if chat_id.strip():
                 extra["chat_id"] = chat_id.strip()
+    for field, value in github.items():
+        extra.pop(field, None)
+        if value:
+            extra[field] = value
+    if extra or "deliver_extra" in route:
         route["deliver_extra"] = extra
 
     subs[key] = route

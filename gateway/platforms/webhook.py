@@ -785,9 +785,7 @@ class WebhookAdapter(BasePlatformAdapter):
         if route_config.get("deliver_only"):
             delivery = {
                 "deliver": route_config.get("deliver", "log"),
-                "deliver_extra": self._render_delivery_extra(
-                    route_config.get("deliver_extra", {}), payload
-                ),
+                "deliver_extra": self._delivery_extra(route_config, payload),
                 "payload": payload,
             }
             logger.info(
@@ -843,9 +841,7 @@ class WebhookAdapter(BasePlatformAdapter):
         # so we do NOT pop on send.  TTL-based cleanup keeps the dict bounded.
         deliver_config = {
             "deliver": route_config.get("deliver", "log"),
-            "deliver_extra": self._render_delivery_extra(
-                route_config.get("deliver_extra", {}), payload
-            ),
+            "deliver_extra": self._delivery_extra(route_config, payload),
         }
         self._delivery_info[session_chat_id] = deliver_config
         self._delivery_info_created[session_chat_id] = now
@@ -1200,6 +1196,22 @@ class WebhookAdapter(BasePlatformAdapter):
             return str(value)
 
         return re.sub(r"\{([a-zA-Z0-9_.]+)\}", _resolve, template)
+
+    def _delivery_extra(self, route_config: dict, payload: dict) -> dict:
+        """Rendered delivery config; a GitHub comment defaults to the event's own PR."""
+        extra = self._render_delivery_extra(
+            route_config.get("deliver_extra") or {}, payload
+        )
+        if route_config.get("deliver") == "github_comment":
+            # Not issue_comment events: our own comment fires one, which would loop.
+            for key, section, field in (
+                ("repo", "repository", "full_name"),
+                ("pr_number", "pull_request", "number"),
+            ):
+                source = payload.get(section)
+                if not extra.get(key) and isinstance(source, dict):
+                    extra[key] = source.get(field) or ""
+        return extra
 
     def _render_delivery_extra(
         self, extra: dict, payload: dict
