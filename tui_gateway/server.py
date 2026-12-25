@@ -5972,7 +5972,7 @@ def _make_agent(
         session_id=session_id or key,
         session_db=session_db if session_db is not None else _get_db(),
         ephemeral_system_prompt=system_prompt or None,
-        checkpoints_enabled=is_truthy_value(os.environ.get("JETTSTUI_TUI_CHECKPOINTS")),
+        **_checkpoint_agent_kwargs(),
         pass_session_id=is_truthy_value(os.environ.get("JETTSTUI_TUI_PASS_SESSION_ID")),
         skip_context_files=is_truthy_value(os.environ.get("JETTSTUI_IGNORE_RULES")),
         skip_memory=is_truthy_value(os.environ.get("JETTSTUI_IGNORE_RULES")),
@@ -6133,6 +6133,23 @@ def _init_session(
 
 def _new_session_key() -> str:
     return f"{datetime.now().strftime('%Y%m%d_%H%M%S')}_{uuid.uuid4().hex[:6]}"
+
+
+def _checkpoint_agent_kwargs() -> dict:
+    """The user's ``checkpoints`` settings; ``--checkpoints`` turns them on regardless."""
+    from jettstui.config import DEFAULT_CONFIG
+
+    configured = _load_cfg().get("checkpoints")
+    if isinstance(configured, bool):  # legacy `checkpoints: true`
+        configured = {"enabled": configured}
+    cfg = {**DEFAULT_CONFIG["checkpoints"], **(configured if isinstance(configured, dict) else {})}
+    return {
+        "checkpoints_enabled": is_truthy_value(os.environ.get("JETTSTUI_TUI_CHECKPOINTS"))
+        or is_truthy_value(cfg["enabled"]),
+        "checkpoint_max_snapshots": cfg["max_snapshots"],
+        "checkpoint_max_total_size_mb": cfg["max_total_size_mb"],
+        "checkpoint_max_file_size_mb": cfg["max_file_size_mb"],
+    }
 
 
 def _with_checkpoints(session, fn):
@@ -15304,6 +15321,7 @@ _PENDING_INPUT_COMMANDS: frozenset[str] = frozenset(
         "spec",
         "brain",
         "undo",
+        "rollback",
         "learn",
         "init",
         "compress",
@@ -15885,6 +15903,14 @@ def _(rid, params: dict) -> dict:
         _rewind_stored_retry(session, content)
         return _ok(rid, {"type": "send", "message": content})
 
+    if name == "rollback":
+        if not session:
+            return _err(rid, 4001, "no active session to roll back")
+        try:
+            return _ok(rid, _rollback_command(params.get("session_id", ""), session, arg))
+        except Exception as exc:
+            return _err(rid, 5020, str(exc))
+
     if name == "steer":
         if not arg:
             return _err(rid, 4004, "usage: /steer <prompt>")
@@ -15927,6 +15953,27 @@ def _(rid, params: dict) -> dict:
         lower = arg.strip().lower()
         if not arg.strip() or lower == "status":
             return _ok(rid, {"type": "exec", "output": mgr.status_line()})
+        if lower == "show":
+            lines = [mgr.status_line()] + ([mgr.render_contract()] if mgr.has_goal() else [])
+            return _ok(rid, {"type": "exec", "output": "\n".join(lines)})
+        words = arg.split(None, 2)
+        if lower == "wait" or (words[0].lower() == "wait" and words[1].isdigit()):
+            if len(words) < 2:
+                return _err(rid, 4004, "usage: /goal wait <pid> [reason]")
+            try:
+                mgr.wait_on(int(words[1]), reason=words[2] if len(words) > 2 else "")
+            except (RuntimeError, ValueError) as exc:
+                return _err(rid, 4004, f"/goal wait: {exc}")
+            return _ok(
+                rid,
+                {"type": "exec", "output": f"⏳ Goal parked on pid {words[1]}. It continues when that exits."},
+            )
+        if lower == "unwait":
+            cleared = mgr.stop_waiting()
+            return _ok(
+                rid,
+                {"type": "exec", "output": "▶ Goal continues." if cleared else "The goal is not waiting on anything."},
+            )
         if lower == "pause":
             state = mgr.pause(reason="user-paused")
             out = "No goal set." if state is None else f"⏸ Goal paused: {state.goal}"
@@ -15956,15 +16003,29 @@ def _(rid, params: dict) -> dict:
                 },
             )
 
-        # Otherwise — treat the remaining text as the new goal.
+        # Otherwise — treat the remaining text as the new goal, with the same
+        # completion contract the CLI reads from it (or drafts for it).
+        from jettstui.goals import draft_contract, parse_contract
+
+        if lower == "draft":
+            return _err(rid, 4004, "usage: /goal draft <objective>")
+        if words[0].lower() == "draft":
+            goal_text = arg.split(None, 1)[1]
+            contract = draft_contract(goal_text)
+        else:
+            headline, contract = parse_contract(arg)
+            goal_text = headline or arg
+        if contract is not None and contract.is_empty():
+            contract = None
         try:
-            state = mgr.set(arg)
+            state = mgr.set(goal_text, contract=contract)
         except ValueError as exc:
             return _err(rid, 4004, f"invalid goal: {exc}")
 
         notice = (
             f"⊙ Goal set ({state.max_turns}-turn budget): {state.goal}\n"
-            "I'll keep working until the goal is done, you pause/clear it, or the budget is exhausted.\n"
+            + (f"{state.contract.render_block()}\n" if state.has_contract() else "")
+            + "I'll keep working until the goal is done, you pause/clear it, or the budget is exhausted.\n"
             "Controls: /goal status · /goal pause · /goal resume · /goal clear"
         )
         # Send the goal text as the kickoff prompt. The TUI client sees
@@ -17305,8 +17366,11 @@ def _(rid, params: dict) -> dict:
 
 _LIVE_SESSION_DIRECT_COMMANDS = frozenset(
     {
+        "agents",
+        "background",
         "clear",
         "compress",
+        "context",
         "doctor",
         "effort",
         "history",
@@ -17317,11 +17381,106 @@ _LIVE_SESSION_DIRECT_COMMANDS = frozenset(
         "rename",
         "review",
         "status",
+        "stop",
         "usage",
     }
 )
 
-_ISOLATED_SESSION_READ_COMMANDS = frozenset({"context", "tools", "help"})
+_ISOLATED_SESSION_READ_COMMANDS = frozenset({"tools", "help"})
+
+
+def _format_live_agents_output() -> str:
+    """Work in progress across every chat this gateway serves."""
+    from tools.async_delegation import list_async_delegations
+    from tools.process_registry import format_uptime_short, process_registry
+
+    working = [
+        s.get("session_key") or sid for sid, s in list(_sessions.items()) if s.get("running")
+    ]
+    processes = [p for p in process_registry.list_sessions() if p.get("status") == "running"]
+    delegations = [
+        d for d in list_async_delegations() if d.get("status") in ("running", "stalling")
+    ]
+    db = _get_db() if working else None
+
+    def title(key: str) -> str:
+        try:
+            return (db.get_session_title(key) if db else "") or key
+        except Exception:
+            return key
+
+    lines = [f"Chats working: {len(working)}"]
+    lines += [f"  {title(key)}" for key in working]
+    lines.append(f"Background processes: {len(processes)}")
+    lines += [
+        f"  {p['session_id']} · {format_uptime_short(p.get('uptime_seconds', 0))} · {p.get('command', '')[:80]}"
+        for p in processes
+    ]
+    lines.append(f"Background subagents: {len(delegations)}")
+    lines += [f"  {d.get('delegation_id')} · {(d.get('goal') or '')[:80]}" for d in delegations]
+    return "\n".join(lines)
+
+
+def _stop_session_background_work(sid: str, session: dict) -> str:
+    """/stop for one chat. Other chats' processes and subagents keep running."""
+    from tools.async_delegation import interrupt_for_session
+    from tools.process_registry import process_registry
+
+    running = [p for p in _session_processes(session) if p.get("status") == "running"]
+    for proc in running:
+        process_registry.kill_process(proc["session_id"])
+    subagents = interrupt_for_session(
+        session_key=session.get("session_key") or "", origin_ui_session_id=sid, reason="/stop"
+    )
+    if not running and not subagents:
+        return "Nothing is running in the background for this chat."
+    return f"Stopped {len(running)} background process(es) and {subagents} subagent(s)."
+
+
+def _rollback_command(sid: str, session: dict, arg: str) -> dict:
+    """/rollback [N [file] | diff N] against this chat's own checkpoints."""
+    from tools.checkpoint_manager import format_checkpoint_list
+
+    def call(method: str, **extra) -> dict:
+        response = _methods[method](None, {"session_id": sid, **extra})
+        if response.get("error"):
+            raise ValueError(response["error"].get("message") or "rollback failed")
+        return response["result"]
+
+    words = arg.split(maxsplit=1)
+    if not words:
+        if not call("rollback.list")["enabled"]:
+            return {
+                "type": "exec",
+                "output": "File checkpoints are off. Turn on Settings → Safety → File Checkpoints, then start a new chat.",
+            }
+        listing = _with_checkpoints(
+            session, lambda mgr, cwd: format_checkpoint_list(mgr.list_checkpoints(cwd), cwd)
+        )
+        return {"type": "exec", "output": listing}
+    if words[0].lower() == "diff":
+        if len(words) < 2:
+            raise ValueError("usage: /rollback diff <N>")
+        diff = call("rollback.diff", hash=words[1].strip())
+        body = "\n\n".join(part for part in (diff.get("stat"), diff.get("diff")) if part)
+        return {"type": "exec", "output": body or "No changes since that checkpoint."}
+
+    file_path = words[1].strip() if len(words) > 1 else ""
+    result = call("rollback.restore", hash=words[0], file_path=file_path)
+    if not result.get("success"):
+        raise ValueError(result.get("error") or "rollback failed")
+    if file_path:
+        return {"type": "exec", "output": f"Restored {file_path} from checkpoint {words[0]}."}
+    with session["history_lock"]:
+        history = list(session.get("history", []))
+    return {
+        "type": "prefill",
+        "message": "",
+        "notice": f"Files restored to checkpoint {words[0]}."
+        + (" The last exchange was removed from this chat." if result.get("history_removed") else "")
+        + " /rollback lists a new snapshot from just before this, in case you want it back.",
+        "messages": _history_to_messages(history),
+    }
 
 
 def _format_live_usage_output(session: dict) -> str:
@@ -17634,6 +17793,23 @@ def _format_live_review_output(arg: str, cwd: str | None = None) -> str:
 def _live_slash_command_output(sid: str, session: Optional[dict], name: str, arg: str) -> Optional[str]:
     name = (name or "").lstrip("/").lower()
     arg = arg or ""
+    from jettstui.commands import resolve_command
+
+    command = resolve_command(name)
+    # /compact keeps its own route (command.dispatch).
+    if command is not None and command.name != "compress":
+        name = command.name
+    if name == "tools" and session is not None and arg.split(maxsplit=1)[:1] in (["enable"], ["disable"]):
+        # No session_id: that would reset this chat. New chats pick the change up.
+        action, *names = arg.split()
+        response = _methods["tools.configure"]("tools", {"action": action, "names": names})
+        if response.get("error"):
+            return str(response["error"].get("message") or "tools unavailable")
+        result = response["result"]
+        skipped = [*result["unknown"], *result["missing_servers"]]
+        lines = [f"{action.capitalize()}d: {', '.join(result['changed'])}. New chats use this; this one keeps its tools."] if result["changed"] else []
+        lines += [f"Not found: {', '.join(skipped)}"] if skipped else []
+        return "\n".join(lines)
     if name == "model" and not arg.strip():
         return _format_live_model_output(session or {})
     if name not in _LIVE_SESSION_DIRECT_COMMANDS:
@@ -17687,6 +17863,17 @@ def _live_slash_command_output(sid: str, session: Optional[dict], name: str, arg
         }.get(str(mode), "")
         suffix = f" — {detail}" if detail else ""
         return f"Work mode: {mode}{deferred}{suffix}."
+    if name == "agents":
+        return _format_live_agents_output()
+    if name == "stop":
+        return _stop_session_background_work(sid, session or {})
+    if name == "background":
+        if not arg.strip():
+            return "Usage: /background <prompt>"
+        response = _methods["prompt.background"]("background", {"session_id": sid, "text": arg.strip()})
+        if response.get("error"):
+            return str(response["error"].get("message") or "background unavailable")
+        return "Started in the background. The answer appears here when it is ready."
     if name == "permissions":
         return _format_live_permissions_output(session or {})
     if name == "doctor":
@@ -17843,10 +18030,6 @@ def _mirror_slash_side_effects(sid: str, session: dict, command: str) -> str:
             _emit("session.info", sid, _session_info(agent, session))
         elif name == "reload-mcp" and agent and hasattr(agent, "reload_mcp_tools"):
             agent.reload_mcp_tools()
-        elif name == "stop":
-            from tools.process_registry import process_registry
-
-            process_registry.kill_all()
     except Exception as e:
         if name == "compress" and agent:
             from agent.conversation_compression import (

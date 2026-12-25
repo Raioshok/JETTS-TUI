@@ -1610,7 +1610,6 @@ export const zh: Translations = {
   commandCenter: {
     usageFailed: '无法加载用量',
     statusFailed: '无法加载状态',
-    deleteConfirm: title => `删除“${title}”？此操作无法撤销。`,
     updateConfirm: '将安装最新版本并重启后端，正在运行的会话会停止。',
     restartConfirm: '网关重启期间，消息平台会短暂断开。',
     close: '关闭命令中心',
@@ -1689,7 +1688,6 @@ export const zh: Translations = {
     sections: { maintenance: '维护', sessions: '会话', system: '系统', usage: '用量' },
     sectionDescriptions: {
       maintenance: '诊断、备份、维护器与记忆数据',
-      sessions: '搜索与管理会话',
       system: '状态、日志与系统操作',
       usage: '一段时间内的词元、成本与技能活动'
     },
@@ -1700,21 +1698,8 @@ export const zh: Translations = {
       messaging: { title: '消息平台', detail: '配置 Telegram、Slack、Discord 等' },
       artifacts: { title: '产物', detail: '浏览生成的输出' }
     },
-    sectionEntries: {
-      sessions: { title: '会话面板', detail: '搜索、置顶与管理会话' },
-      system: { title: '系统面板', detail: '网关状态、日志、重启/更新' },
-      usage: { title: '用量面板', detail: '词元、成本与技能活动' }
-    },
-    providerNavigate: '导航',
-    providerSessions: '会话',
     refresh: '刷新',
-    refreshing: '刷新中…',
     noResults: '未找到匹配结果。',
-    pinSession: '置顶会话',
-    unpinSession: '取消置顶',
-    exportSession: '导出会话',
-    deleteSession: '删除会话',
-    noSessions: '暂无会话。',
     gatewayRunning: '消息网关运行中',
     gatewayStopped: '消息网关已停止',
     jettstuiActiveSessions: (version, count) => `JettsTUI ${version} · 活跃会话 ${count}`,
@@ -1745,7 +1730,6 @@ export const zh: Translations = {
     quotaResets: when => `${when} 重置`,
     quotaRefresh: '刷新',
     loadingUsage: '正在加载用量…',
-    noUsage: period => `最近 ${period} 天暂无用量。`,
     retry: '重试',
     dailyTokens: '每日词元',
     input: '输入',
@@ -1756,8 +1740,6 @@ export const zh: Translations = {
     topSkills: '常用技能',
     noSkillActivity: '暂无技能活动。',
     actions: count => `${count} 次操作`,
-    logFile: '日志文件',
-    logLevel: '级别',
     logSearchPlaceholder: '筛选日志行…',
     maintenance: {
       debugShareConfirm: '这会把你的日志和系统信息上传到一个公开链接。',

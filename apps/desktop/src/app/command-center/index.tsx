@@ -1,5 +1,4 @@
-import { useStore } from '@nanostores/react'
-import { type MouseEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { LogTail } from '@/components/chat/log-tail'
 import { PageLoader } from '@/components/page-loader'
@@ -7,19 +6,13 @@ import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { SearchField } from '@/components/ui/search-field'
 import { ResponsiveTabs } from '@/components/ui/tab-dropdown'
-import { Tip } from '@/components/ui/tooltip'
 import { useI18n } from '@/i18n'
 import { getActionStatus, getLogs, getStatus, restartGateway, updateJettsTUI } from '@/jettstui'
-import type { ActionStatusResponse, SessionInfo, StatusResponse } from '@/jettstui'
-import { sessionTitle } from '@/lib/chat-runtime'
+import type { ActionStatusResponse, StatusResponse } from '@/jettstui'
 import { errorText } from '@/lib/error-text'
-import { AlertCircle, Bookmark, BookmarkFilled, Download, Trash2 } from '@/lib/icons'
-import { exportSession } from '@/lib/session-export'
-import { fmtDateTime } from '@/lib/time'
+import { AlertCircle } from '@/lib/icons'
 import { cn } from '@/lib/utils'
 import { upsertDesktopActionTask } from '@/store/activity'
-import { $pinnedSessionIds, pinSession, unpinSession } from '@/store/layout'
-import { $sessions, sessionPinId } from '@/store/session'
 
 import { useRefreshHotkey } from '../hooks/use-refresh-hotkey'
 import { useRouteEnumParam } from '../hooks/use-route-enum-param'
@@ -28,73 +21,15 @@ import { Panel, PanelHeader } from '../overlays/panel'
 import { MaintenancePanel } from './maintenance'
 import { UsageView } from './usage'
 
-export type CommandCenterSection = 'maintenance' | 'sessions' | 'system' | 'usage'
+export type CommandCenterSection = 'maintenance' | 'system' | 'usage'
 
-const SECTIONS = ['sessions', 'system', 'maintenance'] as const satisfies readonly CommandCenterSection[]
+const SECTIONS = ['system', 'maintenance'] as const satisfies readonly CommandCenterSection[]
 const ROUTE_SECTIONS = [...SECTIONS, 'usage'] as const satisfies readonly CommandCenterSection[]
 const ACTION_POLL_MS = 1200
 const ACTION_POLL_LIMIT = 500 // ~10 minutes: a full update reinstalls dependencies.
 
 const LOG_FILES = ['agent', 'errors', 'gateway', 'desktop'] as const
 const LOG_LEVELS = ['ALL', 'INFO', 'WARNING', 'ERROR'] as const
-
-interface CommandCenterViewProps {
-  onDeleteSession: (sessionId: string) => Promise<void>
-  onOpenSession: (sessionId: string) => void
-}
-
-function formatTimestamp(value?: number | null): string {
-  if (!value) {
-    return ''
-  }
-
-  const date = new Date(value * 1000)
-
-  if (Number.isNaN(date.getTime())) {
-    return ''
-  }
-
-  return fmtDateTime.format(date)
-}
-
-function useDebouncedValue<T>(value: T, delayMs: number): T {
-  const [debounced, setDebounced] = useState(value)
-
-  useEffect(() => {
-    const id = window.setTimeout(() => setDebounced(value), delayMs)
-
-    return () => window.clearTimeout(id)
-  }, [delayMs, value])
-
-  return debounced
-}
-
-function RowIconButton({
-  children,
-  className,
-  onClick,
-  title
-}: {
-  children: ReactNode
-  className?: string
-  onClick: (event: MouseEvent<HTMLButtonElement>) => void
-  title: string
-}) {
-  return (
-    <Tip label={title}>
-      <Button
-        aria-label={title}
-        className={cn('text-(--ui-text-tertiary) hover:bg-(--chrome-action-hover) hover:text-foreground', className)}
-        onClick={onClick}
-        size="icon-xs"
-        type="button"
-        variant="ghost"
-      >
-        {children}
-      </Button>
-    </Tip>
-  )
-}
 
 function EmptyPanel({ action, description, title }: { action?: ReactNode; description: string; title?: string }) {
   return (
@@ -112,23 +47,19 @@ function EmptyPanel({ action, description, title }: { action?: ReactNode; descri
   )
 }
 
-export function CommandCenterView(props: CommandCenterViewProps) {
-  const [section] = useRouteEnumParam('section', ROUTE_SECTIONS, 'sessions')
+export function CommandCenterView() {
+  const [section] = useRouteEnumParam('section', ROUTE_SECTIONS, 'system')
 
   // Usage is its own destination in the sidebar; it keeps the old
   // `?section=usage` address so existing links still land on it.
-  return section === 'usage' ? <UsageView /> : <OperationsView {...props} />
+  return section === 'usage' ? <UsageView /> : <OperationsView />
 }
 
-function OperationsView({ onDeleteSession, onOpenSession }: CommandCenterViewProps) {
+function OperationsView() {
   const { t } = useI18n()
   const cc = t.commandCenter
-  const sessions = useStore($sessions)
-  const pinnedSessionIds = useStore($pinnedSessionIds)
+  const [section, setSection] = useRouteEnumParam('section', SECTIONS, 'system')
 
-  const [section, setSection] = useRouteEnumParam('section', SECTIONS, 'sessions')
-
-  const [query, setQuery] = useState('')
   const [status, setStatus] = useState<StatusResponse | null>(null)
   const [logs, setLogs] = useState<string[]>([])
   const [logFile, setLogFile] = useState<(typeof LOG_FILES)[number]>('agent')
@@ -137,7 +68,6 @@ function OperationsView({ onDeleteSession, onOpenSession }: CommandCenterViewPro
   const [systemLoading, setSystemLoading] = useState(false)
   const [systemError, setSystemError] = useState('')
   const [systemAction, setSystemAction] = useState<ActionStatusResponse | null>(null)
-  const [pendingDelete, setPendingDelete] = useState<null | SessionInfo>(null)
   const [pendingAction, setPendingAction] = useState<'restart' | 'update' | null>(null)
   const [actionBusy, setActionBusy] = useState(false)
   const mountedRef = useRef(true)
@@ -148,29 +78,6 @@ function OperationsView({ onDeleteSession, onOpenSession }: CommandCenterViewPro
 
     return () => void (mountedRef.current = false)
   }, [])
-
-  const debouncedQuery = useDebouncedValue(query.trim(), 180)
-
-  const filteredSessions = useMemo(() => {
-    const sorted = [...sessions].sort((a, b) => {
-      const left = a.last_active || a.started_at || 0
-      const right = b.last_active || b.started_at || 0
-
-      return right - left
-    })
-
-    const needle = debouncedQuery.toLowerCase()
-
-    if (!needle) {
-      return sorted
-    }
-
-    return sorted.filter(session => {
-      const haystack = `${sessionTitle(session)} ${session.id}`.toLowerCase()
-
-      return haystack.includes(needle)
-    })
-  }, [debouncedQuery, sessions])
 
   const refreshSystem = useCallback(async () => {
     setSystemLoading(true)
@@ -208,8 +115,6 @@ function OperationsView({ onDeleteSession, onOpenSession }: CommandCenterViewPro
       void refreshSystem()
     }
   })
-
-  const sessionListHasResults = filteredSessions.length > 0
 
   // Client-side substring filter over the fetched tail (matches `jettstui logs --search`).
   const visibleLogs = useMemo(() => {
@@ -264,9 +169,6 @@ function OperationsView({ onDeleteSession, onOpenSession }: CommandCenterViewPro
   return (
     <Panel>
       <PanelHeader
-        actions={
-          section === 'sessions' && <SearchField onChange={setQuery} placeholder={cc.searchPlaceholder} value={query} />
-        }
         subtitle={cc.sectionDescriptions[section]}
         title={t.sidebar.nav['command-center']}
       />
@@ -277,58 +179,7 @@ function OperationsView({ onDeleteSession, onOpenSession }: CommandCenterViewPro
         wideClassName="mb-4"
       />
 
-      {section === 'sessions' ? (
-        <div className="min-h-0 flex-1 overflow-y-auto">
-          {!sessionListHasResults ? (
-            <EmptyPanel description={debouncedQuery ? cc.noResults : cc.noSessions} />
-          ) : (
-            <ul>
-              {filteredSessions.map(session => {
-                const pinId = sessionPinId(session)
-                const pinned = pinnedSessionIds.includes(pinId)
-
-                return (
-                  <li className="group flex items-center gap-2 py-2" key={session.id}>
-                    <button
-                      className="min-w-0 flex-1 text-left"
-                      onClick={() => onOpenSession(session.id)}
-                      type="button"
-                    >
-                      <div className="truncate text-[length:var(--conversation-text-font-size)] font-medium text-foreground">
-                        {sessionTitle(session)}
-                      </div>
-                      <div className="truncate text-[length:var(--conversation-caption-font-size)] text-(--ui-text-tertiary)">
-                        {formatTimestamp(session.last_active || session.started_at)}
-                      </div>
-                    </button>
-                    <div className="flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
-                      <RowIconButton
-                        onClick={() => (pinned ? unpinSession(pinId) : pinSession(pinId))}
-                        title={pinned ? cc.unpinSession : cc.pinSession}
-                      >
-                        {pinned ? <BookmarkFilled className="size-3.5" /> : <Bookmark className="size-3.5" />}
-                      </RowIconButton>
-                      <RowIconButton
-                        onClick={() => void exportSession(session.id, { session, title: sessionTitle(session) })}
-                        title={cc.exportSession}
-                      >
-                        <Download className="size-3.5" />
-                      </RowIconButton>
-                      <RowIconButton
-                        className="hover:text-destructive"
-                        onClick={() => setPendingDelete(session)}
-                        title={cc.deleteSession}
-                      >
-                        <Trash2 className="size-3.5" />
-                      </RowIconButton>
-                    </div>
-                  </li>
-                )
-              })}
-            </ul>
-          )}
-        </div>
-      ) : section === 'maintenance' ? (
+      {section === 'maintenance' ? (
         <MaintenancePanel />
       ) : (
         <div className="grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)] gap-4">
@@ -436,15 +287,6 @@ function OperationsView({ onDeleteSession, onOpenSession }: CommandCenterViewPro
         </div>
       )}
 
-      <ConfirmDialog
-        confirmLabel={cc.deleteSession}
-        destructive
-        dismissOnConfirm
-        onClose={() => setPendingDelete(null)}
-        onConfirm={() => (pendingDelete ? onDeleteSession(pendingDelete.id) : undefined)}
-        open={pendingDelete !== null}
-        title={pendingDelete ? cc.deleteConfirm(sessionTitle(pendingDelete)) : ''}
-      />
       <ConfirmDialog
         confirmLabel={pendingAction === 'update' ? cc.updateJettsTUI : cc.restartGateway}
         description={pendingAction === 'update' ? cc.updateConfirm : cc.restartConfirm}

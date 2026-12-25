@@ -567,6 +567,7 @@ export function ChatBar({
         freeTextArgStage: slashFreeTextArgStage,
         key: event.key,
         kind: trigger.kind,
+        loading: triggerLoading,
         query: trigger.query
       })
 

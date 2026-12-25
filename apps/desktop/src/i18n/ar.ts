@@ -1285,7 +1285,6 @@ export const ar = defineLocale({
     maintenance: { debugShareConfirm: 'يرفع هذا سجلاتك وتفاصيل النظام إلى رابط عام.' },
     usageFailed: 'تعذّر تحميل الاستخدام',
     statusFailed: 'تعذّر تحميل الحالة',
-    deleteConfirm: title => `حذف «${title}»؟ لا يمكن التراجع عن ذلك.`,
     updateConfirm: 'سيُثبَّت أحدث إصدار ويُعاد تشغيل الخلفية، وتتوقف الجلسات الجارية.',
     restartConfirm: 'ستنقطع المراسلة لحظات أثناء إعادة تشغيل البوابة.',
     close: 'إغلاق',
@@ -1366,7 +1365,6 @@ export const ar = defineLocale({
       usage: 'الاستخدام'
     },
     sectionDescriptions: {
-      sessions: 'البحث في الجلسات وإدارتها',
       system: 'الحالة والسجلات وإجراءات النظام',
       usage: 'نشاط الرموز والتكلفة والمهارات عبر الزمن'
     },
@@ -1392,30 +1390,8 @@ export const ar = defineLocale({
         detail: 'استعراض المخرجات المولّدة'
       }
     },
-    sectionEntries: {
-      sessions: {
-        title: 'لوحة الجلسات',
-        detail: 'البحث في الجلسات وتثبيتها وإدارتها'
-      },
-      system: {
-        title: 'لوحة النظام',
-        detail: 'حالة البوابة والسجلات وإعادة التشغيل/التحديث'
-      },
-      usage: {
-        title: 'لوحة الاستخدام',
-        detail: 'نشاط الرموز والتكلفة والمهارات'
-      }
-    },
-    providerNavigate: 'فتح المزود',
-    providerSessions: 'جلسات المزود',
     refresh: 'تحديث',
-    refreshing: 'جار التحديث...',
     noResults: 'لا توجد نتائج',
-    pinSession: 'تثبيت الجلسة',
-    unpinSession: 'إلغاء تثبيت الجلسة',
-    exportSession: 'تصدير الجلسة',
-    deleteSession: 'حذف الجلسة',
-    noSessions: 'لا توجد جلسات',
     gatewayRunning: 'البوابة تعمل',
     gatewayStopped: 'البوابة متوقفة',
     jettstuiActiveSessions: (version, count) => `JettsTUI ${version} لديه ${count} جلسة نشطة`,
@@ -1446,7 +1422,6 @@ export const ar = defineLocale({
     quotaResets: when => `يُعاد التعيين ${when}`,
     quotaRefresh: 'تحديث',
     loadingUsage: 'جار تحميل الاستخدام',
-    noUsage: period => `لا يوجد استخدام خلال ${period} يوم`,
     retry: 'إعادة المحاولة',
     dailyTokens: 'الرموز اليومية',
     input: 'إدخال',

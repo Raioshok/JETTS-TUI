@@ -1471,7 +1471,6 @@ export const pt = defineLocale({
   commandCenter: {
     usageFailed: 'Não foi possível carregar o uso',
     statusFailed: 'Não foi possível carregar o status',
-    deleteConfirm: title => `Excluir “${title}”? Isso não pode ser desfeito.`,
     updateConfirm: 'Instala a versão mais recente e reinicia o backend. As sessões em execução param.',
     restartConfirm: 'As mensagens ficam offline por um instante enquanto o gateway reinicia.',
     close: 'Fechar central de comandos',
@@ -1551,7 +1550,6 @@ export const pt = defineLocale({
     sections: { maintenance: 'Manutenção', sessions: 'Sessões', system: 'Sistema', usage: 'Uso' },
     sectionDescriptions: {
       maintenance: 'Diagnóstico, backups, curador e dados de memória',
-      sessions: 'Pesquisar e gerenciar sessões',
       system: 'Status, logs e ações do sistema',
       usage: 'Tokens, custo e atividade de habilidades ao longo do tempo'
     },
@@ -1562,21 +1560,8 @@ export const pt = defineLocale({
       messaging: { title: 'Mensagens', detail: 'Configurar Telegram, Slack, Discord e mais' },
       artifacts: { title: 'Artefatos', detail: 'Ver os resultados gerados' }
     },
-    sectionEntries: {
-      sessions: { title: 'Painel de sessões', detail: 'Pesquisar, fixar e gerenciar sessões' },
-      system: { title: 'Painel do sistema', detail: 'Status do gateway, logs, reiniciar/atualizar' },
-      usage: { title: 'Painel de uso', detail: 'Tokens, custo e atividade de habilidades' }
-    },
-    providerNavigate: 'Navegar',
-    providerSessions: 'Sessões',
     refresh: 'Atualizar',
-    refreshing: 'Atualizando...',
     noResults: 'Nenhum resultado encontrado.',
-    pinSession: 'Fixar sessão',
-    unpinSession: 'Desafixar sessão',
-    exportSession: 'Exportar sessão',
-    deleteSession: 'Excluir sessão',
-    noSessions: 'Nenhuma sessão ainda.',
     gatewayRunning: 'Gateway de mensagens em execução',
     gatewayStopped: 'Gateway de mensagens parado',
     jettstuiActiveSessions: (version, count) => `JettsTUI ${version} · Sessões ativas ${count}`,
@@ -1608,7 +1593,6 @@ export const pt = defineLocale({
     quotaResets: when => `renova ${when}`,
     quotaRefresh: 'Atualizar',
     loadingUsage: 'Carregando uso...',
-    noUsage: period => `Nenhum uso nos últimos ${period} dias.`,
     retry: 'Tentar novamente',
     dailyTokens: 'Tokens por dia',
     input: 'entrada',
@@ -1619,8 +1603,6 @@ export const pt = defineLocale({
     topSkills: 'Habilidades mais usadas',
     noSkillActivity: 'Nenhuma atividade de habilidades ainda.',
     actions: count => `${count} ações`,
-    logFile: 'Arquivo de log',
-    logLevel: 'Nível',
     logSearchPlaceholder: 'Filtrar linhas do log...',
     maintenance: {
       debugShareConfirm: 'Isso envia seus logs e dados do sistema para um link público.',

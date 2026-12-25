@@ -1010,6 +1010,25 @@ export function useGatewayEventHandler(deps: GatewayEventDeps) {
         } else if (sessionId && payload?.kind === 'goal') {
           applyGoalStatusText(sessionId, coerceGatewayText(payload?.text))
         }
+      } else if (event.type === 'background.complete') {
+        // The answer to a `/background` prompt, in the chat that asked for it.
+        const text = coerceGatewayText(payload?.text).trim()
+
+        if (text && sessionId) {
+          flushQueuedDeltas(sessionId)
+          updateSessionState(sessionId, state => ({
+            ...state,
+            messages: [
+              ...state.messages,
+              {
+                id: `background-${payload?.task_id ?? Date.now()}`,
+                role: 'system',
+                parts: [textPart(`slash:/background\n${text}`)],
+                timestamp: Math.floor(Date.now() / 1000)
+              }
+            ]
+          }))
+        }
       } else if (event.type === 'review.summary') {
         // Self-improvement background review saved something to memory/skills
         // and emitted a persistent summary (Python formats it as

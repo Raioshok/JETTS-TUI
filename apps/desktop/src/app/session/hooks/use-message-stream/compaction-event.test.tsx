@@ -12,11 +12,13 @@ import { useMessageStream } from './index'
 
 const SID = 'session-1'
 const OTHER_SID = 'session-2'
+let sessionStates = new Map<string, ClientSessionState>()
 let handleEvent: ((event: RpcEvent) => void) | null = null
 
 function Harness() {
   const activeSessionIdRef = useRef<string | null>(SID)
   const sessionStateByRuntimeIdRef = useRef(new Map<string, ClientSessionState>())
+  sessionStates = sessionStateByRuntimeIdRef.current
   const queryClientRef = useRef(new QueryClient())
 
   const stream = useMessageStream({
@@ -88,5 +90,19 @@ describe('useMessageStream compaction lifecycle', () => {
     emit('status.update', { kind: 'compacted' })
 
     expect($compactingSessions.get()).toEqual({ [OTHER_SID]: true })
+  })
+})
+
+describe('background prompts', () => {
+  afterEach(cleanup)
+
+  it('shows the answer in the chat that asked', async () => {
+    handleEvent = null
+    await mountStream()
+    emit('background.complete', { task_id: 'bg_1', text: 'the answer' })
+
+    const last = sessionStates.get(SID)?.messages.at(-1)
+    expect(last?.role).toBe('system')
+    expect(JSON.stringify(last?.parts)).toContain('the answer')
   })
 })

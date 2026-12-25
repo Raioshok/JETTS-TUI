@@ -1443,7 +1443,6 @@ export const en: Translations = {
   commandCenter: {
     usageFailed: 'Could not load usage',
     statusFailed: 'Could not load the status',
-    deleteConfirm: title => `Delete “${title}”? This cannot be undone.`,
     updateConfirm: 'This installs the latest version and restarts the backend. Running sessions stop.',
     restartConfirm: 'Messaging disconnects for a moment while the gateway restarts.',
     close: 'Close command center',
@@ -1523,7 +1522,6 @@ export const en: Translations = {
     sections: { maintenance: 'Maintenance', sessions: 'Sessions', system: 'System', usage: 'Usage' },
     sectionDescriptions: {
       maintenance: 'Diagnostics, backups, curator, and memory data',
-      sessions: 'Search and manage sessions',
       system: 'Status, logs, and system actions',
       usage: 'Token, cost, and skill activity over time'
     },
@@ -1534,21 +1532,8 @@ export const en: Translations = {
       messaging: { title: 'Messaging', detail: 'Set up Telegram, Slack, Discord, and more' },
       artifacts: { title: 'Artifacts', detail: 'Browse generated outputs' }
     },
-    sectionEntries: {
-      sessions: { title: 'Sessions panel', detail: 'Search, pin, and manage sessions' },
-      system: { title: 'System panel', detail: 'Gateway status, logs, restart/update' },
-      usage: { title: 'Usage panel', detail: 'Token, cost, and skill activity' }
-    },
-    providerNavigate: 'Navigate',
-    providerSessions: 'Sessions',
     refresh: 'Refresh',
-    refreshing: 'Refreshing...',
     noResults: 'No matching results found.',
-    pinSession: 'Pin session',
-    unpinSession: 'Unpin session',
-    exportSession: 'Export session',
-    deleteSession: 'Delete session',
-    noSessions: 'No sessions yet.',
     gatewayRunning: 'Messaging gateway running',
     gatewayStopped: 'Messaging gateway stopped',
     jettstuiActiveSessions: (version, count) => `JettsTUI ${version} · Active sessions ${count}`,
@@ -1579,7 +1564,6 @@ export const en: Translations = {
     quotaResets: when => `resets ${when}`,
     quotaRefresh: 'Refresh',
     loadingUsage: 'Loading usage...',
-    noUsage: period => `No usage in the last ${period} days.`,
     retry: 'Retry',
     dailyTokens: 'Daily tokens',
     input: 'input',
@@ -1590,8 +1574,6 @@ export const en: Translations = {
     topSkills: 'Top skills',
     noSkillActivity: 'No skill activity yet.',
     actions: count => `${count} actions`,
-    logFile: 'Log file',
-    logLevel: 'Level',
     logSearchPlaceholder: 'Filter log lines...',
     maintenance: {
       debugShareConfirm: 'This uploads your logs and system details to a public paste link.',

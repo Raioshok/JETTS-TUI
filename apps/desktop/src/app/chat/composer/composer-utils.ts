@@ -69,6 +69,8 @@ export interface TriggerAcceptInput {
   freeTextArgStage: boolean
   key: string
   kind: TriggerState['kind']
+  /** The rows shown still answer an earlier query. */
+  loading: boolean
   query: string
 }
 
@@ -88,10 +90,17 @@ export function acceptsTriggerCompletion({
   freeTextArgStage,
   key,
   kind,
+  loading,
   query
 }: TriggerAcceptInput): boolean {
   if (key === 'Tab') {
     return true
+  }
+
+  // Until the new answer lands the rows still match an older query, so taking
+  // one would run a command the user did not type.
+  if (kind === '/' && loading && !activeExplicit) {
+    return false
   }
 
   if (key === 'Enter') {

@@ -20,7 +20,6 @@ import { BUILTIN_PAGES } from '../builtin-pages'
 import { ChatView } from '../chat'
 import { ChatWithDetails } from '../chat/session-details'
 import { ChatSidebar } from '../chat/sidebar'
-import { openSession } from '../open-session'
 import { TerminalPaneChrome } from '../right-sidebar/terminal/chrome'
 import {
   appViewForPath,
@@ -190,10 +189,7 @@ export const ChatRoutesSurface = memo(function ChatRoutesSurface({
       ))}
       <Route
         element={page(
-          <CommandCenterView
-            onDeleteSession={async sessionId => actions.onDeleteSession(sessionId)}
-            onOpenSession={sessionId => openSession(sessionId, navigate)}
-          />
+          <CommandCenterView />
         )}
         path={COMMAND_CENTER_ROUTE.slice(1)}
       />

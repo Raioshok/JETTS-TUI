@@ -48,6 +48,7 @@ describe('acceptsTriggerCompletion', () => {
       freeTextArgStage: false,
       key,
       kind: '/',
+      loading: false,
       query: 'personality alic',
       ...overrides
     })
@@ -56,6 +57,12 @@ describe('acceptsTriggerCompletion', () => {
     expect(press('Enter')).toBe(true)
     expect(press('Tab')).toBe(true)
     expect(press(' ')).toBe(true)
+  })
+
+  it('keeps the typed command while the rows still answer an earlier query', () => {
+    expect(press(' ', { loading: true, query: 'background' })).toBe(false)
+    expect(press('Enter', { loading: true, query: 'background' })).toBe(false)
+    expect(press('Enter', { activeExplicit: true, loading: true, query: 'background' })).toBe(true)
   })
 
   it('ignores keys that are neither navigation nor acceptance', () => {

@@ -1,3 +1,13 @@
+import {
+  BOARD_ROUTE,
+  BOTS_ROUTE,
+  COMMAND_CENTER_ROUTE,
+  CRON_ROUTE,
+  MESSAGING_ROUTE,
+  SETTINGS_ROUTE,
+  SKILLS_ROUTE
+} from '@/app/routes'
+
 export interface CommandsCatalogSection {
   name: string
   pairs: [string, string][]
@@ -33,6 +43,7 @@ export type DesktopActionId =
   | 'branch'
   | 'browser'
   | 'compress'
+  | 'fast'
   | 'handoff'
   | 'hatch'
   | 'help'
@@ -40,6 +51,7 @@ export type DesktopActionId =
   | 'new'
   | 'pet'
   | 'profile'
+  | 'reasoning'
   | 'skin'
   | 'title'
   | 'update'
@@ -79,6 +91,7 @@ export type DesktopCommandSurface =
       buildParams: (ctx: SlashCommandBuildCtx) => Record<string, unknown>
     }
   | { kind: 'exec' }
+  | { kind: 'open'; route: string }
   | { kind: 'unavailable'; reason: DesktopUnavailableReason }
 
 /**
@@ -121,6 +134,8 @@ export interface DesktopCommandSpec {
 }
 
 const exec = (): DesktopCommandSurface => ({ kind: 'exec' })
+/** The app has a page for this: go there instead of printing text into the chat. */
+const open = (route: string): DesktopCommandSurface => ({ kind: 'open', route })
 const action = (id: DesktopActionId): DesktopCommandSurface => ({ kind: 'action', action: id })
 const picker = (id: DesktopPickerId): DesktopCommandSurface => ({ kind: 'picker', picker: id })
 const unavailable = (reason: DesktopUnavailableReason): DesktopCommandSurface => ({ kind: 'unavailable', reason })
@@ -147,7 +162,7 @@ const rpc = (
  */
 const DESKTOP_COMMAND_SPECS: readonly DesktopCommandSpec[] = [
   // Local client actions
-  { name: '/new', description: 'Start a new desktop chat', aliases: ['/reset'], surface: action('new') },
+  { name: '/new', description: 'Start a new desktop chat', aliases: ['/reset', '/clear'], surface: action('new') },
   {
     name: '/branch',
     description: 'Branch the latest message into a new chat',
@@ -195,6 +210,23 @@ const DESKTOP_COMMAND_SPECS: readonly DesktopCommandSpec[] = [
     aliases: ['/upgrade'],
     surface: action('update')
   },
+
+  // Commands whose feature has its own page
+  { name: '/bot', description: 'Open your Bots', aliases: ['/bots'], surface: open(BOTS_ROUTE) },
+  { name: '/config', description: 'Open Settings', surface: open(SETTINGS_ROUTE) },
+  { name: '/cron', description: 'Open Scheduled jobs', surface: open(CRON_ROUTE) },
+  {
+    name: '/curator',
+    description: 'Open skill maintenance',
+    surface: open(`${COMMAND_CENTER_ROUTE}?section=maintenance`)
+  },
+  { name: '/insights', description: 'Open Usage', surface: open(`${COMMAND_CENTER_ROUTE}?section=usage`) },
+  { name: '/kanban', description: 'Open the Board', aliases: ['/board'], surface: open(BOARD_ROUTE) },
+  { name: '/logs', description: 'Open the logs', surface: open(`${COMMAND_CENTER_ROUTE}?section=system`) },
+  { name: '/platforms', description: 'Open Messaging', aliases: ['/gateway'], surface: open(MESSAGING_ROUTE) },
+  { name: '/plugins', description: 'Open plugin settings', surface: open(`${SETTINGS_ROUTE}?tab=plugins`) },
+  { name: '/skills', description: 'Browse, install and edit skills', surface: open(SKILLS_ROUTE) },
+  { name: '/toolsets', description: 'Open tool settings', surface: open(`${SKILLS_ROUTE}?tab=toolsets`) },
 
   // Overlay pickers
   { name: '/model', description: 'Switch the model for this session', surface: picker('model'), hidden: true },
@@ -266,7 +298,7 @@ const DESKTOP_COMMAND_SPECS: readonly DesktopCommandSpec[] = [
   },
   {
     name: '/agents',
-    description: 'Show active desktop sessions and running tasks',
+    description: 'Show working chats, background processes and subagents',
     aliases: ['/tasks'],
     surface: exec()
   },
@@ -288,7 +320,18 @@ const DESKTOP_COMMAND_SPECS: readonly DesktopCommandSpec[] = [
     surface: action('compress'),
     argumentMode: 'text'
   },
-  { name: '/debug', description: 'Create a debug report', surface: exec() },
+  {
+    name: '/debug',
+    description: 'Upload a debug report and get share links (/debug local only shows it)',
+    surface: exec(),
+    argumentMode: 'options'
+  },
+  {
+    name: '/fast',
+    description: 'Turn fast mode on or off for this chat [fast|normal]',
+    surface: action('fast'),
+    argumentMode: 'options'
+  },
   {
     name: '/goal',
     description: 'Manage the standing goal for this session',
@@ -320,8 +363,19 @@ const DESKTOP_COMMAND_SPECS: readonly DesktopCommandSpec[] = [
     surface: exec(),
     argumentMode: 'text'
   },
+  {
+    name: '/reasoning',
+    description: 'Show or set how hard the model thinks in this chat',
+    surface: action('reasoning'),
+    argumentMode: 'options'
+  },
   { name: '/retry', description: 'Retry the last user message', surface: exec() },
-  { name: '/rollback', description: 'List or restore filesystem checkpoints', surface: exec() },
+  {
+    name: '/rollback',
+    description: 'List, compare or restore file checkpoints',
+    surface: exec(),
+    argumentMode: 'text'
+  },
   {
     name: '/save',
     description: 'Save the current transcript to JSON',
@@ -338,7 +392,7 @@ const DESKTOP_COMMAND_SPECS: readonly DesktopCommandSpec[] = [
     surface: exec(),
     argumentMode: 'text'
   },
-  { name: '/stop', description: 'Stop running background processes', surface: exec() },
+  { name: '/stop', description: "Stop this chat's background processes and subagents", surface: exec() },
   {
     name: '/tools',
     description: 'List or toggle tools available to the agent',
@@ -358,24 +412,21 @@ const DESKTOP_COMMAND_SPECS: readonly DesktopCommandSpec[] = [
 // per reason beats 40 identical object literals.
 const NO_DESKTOP_SURFACE: Record<DesktopUnavailableReason, readonly string[]> = {
   terminal: [
+    '/battery',
     '/busy',
-    '/clear',
-    '/config',
+    '/compose',
     '/copy',
-    '/cron',
     '/density',
     '/details',
     '/exit',
+    '/focus',
     '/footer',
-    '/gateway',
     '/history',
     '/image',
     '/indicator',
-    '/logs',
     '/mouse',
     '/paste',
-    '/platforms',
-    '/plugins',
+    '/prompt',
     '/quit',
     '/redraw',
     '/reload',
@@ -386,12 +437,13 @@ const NO_DESKTOP_SURFACE: Record<DesktopUnavailableReason, readonly string[]> = 
     '/snap',
     '/snapshot',
     '/statusbar',
-    '/toolsets',
+    '/timestamps',
+    '/ts',
     '/verbose'
   ],
-  messaging: ['/approve', '/deny'],
-  settings: ['/skills', '/pets'],
-  advanced: ['/curator', '/fast', '/insights', '/kanban', '/reasoning', '/voice']
+  messaging: ['/approve', '/deny', '/platform', '/start', '/topic', '/whoami'],
+  settings: ['/pets'],
+  advanced: ['/voice']
 }
 
 const ALL_SPECS: readonly DesktopCommandSpec[] = [

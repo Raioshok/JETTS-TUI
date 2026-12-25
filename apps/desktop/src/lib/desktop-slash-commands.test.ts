@@ -42,9 +42,15 @@ describe('desktop slash command curation', () => {
     expect(isDesktopSlashSuggestion('/redraw')).toBe(false)
     expect(isDesktopSlashSuggestion('/approve')).toBe(false)
     expect(isDesktopSlashSuggestion('/model')).toBe(false)
-    expect(isDesktopSlashSuggestion('/skills')).toBe(false)
     expect(isDesktopSlashSuggestion('/voice')).toBe(false)
-    expect(isDesktopSlashSuggestion('/curator')).toBe(false)
+  })
+
+  it('opens the page a command belongs to instead of calling it terminal-only', () => {
+    for (const command of ['/cron', '/kanban', '/skills', '/config', '/logs', '/insights', '/gateway']) {
+      expect(isDesktopSlashCommand(command)).toBe(true)
+      expect(desktopSlashUnavailableMessage(command)).toBeNull()
+      expect(resolveDesktopCommand(command)?.surface.kind).toBe('open')
+    }
   })
 
   it('routes /compact to /compress (context compression), not the TUI display toggle', () => {
@@ -288,8 +294,8 @@ describe('desktop slash command curation', () => {
 
   it('explains known commands that desktop owns elsewhere', () => {
     expect(desktopSlashUnavailableMessage('/model sonnet')).toContain('model picker')
-    expect(desktopSlashUnavailableMessage('/skills')).toContain('desktop sidebar')
-    expect(desktopSlashUnavailableMessage('/clear')).toContain('terminal interface')
+    expect(desktopSlashUnavailableMessage('/pets')).toContain('desktop sidebar')
+    expect(desktopSlashUnavailableMessage('/battery')).toContain('terminal interface')
   })
 
   it('flags /model as a picker-owned command so the desktop opens the overlay', () => {
@@ -316,7 +322,7 @@ describe('desktop slash command curation', () => {
     expect(resolveDesktopCommand('/reset')?.surface).toEqual({ kind: 'action', action: 'new' })
     expect(resolveDesktopCommand('/resume')?.surface).toEqual({ kind: 'picker', picker: 'session' })
     expect(resolveDesktopCommand('/usage')?.surface).toEqual({ kind: 'exec' })
-    expect(resolveDesktopCommand('/clear')?.surface).toEqual({ kind: 'unavailable', reason: 'terminal' })
+    expect(resolveDesktopCommand('/clear')?.surface).toEqual({ kind: 'action', action: 'new' })
     // Skill / quick commands aren't in the registry.
     expect(resolveDesktopCommand('/gif-search')).toBeNull()
   })

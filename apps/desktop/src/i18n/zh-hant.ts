@@ -1382,7 +1382,6 @@ export const zhHant = defineLocale({
     maintenance: { debugShareConfirm: '這會把你的記錄和系統資訊上傳到一個公開連結。' },
     usageFailed: '無法載入使用量',
     statusFailed: '無法載入狀態',
-    deleteConfirm: title => `刪除「${title}」？此操作無法復原。`,
     updateConfirm: '將安裝最新版本並重新啟動後端，執行中的工作階段會停止。',
     restartConfirm: '閘道重新啟動期間，訊息平台會短暫中斷。',
     close: '關閉命令中心',
@@ -1459,7 +1458,6 @@ export const zhHant = defineLocale({
     archivedChats: '已封存聊天',
     sections: { sessions: '工作階段', system: '系統', usage: '使用量' },
     sectionDescriptions: {
-      sessions: '搜尋和管理工作階段',
       system: '狀態、記錄和系統動作',
       usage: '一段時間內的詞元、費用和技能活動'
     },
@@ -1470,21 +1468,8 @@ export const zhHant = defineLocale({
       messaging: { title: '訊息平台', detail: '設定 Telegram、Slack、Discord 等' },
       artifacts: { title: '成品', detail: '瀏覽產生的輸出' }
     },
-    sectionEntries: {
-      sessions: { title: '工作階段面板', detail: '搜尋、釘選和管理工作階段' },
-      system: { title: '系統面板', detail: '閘道狀態、記錄、重新啟動/更新' },
-      usage: { title: '使用量面板', detail: '詞元、費用和技能活動' }
-    },
-    providerNavigate: '導覽',
-    providerSessions: '工作階段',
     refresh: '重新整理',
-    refreshing: '重新整理中…',
     noResults: '找不到相符的結果。',
-    pinSession: '釘選工作階段',
-    unpinSession: '取消釘選',
-    exportSession: '匯出工作階段',
-    deleteSession: '刪除工作階段',
-    noSessions: '暫無工作階段。',
     gatewayRunning: '訊息閘道執行中',
     gatewayStopped: '訊息閘道已停止',
     jettstuiActiveSessions: (version, count) => `JettsTUI ${version} · 活躍工作階段 ${count}`,
@@ -1515,7 +1500,6 @@ export const zhHant = defineLocale({
     quotaResets: when => `${when} 重設`,
     quotaRefresh: '重新整理',
     loadingUsage: '正在載入使用量…',
-    noUsage: period => `最近 ${period} 天暫無使用量。`,
     retry: '重試',
     dailyTokens: '每日詞元',
     input: '輸入',

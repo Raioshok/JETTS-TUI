@@ -448,7 +448,34 @@ export function useSlashCommand(deps: SlashCommandDeps) {
       // One handler per `action` command. Adding a desktop-native command is a
       // registry row in desktop-slash-commands.ts plus an entry here — never a
       // new branch in a dispatch ladder.
+      // /reasoning and /fast: read or set the same per-chat value as the model menu.
+      const chatSetting = async (key: 'fast' | 'reasoning', ctx: SlashActionCtx): Promise<void> => {
+        const resolved = await withSlashOutput(ctx)
+
+        if (!resolved) {
+          return
+        }
+
+        const words = ctx.arg.trim().toLowerCase().split(/\s+/).filter(Boolean)
+        const value = words.find(word => !word.startsWith('--'))
+
+        try {
+          const result = await requestGateway<{ value?: string }>(value ? 'config.set' : 'config.get', {
+            key,
+            session_id: resolved.sessionId,
+            ...(value && { value }),
+            ...(words.includes('--global') && { scope: 'global' })
+          })
+
+          resolved.render(`${key}: ${result?.value ?? value ?? ''}`)
+        } catch (err) {
+          resolved.render(`error: ${err instanceof Error ? err.message : String(err)}`)
+        }
+      }
+
       const actionHandlers: Record<DesktopActionId, (ctx: SlashActionCtx) => Promise<void>> = {
+        fast: ctx => chatSetting('fast', ctx),
+        reasoning: ctx => chatSetting('reasoning', ctx),
         new: async () => {
           startFreshSessionDraft()
         },
@@ -996,6 +1023,11 @@ export function useSlashCommand(deps: SlashCommandDeps) {
 
             return
           }
+
+          case 'open':
+            navigateWorkspaceHash(surface.route)
+
+            return
 
           case 'picker':
             return openPicker(surface.picker, ctx)

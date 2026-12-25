@@ -66,6 +66,8 @@ export type GatewayEventPayload = {
   usage?: Partial<UsageStats>
   // agent.terminal.output — live chunk for a read-only agent terminal tab
   process_id?: string
+  /** background.complete: which `/background` prompt this answers. */
+  task_id?: string
   chunk?: string
   // clarify.request
   request_id?: string

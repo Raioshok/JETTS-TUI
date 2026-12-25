@@ -1436,7 +1436,6 @@ export const ja = defineLocale({
     maintenance: { debugShareConfirm: 'ログとシステム情報を公開リンクにアップロードします。' },
     usageFailed: '使用状況を読み込めませんでした',
     statusFailed: '状態を読み込めませんでした',
-    deleteConfirm: title => `「${title}」を削除しますか？元に戻せません。`,
     updateConfirm: '最新版をインストールしてバックエンドを再起動します。実行中のセッションは停止します。',
     restartConfirm: 'ゲートウェイの再起動中、メッセージングが一時的に切断されます。',
     close: 'コマンドセンターを閉じる',
@@ -1513,7 +1512,6 @@ export const ja = defineLocale({
     archivedChats: 'アーカイブ済みチャット',
     sections: { sessions: 'セッション', system: 'システム', usage: '使用状況' },
     sectionDescriptions: {
-      sessions: 'セッションの検索と管理',
       system: 'ステータス、ログ、システムアクション',
       usage: 'トークン、コスト、スキルの活動履歴'
     },
@@ -1524,21 +1522,8 @@ export const ja = defineLocale({
       messaging: { title: 'メッセージング', detail: 'Telegram、Slack、Discord などを設定' },
       artifacts: { title: 'アーティファクト', detail: '生成された出力を閲覧' }
     },
-    sectionEntries: {
-      sessions: { title: 'セッションパネル', detail: 'セッションの検索、ピン留め、管理' },
-      system: { title: 'システムパネル', detail: 'ゲートウェイのステータス、ログ、再起動/更新' },
-      usage: { title: '使用状況パネル', detail: 'トークン、コスト、スキルの活動' }
-    },
-    providerNavigate: 'ナビゲート',
-    providerSessions: 'セッション',
     refresh: '更新',
-    refreshing: '更新中...',
     noResults: '一致する結果が見つかりません。',
-    pinSession: 'セッションをピン留め',
-    unpinSession: 'セッションのピン留めを解除',
-    exportSession: 'セッションをエクスポート',
-    deleteSession: 'セッションを削除',
-    noSessions: 'セッションはまだありません。',
     gatewayRunning: 'メッセージングゲートウェイが実行中',
     gatewayStopped: 'メッセージングゲートウェイが停止中',
     jettstuiActiveSessions: (version, count) => `JettsTUI ${version} · アクティブセッション ${count}`,
@@ -1570,7 +1555,6 @@ export const ja = defineLocale({
     quotaResets: when => `${when} にリセット`,
     quotaRefresh: '更新',
     loadingUsage: '使用状況を読み込み中...',
-    noUsage: period => `過去 ${period} 日間に使用履歴がありません。`,
     retry: '再試行',
     dailyTokens: '日別トークン',
     input: '入力',

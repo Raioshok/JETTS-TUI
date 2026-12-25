@@ -1234,7 +1234,6 @@ export interface Translations extends WorkspacePageStrings {
   commandCenter: {
     usageFailed: string
     statusFailed: string
-    deleteConfirm: (title: string) => string
     updateConfirm: string
     restartConfirm: string
     close: string
@@ -1311,19 +1310,10 @@ export interface Translations extends WorkspacePageStrings {
     mcpServers: string
     archivedChats: string
     sections: Record<'maintenance' | 'sessions' | 'system' | 'usage', string>
-    sectionDescriptions: Record<'maintenance' | 'sessions' | 'system' | 'usage', string>
+    sectionDescriptions: Record<'maintenance' | 'system' | 'usage', string>
     nav: Record<'newChat' | 'settings' | 'skills' | 'messaging' | 'artifacts', { title: string; detail: string }>
-    sectionEntries: Record<'sessions' | 'system' | 'usage', { title: string; detail: string }>
-    providerNavigate: string
-    providerSessions: string
     refresh: string
-    refreshing: string
     noResults: string
-    pinSession: string
-    unpinSession: string
-    exportSession: string
-    deleteSession: string
-    noSessions: string
     gatewayRunning: string
     gatewayStopped: string
     jettstuiActiveSessions: (version: string, count: number) => string
@@ -1354,7 +1344,6 @@ export interface Translations extends WorkspacePageStrings {
     quotaResets: (when: string) => string
     quotaRefresh: string
     loadingUsage: string
-    noUsage: (period: number) => string
     retry: string
     dailyTokens: string
     input: string
@@ -1365,8 +1354,6 @@ export interface Translations extends WorkspacePageStrings {
     topSkills: string
     noSkillActivity: string
     actions: (count: string) => string
-    logFile: string
-    logLevel: string
     logSearchPlaceholder: string
     maintenance: {
       debugShareConfirm: string
