@@ -13625,6 +13625,26 @@ class WebhookCreate(BaseModel):
     secret: Optional[str] = None
 
 
+class WebhookUpdate(BaseModel):
+    """Fields left out keep their value. The name, URL and secret never change."""
+
+    description: Optional[str] = None
+    events: Optional[List[str]] = None
+    prompt: Optional[str] = None
+    skills: Optional[List[str]] = None
+    deliver: Optional[str] = None
+    deliver_only: Optional[bool] = None
+    deliver_chat_id: Optional[str] = None
+
+
+def _check_webhook_delivery(deliver: str, deliver_only: bool) -> None:
+    if deliver_only and deliver == "log":
+        raise HTTPException(
+            status_code=400,
+            detail="Direct delivery requires a real target (telegram, discord, …), not 'log'.",
+        )
+
+
 def _webhook_route_summary(name: str, route: Dict[str, Any], base_url: str) -> Dict[str, Any]:
     return {
         "name": name,
@@ -13632,6 +13652,7 @@ def _webhook_route_summary(name: str, route: Dict[str, Any], base_url: str) -> D
         "events": list(route.get("events") or []),
         "deliver": route.get("deliver", "log"),
         "deliver_only": bool(route.get("deliver_only")),
+        "deliver_chat_id": str((route.get("deliver_extra") or {}).get("chat_id") or ""),
         "prompt": route.get("prompt", ""),
         "script": route.get("script", ""),
         "skills": list(route.get("skills") or []),
@@ -13810,11 +13831,7 @@ async def create_webhook(body: WebhookCreate):
             detail="Invalid name. Use lowercase alphanumeric with hyphens/underscores.",
         )
 
-    if body.deliver_only and body.deliver == "log":
-        raise HTTPException(
-            status_code=400,
-            detail="Direct delivery requires a real target (telegram, discord, …), not 'log'.",
-        )
+    _check_webhook_delivery(body.deliver or "log", body.deliver_only)
 
     secret = body.secret or _secrets.token_urlsafe(32)
     route: Dict[str, Any] = {
@@ -13855,6 +13872,40 @@ async def delete_webhook(name: str):
     del subs[key]
     wh._save_subscriptions(subs)
     return {"ok": True}
+
+
+@app.put("/api/webhooks/{name}")
+async def update_webhook(name: str, body: WebhookUpdate):
+    """Change a subscription in place, so senders keep their URL and secret."""
+    import jettstui.webhook as wh
+
+    key = (name or "").strip().lower()
+    subs = wh._load_subscriptions()
+    if key not in subs:
+        raise HTTPException(status_code=404, detail=f"No subscription named '{key}'")
+
+    route = dict(subs[key])
+    changes = body.model_dump(exclude_none=True)
+    chat_id = changes.pop("deliver_chat_id", None)
+    for field in ("events", "skills"):
+        if field in changes:
+            changes[field] = [v.strip() for v in changes[field] if v.strip()]
+    route.update(changes)
+    _check_webhook_delivery(route.get("deliver") or "log", bool(route.get("deliver_only")))
+
+    if chat_id is not None:
+        extra = dict(route.get("deliver_extra") or {})
+        if chat_id.strip() != str(extra.get("chat_id") or ""):
+            # A topic id belongs to the chat it was set for.
+            for stale in ("chat_id", "thread_id", "message_thread_id"):
+                extra.pop(stale, None)
+            if chat_id.strip():
+                extra["chat_id"] = chat_id.strip()
+        route["deliver_extra"] = extra
+
+    subs[key] = route
+    wh._save_subscriptions(subs)
+    return _webhook_route_summary(key, route, wh._get_webhook_base_url())
 
 
 class WebhookEnabledToggle(BaseModel):

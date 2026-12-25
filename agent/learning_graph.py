@@ -15,6 +15,7 @@ Run as a module to print edge-density stats against real data:
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from dataclasses import dataclass, field
@@ -190,6 +191,10 @@ def density_stats(nodes: dict[str, SkillNode], edges: list[tuple[str, str]]) -> 
     }
 
 
+def memory_digest(chunk: str) -> str:
+    return hashlib.sha256(chunk.strip().encode("utf-8")).hexdigest()[:12]
+
+
 def _memory_cards() -> list[dict[str, Any]]:
     """Freeform memory as readable cards.
 
@@ -211,6 +216,9 @@ def _memory_cards() -> list[dict[str, Any]]:
             first = chunk.splitlines()[0].strip().lstrip("# ").strip()
             cards.append(
                 {
+                    # The digest lets an edit or delete find this entry after
+                    # others were added or removed and its position moved.
+                    "id": f"memory:{source}:{len(cards)}:{memory_digest(chunk)}",
                     "source": source,
                     "timestamp": file_ts + chunk_idx if file_ts is not None else None,
                     "title": (first[:80] + "…") if len(first) > 80 else first,
@@ -227,8 +235,8 @@ def _tokenize(text: str) -> set[str]:
 def _memory_skill_edges(memory_cards: list[dict[str, Any]], skills: list[SkillNode]) -> list[tuple[str, str]]:
     edges: list[tuple[str, str]] = []
     skill_meta = [(s, _tokenize(s.name), s.name.lower()) for s in skills]
-    for idx, card in enumerate(memory_cards):
-        mem_id = f"memory:{card['source']}:{idx}"
+    for card in memory_cards:
+        mem_id = card["id"]
         text = f"{card.get('title', '')}\n{card.get('body', '')}".lower()
         text_tokens = _tokenize(text)
         scored: list[tuple[int, str]] = []
@@ -290,10 +298,10 @@ def build_learning_graph() -> dict[str, Any]:
         }
         for n in learned_skills.values()
     ]
-    for i, card in enumerate(memory_cards):
+    for card in memory_cards:
         graph_nodes.append(
             {
-                "id": f"memory:{card['source']}:{i}",
+                "id": card["id"],
                 "label": card["title"],
                 "kind": "memory",
                 "memorySource": card["source"],

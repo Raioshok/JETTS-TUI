@@ -126,3 +126,17 @@ def test_memory_writes_match_memory_tool_format(home):
 
     assert entries == ["alpha rewritten", "beta note"]
     assert path.read_text(encoding="utf-8") == ENTRY_DELIMITER.join(entries)
+
+
+def test_ids_follow_their_memory_after_others_move(home):
+    from agent.learning_graph import build_learning_graph
+
+    ids = {n["label"]: n["id"] for n in build_learning_graph()["nodes"] if n["kind"] == "memory"}
+
+    # Two deletes from one graph: the second must not hit whatever moved up.
+    assert lm.delete_node(ids["alpha note"])["ok"]
+    assert lm.node_detail(ids["beta note"])["content"] == "beta note"
+    assert lm.node_detail(ids["user profile note"])["content"] == "user profile note"
+    # Already gone: refuse, and leave the rest alone.
+    assert not lm.delete_node(ids["alpha note"])["ok"]
+    assert (home / "memories" / "MEMORY.md").read_text(encoding="utf-8").strip() == "beta note"

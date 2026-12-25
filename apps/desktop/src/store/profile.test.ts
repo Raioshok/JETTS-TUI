@@ -117,6 +117,19 @@ describe('ensureGatewayProfile → $connection sync (#46651)', () => {
   })
 })
 
+describe('rapid profile switches', () => {
+  it('lands on the last profile picked, even when that is the one being left', async () => {
+    getConnection.mockResolvedValue(localConn())
+    $activeGatewayProfile.set('a')
+
+    await Promise.all([ensureGatewayProfile('b'), ensureGatewayProfile('a')])
+    expect($activeGatewayProfile.get()).toBe('a')
+
+    await Promise.all([ensureGatewayProfile('b'), ensureGatewayProfile('c'), ensureGatewayProfile('d')])
+    expect($activeGatewayProfile.get()).toBe('d')
+  })
+})
+
 describe('profile-scoped cache invalidation', () => {
   it('drops the memory graph cache when the active gateway profile changes', () => {
     $activeGatewayProfile.set('coder')

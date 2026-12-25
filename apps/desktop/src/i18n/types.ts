@@ -1495,6 +1495,13 @@ export interface Translations extends WorkspacePageStrings {
     fieldSkills: string
     fieldSkillsPlaceholder: string
     fieldDeliver: string
+    fieldChatId: string
+    fieldChatIdPlaceholder: string
+    edit: string
+    editMenu: string
+    editTitle: (name: string) => string
+    editHint: string
+    saved: (name: string) => string
     fieldDeliverOnly: string
     fieldPrompt: string
     fieldPromptPlaceholder: string
@@ -1518,6 +1525,8 @@ export interface Translations extends WorkspacePageStrings {
     allProfiles: string
     showAllProfiles: string
     switchToProfile: (name: string) => string
+    inUse: string
+    failedSwitch: (name: string) => string
     manageProfiles: string
     actions: string
     color: string

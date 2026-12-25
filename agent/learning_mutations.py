@@ -3,10 +3,11 @@
 The journey graph (``agent.learning_graph``) gives every node a stable id:
 
 - **skills** → the skill name (e.g. ``"debugging-jettstui-desktop"``)
-- **memories** → ``memory:<source>:<index>`` where ``source`` is ``memory``
+- **memories** → ``memory:<source>:<index>[:<digest>]`` where ``source`` is ``memory``
   (``MEMORY.md``) or ``profile`` (``USER.md``) and ``index`` is the node's
   position in the combined card list (``MEMORY.md`` cards first, then
-  ``USER.md``).
+  ``USER.md``). ``digest`` identifies the entry's text, so an id from a graph
+  drawn before other entries moved still hits the right one, or none.
 
 This module maps a node id back to its on-disk home and performs the mutation,
 shared by the CLI (``jettstui journey delete|edit``), the TUI ``/journey`` overlay
@@ -33,13 +34,13 @@ def _memories_dir() -> Path:
     return get_jettstui_home() / "memories"
 
 
-def _parse_memory_id(node_id: str) -> tuple[str, int]:
-    """``memory:<source>:<index>`` → (source, global_index)."""
-    parts = node_id.split(":", 2)
-    if len(parts) != 3 or parts[0] != "memory" or parts[1] not in _MEMORY_FILES:
+def _parse_memory_id(node_id: str) -> tuple[str, int, str]:
+    """``memory:<source>:<index>[:<digest>]`` → (source, global_index, digest or "")."""
+    parts = node_id.split(":")
+    if len(parts) not in (3, 4) or parts[0] != "memory" or parts[1] not in _MEMORY_FILES:
         raise ValueError(f"bad memory node id: {node_id!r}")
     try:
-        return parts[1], int(parts[2])
+        return parts[1], int(parts[2]), parts[3] if len(parts) == 4 else ""
     except ValueError as exc:
         raise ValueError(f"bad memory node id: {node_id!r}") from exc
 
@@ -62,7 +63,7 @@ def _memory_local_index(source: str, global_index: int) -> int:
     return global_index - sum(1 for c in cards if c.get("source") == "memory")
 
 
-def _locate_memory(source: str, gidx: int) -> tuple[Path, list[str], int]:
+def _locate_memory(source: str, gidx: int, digest: str = "") -> tuple[Path, list[str], int]:
     """Resolve a memory card to its file, all §-delimited entries, and local index.
 
     Entries come from ``MemoryStore._read_file`` — the same parser the memory
@@ -74,6 +75,14 @@ def _locate_memory(source: str, gidx: int) -> tuple[Path, list[str], int]:
     if not path.exists():
         raise ValueError(f"{path.name} not found")
     chunks = MemoryStore._read_file(path)
+    if digest:
+        from agent.learning_graph import memory_digest
+
+        # Entries with the same text are interchangeable, so any match is right.
+        for i, chunk in enumerate(chunks):
+            if memory_digest(chunk) == digest:
+                return path, chunks, i
+        raise ValueError("this memory was changed or removed since the graph was drawn — refresh the graph")
     local = _memory_local_index(source, gidx)
     if not 0 <= local < len(chunks):
         raise ValueError("memory node id is stale — refresh the graph")
@@ -94,8 +103,8 @@ def node_detail(node_id: str) -> dict[str, Any]:
 
 def _node_detail(node_id: str) -> dict[str, Any]:
     if parse_node_kind(node_id) == "memory":
-        source, gidx = _parse_memory_id(node_id)
-        _, chunks, local = _locate_memory(source, gidx)
+        source, gidx, digest = _parse_memory_id(node_id)
+        _, chunks, local = _locate_memory(source, gidx, digest)
         body = chunks[local].strip()
 
         return {"ok": True, "kind": "memory", "id": node_id, "label": body.splitlines()[0][:80], "content": body}
@@ -142,8 +151,8 @@ def _delete_skill(name: str) -> dict[str, Any]:
 
 
 def _delete_memory(node_id: str) -> dict[str, Any]:
-    source, gidx = _parse_memory_id(node_id)
-    path, chunks, local = _locate_memory(source, gidx)
+    source, gidx, digest = _parse_memory_id(node_id)
+    path, chunks, local = _locate_memory(source, gidx, digest)
 
     del chunks[local]
     _write_memory(path, chunks)
@@ -174,11 +183,11 @@ def _edit_skill(name: str, content: str) -> dict[str, Any]:
 
 
 def _edit_memory(node_id: str, content: str) -> dict[str, Any]:
-    source, gidx = _parse_memory_id(node_id)
+    source, gidx, digest = _parse_memory_id(node_id)
     body = content.strip()
     if not body:
         return {"ok": False, "message": "empty memory — use delete to remove it"}
-    path, chunks, local = _locate_memory(source, gidx)
+    path, chunks, local = _locate_memory(source, gidx, digest)
 
     chunks[local] = body
     _write_memory(path, chunks)

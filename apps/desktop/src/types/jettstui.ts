@@ -279,6 +279,7 @@ export interface MessagingPlatformTestResponse {
 export interface WebhookRoute {
   created_at: null | string
   deliver: string
+  deliver_chat_id?: string
   deliver_only: boolean
   description: string
   enabled: boolean
@@ -306,6 +307,9 @@ export interface WebhookCreatePayload {
   prompt?: string
   skills?: string[]
 }
+
+/** Omitted fields keep their value; the name, URL and secret never change. */
+export type WebhookUpdatePayload = Omit<WebhookCreatePayload, 'name'>
 
 // Create echoes the route summary plus the one-time secret.
 export interface WebhookCreateResponse extends WebhookRoute {
@@ -666,6 +670,8 @@ export interface StarmapCluster {
 
 /** Freeform memory rendered as a card — never a graph node. */
 export interface StarmapMemoryCard {
+  /** Matching node id; absent from older backends, whose ids are positional. */
+  id?: string
   source: 'memory' | 'profile'
   timestamp?: null | number
   title: string

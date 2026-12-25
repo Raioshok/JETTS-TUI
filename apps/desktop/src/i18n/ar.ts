@@ -1626,6 +1626,16 @@ export const ar = defineLocale({
     },
     platformIntro: {}
   },
+  webhooks: {
+    fieldChatId: 'معرّف المحادثة أو القناة',
+    fieldChatIdPlaceholder: 'فارغ = القناة الرئيسية',
+    edit: 'تعديل',
+    editMenu: 'تعديل…',
+    editTitle: name => `تعديل ${name}`,
+    editHint: 'يبقى الرابط والسر كما هما.',
+    saved: name => `تم الحفظ: "${name}"`
+  },
+
   profiles: {
     close: 'إغلاق',
     nameHint: 'اسم الملف الشخصي',
@@ -1636,6 +1646,8 @@ export const ar = defineLocale({
     allProfiles: 'كل الملفات الشخصية',
     showAllProfiles: 'إظهار كل الملفات الشخصية',
     switchToProfile: name => `التبديل إلى ${name}`,
+    inUse: 'قيد الاستخدام',
+    failedSwitch: name => `تعذّر التبديل إلى ${name}`,
     manageProfiles: 'إدارة الملفات الشخصية',
     actions: 'إجراءات',
     color: 'اللون',

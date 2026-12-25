@@ -1715,6 +1715,16 @@ export const ja = defineLocale({
     platformIntro: {}
   },
 
+  webhooks: {
+    fieldChatId: 'チャットまたはチャンネル ID',
+    fieldChatIdPlaceholder: '空欄 = ホームチャンネル',
+    edit: '編集',
+    editMenu: '編集…',
+    editTitle: name => `${name} を編集`,
+    editHint: 'URL とシークレットは変わりません。',
+    saved: name => `保存しました: "${name}"`
+  },
+
   profiles: {
     close: 'プロファイルを閉じる',
     nameHint: '小文字、数字、ハイフン、アンダースコア。文字または数字で始める必要があります。',
@@ -1726,6 +1736,8 @@ export const ja = defineLocale({
     allProfiles: 'すべてのプロファイル',
     showAllProfiles: 'すべてのプロファイルを表示',
     switchToProfile: name => `${name} に切り替え`,
+    inUse: '使用中',
+    failedSwitch: name => `${name} に切り替えられませんでした`,
     manageProfiles: 'プロファイルを管理…',
     actions: 'アクション',
 

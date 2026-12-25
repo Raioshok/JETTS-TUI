@@ -32,7 +32,15 @@ import { slug } from '@/lib/sanitize'
 import { normalize } from '@/lib/text'
 import { cn } from '@/lib/utils'
 import { notify, notifyError } from '@/store/notifications'
-import { $profileColors, $profiles, prepareProfileFollow, refreshProfiles } from '@/store/profile'
+import {
+  $activeGatewayProfile,
+  $profileColors,
+  $profiles,
+  normalizeProfileKey,
+  prepareProfileFollow,
+  refreshProfiles,
+  selectProfile
+} from '@/store/profile'
 
 import { useRefreshHotkey } from '../hooks/use-refresh-hotkey'
 import {
@@ -64,6 +72,7 @@ export function ProfilesView() {
   // that happened while the panel was open. `loaded` keeps the first-load
   // spinner until this panel's own refresh lands.
   const sharedProfiles = useStore($profiles)
+  const inUse = normalizeProfileKey(useStore($activeGatewayProfile))
   const [loaded, setLoaded] = useState(false)
   const [listError, setListError] = useState<null | string>(null)
   const profiles: null | ProfileInfo[] = loaded || sharedProfiles.length > 0 ? sharedProfiles : null
@@ -84,7 +93,9 @@ export function ProfilesView() {
           return current
         }
 
-        return list.find(p => p.is_default)?.name ?? list[0]?.name ?? null
+        const active = normalizeProfileKey($activeGatewayProfile.get())
+
+        return (list.find(p => p.name === active) ?? list.find(p => p.is_default) ?? list[0])?.name ?? null
       })
     } catch (err) {
       setListError(errorText(err, p.failedLoad))
@@ -217,8 +228,17 @@ export function ProfilesView() {
                 <ProfileRow
                   active={selected?.name === profile.name}
                   key={profile.name}
-                  menuItems={
-                    profile.is_default
+                  menuItems={[
+                    ...(profile.name === inUse
+                      ? []
+                      : [
+                          {
+                            icon: 'arrow-swap',
+                            label: p.switchToProfile(profile.name),
+                            onSelect: () => selectProfile(profile.name)
+                          }
+                        ]),
+                    ...(profile.is_default
                       ? []
                       : [
                           { icon: 'edit', label: p.renameMenu, onSelect: () => setPendingRename(profile) },
@@ -226,10 +246,10 @@ export function ProfilesView() {
                             icon: 'trash',
                             label: t.common.delete,
                             onSelect: () => setPendingDelete(profile),
-                            tone: 'danger'
+                            tone: 'danger' as const
                           }
-                        ]
-                  }
+                        ])
+                  ]}
                   onSelect={() => setSelectedName(profile.name)}
                   profile={profile}
                 />
@@ -238,7 +258,7 @@ export function ProfilesView() {
             </PanelList>
 
             {selected ? (
-              <ProfileDetail key={selected.name} profile={selected} />
+              <ProfileDetail inUse={selected.name === inUse} key={selected.name} profile={selected} />
             ) : (
               <PanelEmpty description={p.selectPrompt} icon="account" />
             )}
@@ -356,7 +376,7 @@ function ProfileGlyph({ color, isDefault, name }: { color: null | string; isDefa
   )
 }
 
-function ProfileDetail({ profile }: { profile: ProfileInfo }) {
+function ProfileDetail({ inUse, profile }: { inUse: boolean; profile: ProfileInfo }) {
   const { t } = useI18n()
   const p = t.profiles
 
@@ -366,8 +386,14 @@ function ProfileDetail({ profile }: { profile: ProfileInfo }) {
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-[0.95rem] font-semibold tracking-tight text-foreground">{profile.name}</h3>
-            {profile.is_default && <PanelPill tone="good">{p.defaultBadge}</PanelPill>}
+            {inUse && <PanelPill tone="good">{p.inUse}</PanelPill>}
+            {profile.is_default && <PanelPill tone="muted">{p.defaultBadge}</PanelPill>}
             {profile.has_env && <PanelPill tone="muted">.env</PanelPill>}
+            {!inUse && (
+              <Button className="ml-auto" onClick={() => selectProfile(profile.name)} size="sm">
+                {p.switchToProfile(profile.name)}
+              </Button>
+            )}
           </div>
           <p className="mt-1 truncate font-mono text-[0.66rem] text-muted-foreground/55" title={profile.path}>
             {profile.path}

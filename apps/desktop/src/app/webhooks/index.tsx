@@ -28,6 +28,7 @@ import {
   enableWebhooks,
   getWebhooks,
   setWebhookEnabled,
+  updateWebhook,
   type WebhookRoute,
   type WebhooksResponse
 } from '@/jettstui'
@@ -56,6 +57,14 @@ import {
 import { ListRow } from '../settings/primitives'
 
 const DELIVER_OPTIONS: readonly string[] = ['log', 'telegram', 'discord', 'slack', 'email', 'github_comment']
+
+const deliversToChat = (deliver: string) => deliver !== 'log' && deliver !== 'github_comment'
+
+const splitList = (value: string) =>
+  value
+    .split(',')
+    .map(item => item.trim())
+    .filter(Boolean)
 
 interface CreatedWebhook {
   secret: string
@@ -92,10 +101,13 @@ export function WebhooksView() {
   const [selectedName, setSelectedName] = useState<null | string>(null)
 
   const [createOpen, setCreateOpen] = useState(false)
+  // The subscription being edited; null while the form creates a new one.
+  const [editing, setEditing] = useState<null | string>(null)
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [events, setEvents] = useState('')
   const [deliver, setDeliver] = useState('log')
+  const [chatId, setChatId] = useState('')
   const [deliverOnly, setDeliverOnly] = useState(false)
   const [prompt, setPrompt] = useState('')
   const [skills, setSkills] = useState('')
@@ -190,9 +202,34 @@ export function WebhooksView() {
     setDescription('')
     setEvents('')
     setDeliver('log')
+    setChatId('')
     setDeliverOnly(false)
     setPrompt('')
     setSkills('')
+  }, [])
+
+  const openCreate = useCallback(() => {
+    // Keep a half-written new subscription, but never an edit's values.
+    if (editing) {
+      resetForm()
+    }
+
+    setEditing(null)
+    setCreated(null)
+    setCreateOpen(true)
+  }, [editing, resetForm])
+
+  const openEdit = useCallback((sub: WebhookRoute) => {
+    setDescription(sub.description)
+    setEvents(sub.events.join(', '))
+    setDeliver(sub.deliver)
+    setChatId(sub.deliver_chat_id ?? '')
+    setDeliverOnly(sub.deliver_only)
+    setPrompt(sub.prompt)
+    setSkills(sub.skills.join(', '))
+    setEditing(sub.name)
+    setCreated(null)
+    setCreateOpen(true)
   }, [])
 
   const closeCreate = useCallback(() => {
@@ -204,6 +241,34 @@ export function WebhooksView() {
     setCreated(null)
   }, [creating])
 
+  const handleSave = useCallback(async () => {
+    if (!editing) {
+      return
+    }
+
+    setCreating(true)
+
+    try {
+      // Cleared fields are sent too: an empty value here means "remove it".
+      await updateWebhook(editing, {
+        deliver,
+        deliver_chat_id: deliversToChat(deliver) ? chatId.trim() : '',
+        deliver_only: deliverOnly,
+        description: description.trim(),
+        events: splitList(events),
+        prompt: prompt.trim(),
+        skills: splitList(skills)
+      })
+      notify({ kind: 'success', message: w.saved(editing) })
+      setCreateOpen(false)
+      void reload(true)
+    } catch (err) {
+      notifyError(err, w.toggleFailed(editing))
+    } finally {
+      setCreating(false)
+    }
+  }, [chatId, deliver, deliverOnly, description, editing, events, prompt, reload, skills, w])
+
   const handleCreate = useCallback(async () => {
     if (!name.trim()) {
       notify({ kind: 'error', message: w.nameRequired })
@@ -214,18 +279,12 @@ export function WebhooksView() {
     setCreating(true)
 
     try {
-      const eventsList = events
-        .split(',')
-        .map(e => e.trim())
-        .filter(Boolean)
-
-      const skillsList = skills
-        .split(',')
-        .map(s => s.trim())
-        .filter(Boolean)
+      const eventsList = splitList(events)
+      const skillsList = splitList(skills)
 
       const res = await createWebhook({
         deliver,
+        deliver_chat_id: (deliversToChat(deliver) && chatId.trim()) || undefined,
         deliver_only: deliverOnly,
         description: description.trim() || undefined,
         events: eventsList.length ? eventsList : undefined,
@@ -243,7 +302,7 @@ export function WebhooksView() {
     } finally {
       setCreating(false)
     }
-  }, [deliver, deliverOnly, description, events, name, prompt, reload, resetForm, skills, w])
+  }, [chatId, deliver, deliverOnly, description, events, name, prompt, reload, resetForm, skills, w])
 
   const handleToggle = useCallback(
     async (subName: string, nextEnabled: boolean) => {
@@ -361,10 +420,7 @@ export function WebhooksView() {
             action={
               <Button
                 disabled={!enabled || enabling}
-                onClick={() => {
-                  setCreated(null)
-                  setCreateOpen(true)
-                }}
+                onClick={openCreate}
                 size="sm"
               >
                 <Plus />
@@ -391,6 +447,7 @@ export function WebhooksView() {
                   dotClassName={sub.enabled ? 'bg-emerald-500' : 'bg-muted-foreground/50'}
                   key={sub.name}
                   menuItems={[
+                    { icon: 'edit', label: w.editMenu, onSelect: () => openEdit(sub) },
                     {
                       icon: sub.enabled ? 'circle-slash' : 'check',
                       label: sub.enabled ? w.disableRow : w.enableRow,
@@ -405,24 +462,23 @@ export function WebhooksView() {
               {visible.length === 0 && <p className="px-2 py-4 text-center text-xs text-muted-foreground">{w.empty}</p>}
               <PanelAddButton
                 label={w.newSubscription}
-                onClick={() => {
-                  setCreated(null)
-                  setCreateOpen(true)
-                }}
+                onClick={openCreate}
               />
             </PanelList>
 
-            {selectedSub ? <WebhookDetail sub={selectedSub} /> : <PanelEmpty description={w.empty} icon="search" />}
+            {selectedSub ? <WebhookDetail onEdit={() => openEdit(selectedSub)} sub={selectedSub} /> : <PanelEmpty description={w.empty} icon="search" />}
           </PanelBody>
         </>
       )}
 
-      {/* Create subscription dialog */}
+      {/* Create / edit subscription dialog */}
       <Dialog onOpenChange={open => !open && closeCreate()} open={createOpen}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
-            <DialogTitle>{created ? w.createdTitle : w.newSubscription}</DialogTitle>
-            {created && <DialogDescription>{w.createdSecretHint}</DialogDescription>}
+            <DialogTitle>{created ? w.createdTitle : editing ? w.editTitle(editing) : w.newSubscription}</DialogTitle>
+            {(created || editing) && (
+              <DialogDescription>{created ? w.createdSecretHint : w.editHint}</DialogDescription>
+            )}
           </DialogHeader>
 
           {created ? (
@@ -440,19 +496,21 @@ export function WebhooksView() {
               className="grid gap-4"
               onSubmit={e => {
                 e.preventDefault()
-                void handleCreate()
+                void (editing ? handleSave() : handleCreate())
               }}
             >
-              <div className="grid items-start gap-4 sm:grid-cols-2">
-                <Field htmlFor="webhook-name" label={w.fieldName}>
-                  <Input
-                    autoFocus
-                    id="webhook-name"
-                    onChange={e => setName(e.target.value)}
-                    placeholder={w.fieldNamePlaceholder}
-                    value={name}
-                  />
-                </Field>
+              <div className={cn('grid items-start gap-4', !editing && 'sm:grid-cols-2')}>
+                {!editing && (
+                  <Field htmlFor="webhook-name" label={w.fieldName}>
+                    <Input
+                      autoFocus
+                      id="webhook-name"
+                      onChange={e => setName(e.target.value)}
+                      placeholder={w.fieldNamePlaceholder}
+                      value={name}
+                    />
+                  </Field>
+                )}
                 <Field htmlFor="webhook-description" label={w.fieldDescription}>
                   <Input
                     id="webhook-description"
@@ -499,7 +557,8 @@ export function WebhooksView() {
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {DELIVER_OPTIONS.map(opt => (
+                      {/* A target set from the CLI may not be in the list. */}
+                      {[...new Set([...DELIVER_OPTIONS, deliver])].map(opt => (
                         <SelectItem key={opt} value={opt}>
                           {w.deliverOptions[opt] ?? opt}
                         </SelectItem>
@@ -507,6 +566,16 @@ export function WebhooksView() {
                     </SelectContent>
                   </Select>
                 </Field>
+                {deliversToChat(deliver) && (
+                  <Field htmlFor="webhook-chat-id" label={w.fieldChatId}>
+                    <Input
+                      id="webhook-chat-id"
+                      onChange={e => setChatId(e.target.value)}
+                      placeholder={w.fieldChatIdPlaceholder}
+                      value={chatId}
+                    />
+                  </Field>
+                )}
                 <Field htmlFor="webhook-deliver-only" label={w.fieldDeliverOnly}>
                   <div className="flex h-9 items-center">
                     <Switch checked={deliverOnly} id="webhook-deliver-only" onCheckedChange={setDeliverOnly} />
@@ -516,7 +585,7 @@ export function WebhooksView() {
 
               <DialogFooter>
                 <Button disabled={creating} size="sm" type="submit">
-                  {creating ? w.creating : w.create}
+                  {editing ? t.common.save : creating ? w.creating : w.create}
                 </Button>
               </DialogFooter>
             </form>
@@ -547,7 +616,7 @@ export function WebhooksView() {
   )
 }
 
-function WebhookDetail({ sub }: { sub: WebhookRoute }) {
+function WebhookDetail({ onEdit, sub }: { onEdit: () => void; sub: WebhookRoute }) {
   const { t } = useI18n()
   const w = t.webhooks
 
@@ -557,11 +626,15 @@ function WebhookDetail({ sub }: { sub: WebhookRoute }) {
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <h3 className="text-[0.95rem] font-semibold tracking-tight text-foreground">{sub.name}</h3>
           {sub.deliver_only && <PanelPill tone="warn">{w.deliverOnly}</PanelPill>}
+          <Button className="ml-auto" onClick={onEdit} size="sm" variant="outline">
+            {w.edit}
+          </Button>
         </div>
 
         <PanelMeta
           rows={[
             { label: w.fieldDeliver, value: w.deliverOptions[sub.deliver] ?? sub.deliver },
+            ...(sub.deliver_chat_id ? [{ label: w.fieldChatId, value: sub.deliver_chat_id }] : []),
             {
               label: w.fieldEvents,
               value:

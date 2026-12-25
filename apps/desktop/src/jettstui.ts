@@ -74,7 +74,9 @@ import type {
   WebhookCreatePayload,
   WebhookCreateResponse,
   WebhookEnableResponse,
-  WebhooksResponse
+  WebhookRoute,
+  WebhooksResponse,
+  WebhookUpdatePayload
 } from '@/types/jettstui'
 
 // Desktop startup fires a burst of read-only data calls (config, profiles,
@@ -229,7 +231,8 @@ export type {
   WebhookCreateResponse,
   WebhookEnableResponse,
   WebhookRoute,
-  WebhooksResponse
+  WebhooksResponse,
+  WebhookUpdatePayload
 } from '@/types/jettstui'
 
 export class JettsTUIGateway extends JsonRpcGatewayClient {
@@ -1362,6 +1365,15 @@ export function createWebhook(body: WebhookCreatePayload): Promise<WebhookCreate
     ...profileScoped(),
     path: '/api/webhooks',
     method: 'POST',
+    body
+  })
+}
+
+export function updateWebhook(name: string, body: WebhookUpdatePayload): Promise<WebhookRoute> {
+  return window.jettstuiDesktop.api<WebhookRoute>({
+    ...profileScoped(),
+    path: `/api/webhooks/${encodeURIComponent(name)}`,
+    method: 'PUT',
     body
   })
 }

@@ -1644,6 +1644,16 @@ export const zhHant = defineLocale({
     platformIntro: {}
   },
 
+  webhooks: {
+    fieldChatId: '聊天或頻道 ID',
+    fieldChatIdPlaceholder: '留空 = 主頻道',
+    edit: '編輯',
+    editMenu: '編輯…',
+    editTitle: name => `編輯 ${name}`,
+    editHint: 'URL 和密鑰保持不變。',
+    saved: name => `已儲存：「${name}」`
+  },
+
   profiles: {
     close: '關閉設定檔',
     nameHint: '小寫字母、數字、連字號和底線。必須以字母或數字開頭。',
@@ -1655,6 +1665,8 @@ export const zhHant = defineLocale({
     allProfiles: '全部設定檔',
     showAllProfiles: '顯示全部設定檔',
     switchToProfile: name => `切換至 ${name}`,
+    inUse: '使用中',
+    failedSwitch: name => `無法切換至 ${name}`,
     manageProfiles: '管理設定檔…',
     actions: '動作',
     color: '顏色…',

@@ -29,6 +29,7 @@ interface NodeContextMenuProps {
 interface EditState {
   content: string
   id: string
+  kind: NodeMenuTarget['kind']
   label: string
 }
 
@@ -72,10 +73,17 @@ export function NodeContextMenu({ onClose, onNodeRemoved, target }: NodeContextM
         return
       }
 
-      setEditing({ content: detail.content, id: target.id, label: target.label })
+      setEditing({ content: detail.content, id: target.id, kind: target.kind, label: target.label })
       onClose()
     } catch (e) {
-      setError(errorText(e))
+      if (editEpoch.current !== epoch) {
+        return
+      }
+
+      // Usually a node that changed on disk since the graph was drawn.
+      notifyError(e, target.label)
+      onClose()
+      void loadStarmapGraph(true)
     } finally {
       setLoading(false)
     }
@@ -150,7 +158,7 @@ export function NodeContextMenu({ onClose, onNodeRemoved, target }: NodeContextM
           <div className="h-80">
             {editing && (
               <CodeEditor
-                filePath={noun === 'skill' ? 'SKILL.md' : 'memory.md'}
+                filePath={editing.kind === 'skill' ? 'SKILL.md' : 'memory.md'}
                 framed
                 initialValue={editing.content}
                 key={editing.id}

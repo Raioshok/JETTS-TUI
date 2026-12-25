@@ -993,6 +993,35 @@ class TestWebhookToggleEndpoint:
             "/api/webhooks/nope/enabled", json={"enabled": True}
         ).status_code == 404
 
+    def test_edit_keeps_secret_state_and_other_settings(self):
+        import jettstui.webhook as wh
+
+        self.client.post(
+            "/api/webhooks",
+            json={"name": "hook1", "deliver": "telegram", "deliver_chat_id": "1", "script": "f.py"},
+        )
+        self.client.put("/api/webhooks/hook1/enabled", json={"enabled": False})
+        subs = wh._load_subscriptions()
+        subs["hook1"]["deliver_extra"].update(thread_id="7", repo="a/b")
+        wh._save_subscriptions(subs)
+        before = subs["hook1"]
+
+        r = self.client.put(
+            "/api/webhooks/hook1", json={"prompt": "new", "events": ["push", " "], "deliver_chat_id": "2"}
+        )
+        assert r.status_code == 200
+        assert r.json()["deliver_chat_id"] == "2" and "secret" not in r.json()
+        after = wh._load_subscriptions()["hook1"]
+        assert after == {
+            **before, "prompt": "new", "events": ["push"], "deliver_extra": {"chat_id": "2", "repo": "a/b"},
+        }
+
+        # Rejected edits change nothing.
+        bad = self.client.put("/api/webhooks/hook1", json={"deliver": "log", "deliver_only": True})
+        assert bad.status_code == 400
+        assert wh._load_subscriptions()["hook1"] == after
+        assert self.client.put("/api/webhooks/nope", json={}).status_code == 404
+
 
 
 class TestAdminEndpointsAuthGate:
