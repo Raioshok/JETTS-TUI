@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import { Button } from '@/components/ui/button'
 import { useI18n } from '@/i18n'
@@ -22,6 +22,13 @@ interface BotAccount extends BotSite {
   strict: boolean
 }
 
+interface AccountsStatus {
+  accounts: BotAccount[]
+  /** The site the open window is for; null when it is for something else. */
+  window_account: null | string
+  window_open: boolean
+}
+
 interface BotAccountsProps {
   bot: JettsBot
   onChanged: () => void
@@ -42,12 +49,25 @@ export function BotAccounts({ bot, onChanged, onTask, profile }: BotAccountsProp
 
   const status = useQuery({
     queryKey: ['bot-accounts', profile, bot.id, picked.join()],
-    queryFn: () => requestGateway<{ accounts: BotAccount[]; window_open: boolean }>('bots.accounts', scope),
+    queryFn: () => requestGateway<AccountsStatus>('bots.accounts', scope),
     placeholderData: previous => previous,
     // The user signs in outside this window; notice when they close it.
     refetchInterval: query => (query.state.data?.window_open ? 2000 : false),
     staleTime: 0
   })
+
+  const windowAccount = status.data?.window_account ?? null
+  const windowOpen = status.data?.window_open ?? false
+  // The site whose window is or was open, so its outcome can be told once that closes.
+  const [signingIn, setSigningIn] = useState<null | string>(null)
+
+  useEffect(() => {
+    if (windowOpen) {
+      setSigningIn(windowAccount)
+    }
+  }, [windowAccount, windowOpen])
+
+  const finished = windowOpen ? undefined : status.data?.accounts.find(account => account.id === signingIn)
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['bot-accounts', profile, bot.id] })
 
@@ -63,6 +83,12 @@ export function BotAccounts({ bot, onChanged, onTask, profile }: BotAccountsProp
     onSettled: refresh
   })
 
+  const done = useMutation({
+    mutationFn: () => requestGateway<AccountsStatus>('bots.close_browser', scope),
+    onError: error => notifyError(error, a.closeFailed),
+    onSettled: refresh
+  })
+
   const remove = (account: BotAccount) =>
     askConfirm({
       confirmLabel: t.common.remove,
@@ -74,10 +100,20 @@ export function BotAccounts({ bot, onChanged, onTask, profile }: BotAccountsProp
   return (
     <div className="grid gap-4">
       <p className="max-w-prose text-sm leading-6 text-(--ui-text-secondary)">{a.hint(bot.name)}</p>
-      {status.data?.window_open && (
-        <p className="rounded-md bg-(--ui-bg-tertiary) px-3 py-2 text-sm text-(--ui-text-primary)" role="status">
-          {a.windowOpen}
-        </p>
+      {(windowOpen || finished) && (
+        <div className="flex items-center gap-3 rounded-md bg-(--ui-bg-tertiary) px-3 py-2">
+          <p className="min-w-0 flex-1 text-sm text-(--ui-text-primary)" role="status">
+            {windowOpen
+              ? a.windowOpen(status.data?.accounts.find(account => account.id === windowAccount)?.name ?? null)
+              : finished &&
+                (finished.signed_in ? a.worked : finished.signed_in === false ? a.notYet : a.cantTell)(finished.name)}
+          </p>
+          {windowOpen && (
+            <Button disabled={done.isPending} onClick={() => done.mutate()} size="sm">
+              {a.done}
+            </Button>
+          )}
+        </div>
       )}
       {status.error && <p className="text-xs text-destructive">{errorText(status.error)}</p>}
       {picked.length > 0 && (
@@ -89,7 +125,12 @@ export function BotAccounts({ bot, onChanged, onTask, profile }: BotAccountsProp
                 <span className="text-sm">{account.name}</span>
                 <span className="text-xs leading-5 text-(--ui-text-tertiary)">
                   {[
-                    account.signed_in ? a.signedIn : account.signed_in === false ? a.signedOut : a.unknown,
+                    // Chrome locks its sign-ins while the window is open, so unknown says nothing then.
+                    account.signed_in
+                      ? a.signedIn
+                      : account.signed_in === false
+                        ? a.signedOut
+                        : !windowOpen && a.unknown,
                     account.api && a.apiReady,
                     account.strict && a.strict
                   ]
@@ -109,13 +150,13 @@ export function BotAccounts({ bot, onChanged, onTask, profile }: BotAccountsProp
                   </Button>
                 )}
                 <Button
-                  aria-label={`${account.signed_in === false ? a.signIn : a.open} ${account.name}`}
+                  aria-label={`${account.signed_in ? a.open : a.signIn} ${account.name}`}
                   disabled={open.isPending}
                   onClick={() => open.mutate(account.id)}
                   size="sm"
-                  variant={account.signed_in === false ? 'secondary' : 'ghost'}
+                  variant={account.signed_in ? 'ghost' : 'secondary'}
                 >
-                  {account.signed_in === false ? a.signIn : a.open}
+                  {account.signed_in ? a.open : a.signIn}
                 </Button>
                 <Button
                   aria-label={`${t.common.remove} ${account.name}`}

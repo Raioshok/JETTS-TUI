@@ -56,7 +56,7 @@ test('a YouTube Bot browses in view and asks before it posts', async () => {
   await page.getByRole('button', { name: 'Add accounts' }).click()
   await page.getByRole('textbox', { name: 'Another website' }).fill('https://www.news.example.com/feed')
   await page.getByRole('button', { name: 'Add', exact: true }).click()
-  await expect(page.getByRole('button', { name: 'Open news.example.com' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Sign in news.example.com' })).toBeVisible()
   await page.screenshot({ path: test.info().outputPath('accounts.png') })
 
   const task = page.getByRole('textbox', { name: /^Give YouTube manager a task/ })

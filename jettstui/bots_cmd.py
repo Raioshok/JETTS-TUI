@@ -93,9 +93,18 @@ def bots_command(args: argparse.Namespace) -> int:
             print(f"Updated {bot['name']}: tools={bot.get('tools') or 'all'}, ask before={bot.get('ask_before') or 'nothing extra'}")
             return 0
         if action == "sign-in":
-            from agent.bot_accounts import open_browser
+            import time
 
-            print(f"Opened {open_browser(args.bot, args.account)} in the bot's browser. Sign in, then close the window.")
+            from agent.bot_accounts import accounts_status, clean_accounts, open_browser
+
+            open_browser(args.bot, args.account)
+            print("The bot's browser is open on the login page. Sign in, wait for the site to load, then close the window.")
+            while (status := accounts_status(args.bot))["window_open"]:
+                time.sleep(1)
+            account = (clean_accounts(args.account) or [""])[0]
+            signed_in = next((a["signed_in"] for a in status["accounts"] if a["id"] == account), None)
+            print({True: "Signed in.", False: "Not signed in yet; run this again.",
+                   None: "Window closed. This site gives no sign of a login, so try a small task."}[signed_in])
             return 0
         if action == "computer":
             if args.clear or args.vm:

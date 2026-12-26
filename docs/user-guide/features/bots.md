@@ -57,8 +57,9 @@ Changes apply from the Bot's next conversation.
 Every Bot has its own browser (`~/.jettstui/bots/<id>/browser`), signed in only where you
 sign it in. On the Bots page open **Accounts**, pick the sites the Bot works with
 (YouTube, Instagram, X, LinkedIn, Patreon, Netflix, or any other address) and click
-**Sign in**. An ordinary Chrome window opens on your screen; sign in there and close it.
-The Bot can't use its browser while that window is open.
+**Sign in**. An ordinary Chrome window opens on the site's login page. Sign in there, wait
+until the site shows your own profile, then click **Done** (or close the window). The page
+then says whether the sign-in worked. The Bot can't use its browser while the window is open.
 
 ```bash
 jettstui bot create "Channel" --role "Run my YouTube channel." --accounts youtube

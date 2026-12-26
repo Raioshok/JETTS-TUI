@@ -65,10 +65,20 @@ const en = {
       signedIn: 'Signed in',
       signedOut: 'Not signed in',
       strict: 'Restricts automated browsing, so keep the work light',
-      unknown: 'Open it to check the sign-in',
+      unknown: 'No way to tell if it is signed in',
       website: 'Another website',
       websitePlaceholder: 'Another website, like example.com',
-      windowOpen: 'Its browser is open on your screen. Sign in there, then close that window so the Bot can use it.'
+      cantTell: (site: string) =>
+        `The window is closed. ${site} gives no sign of a login, so check it with a small task.`,
+      closeFailed: 'Could not close the window',
+      done: 'Done',
+      notYet: (site: string) =>
+        `${site} is not signed in yet. Click Sign in again and wait until the site shows your own profile.`,
+      windowOpen: (site: null | string) =>
+        site
+          ? `Sign in to ${site} in the window that just opened. When you see the site with your own profile, come back and click Done.`
+          : 'Its browser is open on your screen. Click Done when you are finished so the Bot can use it.',
+      worked: (site: string) => `${site} is signed in. The Bot can use it now.`
     },
     addNote: 'Add note',
     addRoutine: 'Add routine',
@@ -357,10 +367,20 @@ const pt: WorkspacePageStrings = {
       signedIn: 'Conectado',
       signedOut: 'Não conectado',
       strict: 'Restringe navegação automática, então use com moderação',
-      unknown: 'Abra para conferir o login',
+      unknown: 'Não dá para saber se está conectado',
       website: 'Outro site',
       websitePlaceholder: 'Outro site, como exemplo.com',
-      windowOpen: 'O navegador dele está aberto na sua tela. Entre na conta ali e feche a janela para o Bot poder usar.'
+      cantTell: (site: string) =>
+        `A janela foi fechada. ${site} não indica se há login, então confira com uma tarefa pequena.`,
+      closeFailed: 'Não foi possível fechar a janela',
+      done: 'Pronto',
+      notYet: (site: string) =>
+        `${site} ainda não está conectado. Clique em Entrar de novo e espere o site mostrar o seu perfil.`,
+      windowOpen: (site: null | string) =>
+        site
+          ? `Entre no ${site} na janela que acabou de abrir. Quando o site mostrar o seu perfil, volte aqui e clique em Pronto.`
+          : 'O navegador dele está aberto na sua tela. Clique em Pronto ao terminar para o Bot poder usar.',
+      worked: (site: string) => `${site} está conectado. O Bot já pode usar.`
     },
     addNote: 'Adicionar nota',
     addRoutine: 'Adicionar rotina',
@@ -648,10 +668,20 @@ const ja: WorkspacePageStrings = {
       signedIn: 'ログイン済み',
       signedOut: '未ログイン',
       strict: '自動操作を制限しているサイトなので、控えめに使ってください',
-      unknown: '開いてログイン状態を確認してください',
+      unknown: 'ログイン状態を確認できません',
       website: 'ほかのサイト',
       websitePlaceholder: 'ほかのサイト（例: example.com）',
-      windowOpen: 'ボットのブラウザが画面に開いています。ログインしてからウィンドウを閉じると、ボットが使えるようになります。'
+      cantTell: (site: string) =>
+        `ウィンドウを閉じました。${site} はログイン状態を確認できないため、小さなタスクで試してください。`,
+      closeFailed: 'ウィンドウを閉じられませんでした',
+      done: '完了',
+      notYet: (site: string) =>
+        `${site} はまだログインしていません。もう一度「ログイン」を押し、自分のプロフィールが表示されるまで待ってください。`,
+      windowOpen: (site: null | string) =>
+        site
+          ? `開いたウィンドウで ${site} にログインしてください。自分のプロフィールが表示されたら、ここに戻って「完了」を押します。`
+          : 'ボットのブラウザが画面に開いています。終わったら「完了」を押すと、ボットが使えるようになります。',
+      worked: (site: string) => `${site} にログインしました。ボットが使えます。`
     },
     addNote: 'メモを追加',
     addRoutine: 'ルーティンを追加',
@@ -933,10 +963,20 @@ const zh: WorkspacePageStrings = {
       signedIn: '已登录',
       signedOut: '未登录',
       strict: '该网站限制自动浏览，请适度使用',
-      unknown: '打开网站以确认登录状态',
+      unknown: '无法判断是否已登录',
       website: '其他网站',
       websitePlaceholder: '其他网站，例如 example.com',
-      windowOpen: '它的浏览器已在你的屏幕上打开。请在那里登录，然后关闭窗口，Bot 才能使用。'
+      cantTell: (site: string) =>
+        `窗口已关闭。${site} 无法显示登录状态，请用一个小任务确认。`,
+      closeFailed: '无法关闭窗口',
+      done: '完成',
+      notYet: (site: string) =>
+        `${site} 还没有登录。请再次点击“登录”，等网站显示你的个人资料。`,
+      windowOpen: (site: null | string) =>
+        site
+          ? `请在刚打开的窗口中登录 ${site}。看到自己的个人资料后，回到这里点击“完成”。`
+          : '它的浏览器已在你的屏幕上打开。用完后点击“完成”，Bot 才能使用。',
+      worked: (site: string) => `${site} 已登录，Bot 现在可以使用。`
     },
     addNote: '添加笔记',
     addRoutine: '添加例行任务',
@@ -1217,10 +1257,20 @@ const zhHant: WorkspacePageStrings = {
       signedIn: '已登入',
       signedOut: '未登入',
       strict: '該網站限制自動瀏覽，請適度使用',
-      unknown: '開啟網站以確認登入狀態',
+      unknown: '無法判斷是否已登入',
       website: '其他網站',
       websitePlaceholder: '其他網站，例如 example.com',
-      windowOpen: '它的瀏覽器已在你的螢幕上開啟。請在那裡登入，然後關閉視窗，Bot 才能使用。'
+      cantTell: (site: string) =>
+        `視窗已關閉。${site} 無法顯示登入狀態，請用一個小任務確認。`,
+      closeFailed: '無法關閉視窗',
+      done: '完成',
+      notYet: (site: string) =>
+        `${site} 還沒有登入。請再次點擊「登入」，等網站顯示你的個人資料。`,
+      windowOpen: (site: null | string) =>
+        site
+          ? `請在剛開啟的視窗中登入 ${site}。看到自己的個人資料後，回到這裡點擊「完成」。`
+          : '它的瀏覽器已在你的螢幕上開啟。用完後點擊「完成」，Bot 才能使用。',
+      worked: (site: string) => `${site} 已登入，Bot 現在可以使用。`
     },
     addNote: '新增筆記',
     addRoutine: '新增例行任務',
@@ -1501,10 +1551,20 @@ const ar: WorkspacePageStrings = {
       signedIn: 'تم تسجيل الدخول',
       signedOut: 'لم يتم تسجيل الدخول',
       strict: 'يقيّد التصفح الآلي، فاجعل العمل خفيفًا',
-      unknown: 'افتحه للتحقق من تسجيل الدخول',
+      unknown: 'لا يمكن معرفة حالة تسجيل الدخول',
       website: 'موقع آخر',
       websitePlaceholder: 'موقع آخر، مثل example.com',
-      windowOpen: 'متصفحه مفتوح على شاشتك. سجّل الدخول هناك ثم أغلق النافذة ليتمكن البوت من استخدامه.'
+      cantTell: (site: string) =>
+        `أُغلقت النافذة. لا يوضح ${site} حالة تسجيل الدخول، فتحقق بمهمة صغيرة.`,
+      closeFailed: 'تعذر إغلاق النافذة',
+      done: 'تم',
+      notYet: (site: string) =>
+        `لم يتم تسجيل الدخول إلى ${site} بعد. اضغط تسجيل الدخول مجددًا وانتظر حتى يظهر ملفك الشخصي.`,
+      windowOpen: (site: null | string) =>
+        site
+          ? `سجّل الدخول إلى ${site} في النافذة التي فُتحت الآن. عندما يظهر ملفك الشخصي، عد إلى هنا واضغط تم.`
+          : 'متصفحه مفتوح على شاشتك. اضغط تم عند الانتهاء ليتمكن البوت من استخدامه.',
+      worked: (site: string) => `تم تسجيل الدخول إلى ${site}. يمكن للبوت استخدامه الآن.`
     },
     addNote: 'إضافة ملاحظة',
     addRoutine: 'إضافة مهمة دورية',

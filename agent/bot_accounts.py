@@ -17,6 +17,7 @@ import logging
 import os
 import re
 import shutil
+import signal
 import sqlite3
 import subprocess
 import sys
@@ -62,6 +63,28 @@ SITES: Dict[str, Site] = {
     "spotify": Site("Spotify", "https://open.spotify.com", "sp_dc"),
     "netflix": Site("Netflix", "https://www.netflix.com"),
     "amazon": Site("Amazon", "https://www.amazon.com", "at-main"),
+}
+
+# Where signing in starts. YouTube has its own login on top of Google's, so its page leads back there.
+LOGIN_PAGES = {
+    "youtube": "https://accounts.google.com/ServiceLogin?service=youtube&continue=https%3A%2F%2Fwww.youtube.com%2Fsignin%3Faction_handle_signin%3Dtrue%26next%3D%252F",
+    "x": "https://x.com/i/flow/login",
+    "instagram": "https://www.instagram.com/accounts/login/",
+    "tiktok": "https://www.tiktok.com/login",
+    "facebook": "https://www.facebook.com/login",
+    "threads": "https://www.threads.com/login",
+    "linkedin": "https://www.linkedin.com/login",
+    "reddit": "https://www.reddit.com/login/",
+    "mastodon": "https://mastodon.social/auth/sign_in",
+    "pinterest": "https://www.pinterest.com/login/",
+    "twitch": "https://www.twitch.tv/login",
+    "patreon": "https://www.patreon.com/login",
+    "substack": "https://substack.com/sign-in",
+    "medium": "https://medium.com/m/signin",
+    "devto": "https://dev.to/enter",
+    "spotify": "https://accounts.spotify.com/login",
+    "netflix": "https://www.netflix.com/login",
+    "amazon": "https://www.amazon.com/gp/sign-in.html",
 }
 
 _HOST_RE = re.compile(r"^(?=.{4,253}$)([a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$")
@@ -145,12 +168,16 @@ def _split_shared_profile(shared: Path) -> None:
         logger.warning("could not hand the shared Bot browser to each Bot: %s", exc)
 
 
+def _user_window(profile: Path) -> Dict[str, Any]:
+    return json.loads((profile / "user-window.json").read_text(encoding="utf-8"))
+
+
 def user_window_open(profile: Path) -> bool:
     """True while the window the user signs in with is open on this profile."""
     try:
         import psutil
 
-        pid = int(json.loads((profile / "user-window.json").read_text(encoding="utf-8"))["pid"])
+        pid = int(_user_window(profile)["pid"])
         return any(str(profile) in arg for arg in psutil.Process(pid).cmdline())
     except Exception:
         return False
@@ -163,7 +190,11 @@ def open_browser(slug: str, account: str = "", url: str = "") -> str:
 
     if bots.get_bot(slug) is None:
         raise ValueError(f"no bot named {slug!r}")
-    address = url or site_for((clean_accounts(account) or [""])[0]).url
+    profile = browser_profile(slug)
+    account = "" if url else (clean_accounts(account) or [""])[0]
+    address = url or site_for(account).url
+    if account in LOGIN_PAGES and not _signed_in(profile, account):
+        address = LOGIN_PAGES[account]
     parts = urlsplit(address)
     if parts.scheme not in ("http", "https") or not parts.hostname:
         raise ValueError("that address can't be opened")
@@ -173,7 +204,6 @@ def open_browser(slug: str, account: str = "", url: str = "") -> str:
     if not executable or "headless" in Path(executable).name.replace("_", "-"):
         raise ValueError("no Chrome, Edge or Chromium found to open")
 
-    profile = browser_profile(slug)
     profile.mkdir(parents=True, exist_ok=True)
     already = user_window_open(profile)
     if not already:
@@ -191,9 +221,28 @@ def open_browser(slug: str, account: str = "", url: str = "") -> str:
         stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
         **({} if os.name == "nt" else {"start_new_session": True}),
     )
-    if not already:  # a second launch only hands its tab to the window that is open
-        (profile / "user-window.json").write_text(json.dumps({"pid": proc.pid}), encoding="utf-8")
+    # A second launch only hands its tab to the window that is open.
+    pid = _user_window(profile)["pid"] if already else proc.pid
+    (profile / "user-window.json").write_text(json.dumps({"pid": pid, "account": account}), encoding="utf-8")
     return address
+
+
+def close_browser(slug: str) -> None:
+    """Close the user's window the way they would, so Chrome saves the sign-in."""
+    profile = browser_profile(slug)
+    if not user_window_open(profile):
+        return
+    pid = int(_user_window(profile)["pid"])
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/PID", str(pid)], capture_output=True, timeout=10,
+                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    else:
+        os.kill(pid, signal.SIGTERM)
+    deadline = time.monotonic() + 10
+    while user_window_open(profile):
+        if time.monotonic() > deadline:
+            raise ValueError("the window did not close; close it yourself")
+        time.sleep(0.2)
 
 
 def forget_browser(slug: str) -> None:
@@ -253,7 +302,9 @@ def accounts_status(slug: str) -> Dict[str, Any]:
         site = site_for(account)
         rows.append({"id": account, "name": site.name, "url": site.url, "strict": site.strict, "skill": site.skill or None,
                      "api": _api_connected(site), "signed_in": _signed_in(profile, account)})
-    return {"accounts": rows, "window_open": user_window_open(profile)}
+    window_open = user_window_open(profile)
+    return {"accounts": rows, "window_open": window_open,
+            "window_account": (_user_window(profile).get("account") or None) if window_open else None}
 
 
 def site_catalog() -> List[Dict[str, str]]:

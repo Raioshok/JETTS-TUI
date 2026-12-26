@@ -205,6 +205,7 @@ _LONG_HANDLERS = frozenset(
         # These wait on a browser: starting or closing one, or a screenshot.
         "bots.accounts",
         "bots.browser",
+        "bots.close_browser",
         "bots.open_browser",
         "bots.remove",
         "cli.exec",
@@ -14676,6 +14677,20 @@ def _(rid, params: dict) -> dict:
     except (ValueError, OSError) as e:
         return _err(rid, 5040, str(e))
     return _ok(rid, {"url": url})
+
+
+@method("bots.close_browser")
+@_profile_scoped
+def _(rid, params: dict) -> dict:
+    """Close the window the user signed in with, keeping the sign-in."""
+    from agent.bot_accounts import accounts_status, close_browser
+
+    try:
+        bot_id = str(params.get("id") or "")
+        close_browser(bot_id)
+        return _ok(rid, accounts_status(bot_id))
+    except (ValueError, OSError) as e:
+        return _err(rid, 5040, str(e))
 
 
 @method("bots.browser")

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
+import sys
 import time
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -188,3 +189,20 @@ def test_smart_approval_never_answers_for_a_public_post(monkeypatch):
             result = approval.check_all_command_guards(command, "local", approval_callback=lambda *a, **k: asked.append(a) or "deny")
             assert asked and not result["approved"]
         judge.assert_not_called()
+
+
+def test_sign_in_opens_the_login_page_until_signed_in(tmp_path):
+    from urllib.parse import urlsplit
+
+    assert set(bot_accounts.LOGIN_PAGES) <= set(bot_accounts.SITES)
+    assert all(urlsplit(page).scheme == "https" for page in bot_accounts.LOGIN_PAGES.values())
+    bots.create_bot("Tube", "Run my channel", accounts=["youtube"])
+    with patch("subprocess.Popen") as popen, \
+         patch("tools.browser_native.find_browser_executable", return_value="chrome"), \
+         patch.object(sys, "platform", "win32"):
+        popen.return_value.pid = 4_000_000
+        assert bot_accounts.open_browser("tube", "youtube") == bot_accounts.LOGIN_PAGES["youtube"]
+        assert bot_accounts.open_browser("tube", "news.example.com") == "https://news.example.com"
+        with patch.object(bot_accounts, "_signed_in", return_value=True):
+            assert bot_accounts.open_browser("tube", "youtube") == bot_accounts.SITES["youtube"].url
+    bot_accounts.close_browser("tube")  # nothing open: nothing to do
