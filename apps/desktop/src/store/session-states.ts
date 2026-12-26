@@ -282,22 +282,15 @@ export const $attentionSessionIds = computed(
  *  session tiles and route (page) tiles. */
 export type SplitDir = 'bottom' | 'left' | 'right' | 'top'
 
-/** Where a tile lands on adoption: an edge split, or `center` = stack into
- *  the anchor's zone as a tab (a drop on the zone's tab strip). */
-export type TileDock = 'center' | SplitDir
-
 export interface SessionTile {
   /** Stored session id — the durable identity (runtime ids are ephemeral). */
   storedSessionId: string
-  /** Dock against `anchor` on adoption (default right; center = stack). */
-  dir?: TileDock
+  /** Edge of `anchor` the tile docks on when adopted (default right). */
+  dir?: SplitDir
   /** Pane to dock against (a drop's target zone) — default the workspace.
    *  Persisted so a restart re-docks in place; a stale id falls back to the
    *  workspace (findGroupOfPane misses → the move is skipped). */
   anchor?: string
-  /** Center docks: stack BEFORE this pane id (`null`/omitted = append) — the
-   *  strip divider's slot. Persisted, like `anchor`; a stale id appends. */
-  before?: null | string
   /** Live runtime id once the tile's resume has bound one. */
   runtimeId?: string
   /** Resume failed terminally (shown in the tile; retryable). */
@@ -314,14 +307,12 @@ const TILES_KEY = 'jettstui.desktop.sessionTiles.v2'
 const LEGACY_TILES_KEY = 'jettstui.desktop.sessionTiles.v1'
 const TILE_PANE_PREFIX = 'session-tile:'
 
-/** Persisted placement — `dir` + strip slot (`before`) + dock `anchor` so a
- *  restart / profile swap re-adopts tiles in the same order, not all stacked
- *  right of workspace. */
-type StoredTile = Pick<SessionTile, 'anchor' | 'before' | 'dir' | 'storedSessionId'>
+/** Persisted placement: `dir` + dock `anchor`, so a restart / profile swap
+ *  re-adopts tiles where they were. */
+type StoredTile = Pick<SessionTile, 'anchor' | 'dir' | 'storedSessionId'>
 
 const toStored = (t: SessionTile): StoredTile => ({
   anchor: t.anchor,
-  before: t.before,
   dir: t.dir,
   storedSessionId: t.storedSessionId
 })
@@ -330,12 +321,14 @@ function parseTileList(value: unknown): StoredTile[] {
   return Array.isArray(value)
     ? value
         .filter((t): t is SessionTile => Boolean(t && typeof (t as SessionTile).storedSessionId === 'string'))
+        // Older versions stacked chats as tabs (`center`). There is no tab row
+        // to reach those from now, so they go back to being sidebar rows.
+        .filter(t => (t.dir as string) !== 'center')
         .map(t => {
           const raw = t as SessionTile
 
           return {
             anchor: typeof raw.anchor === 'string' ? raw.anchor : undefined,
-            before: typeof raw.before === 'string' || raw.before === null ? raw.before : undefined,
             dir: raw.dir,
             storedSessionId: raw.storedSessionId
           }
@@ -518,22 +511,15 @@ function syncTileStripOrder() {
   }
 }
 
-/** Open a tile for a stored session, or MOVE an existing one to the new dock
- *  (`dir`; `center` = stack into the anchor's zone, `before` = strip slot). The
- *  move path is what lets a tile's own TAB be dragged like a sidebar row — drop
- *  it on a zone/edge/strip and the tile goes there (drop-on-a-composer links
+/** Open a tile beside a chat, or MOVE an existing one to the new dock (`dir`).
+ *  The move path is what lets a tile's own TAB be dragged like a sidebar row —
+ *  drop it on a zone edge and the tile goes there (drop-on-a-composer links
  *  instead, handled by the drag resolver). The session LOADED IN MAIN never
  *  opens as a tile (same transcript twice, fighting one runtime — silly).
  *
- *  An unanchored open (⌘T, ⌘⇧T on a tile that predates anchors) docks into the
- *  FOCUSED chat zone — the same zone ⌘1…⌘9 and ⌘W act on — so a new tab lands
- *  in the strip the user is looking at, not always main's. */
-export function openSessionTile(
-  storedSessionId: string,
-  dir: TileDock = 'right',
-  anchor?: string,
-  before?: null | string
-) {
+ *  An unanchored open docks beside the FOCUSED chat zone — the same zone ⌘1…⌘9
+ *  and ⌘W act on — so it lands next to the chat the user is looking at. */
+export function openSessionTile(storedSessionId: string, dir: SplitDir = 'right', anchor?: string) {
   const tiles = $sessionTiles.get()
 
   if (storedSessionId === $selectedStoredSessionId.get()) {
@@ -543,9 +529,7 @@ export function openSessionTile(
   const dock = anchor ?? focusedSessionTabAnchor() ?? undefined
 
   if (!tiles.some(t => t.storedSessionId === storedSessionId)) {
-    saveTiles([...tiles, { anchor: dock, before, dir, storedSessionId }])
-    // Adoption is async via the registry — order sync runs after the move path
-    // below; a brand-new tile's strip slot is already in `before`.
+    saveTiles([...tiles, { anchor: dock, dir, storedSessionId }])
 
     return
   }
@@ -556,8 +540,8 @@ export function openSessionTile(
   const target = tree ? findGroupOfPane(tree, dock ?? 'workspace')?.id : null
 
   if (target) {
-    moveTreePane(`${TILE_PANE_PREFIX}${storedSessionId}`, { before: before ?? null, groupId: target, pos: dir })
-    patchSessionTile(storedSessionId, { anchor: dock, before: before ?? undefined, dir })
+    moveTreePane(`${TILE_PANE_PREFIX}${storedSessionId}`, { groupId: target, pos: dir })
+    patchSessionTile(storedSessionId, { anchor: dock, dir })
     syncTileStripOrder()
   }
 }
@@ -646,7 +630,7 @@ export function closeSessionTile(storedSessionId: string) {
   const tile = $sessionTiles.get().find(t => t.storedSessionId === storedSessionId)
 
   if (tile) {
-    closedStack().push({ anchor: tile.anchor, before: tile.before, dir: tile.dir, storedSessionId })
+    closedStack().push({ anchor: tile.anchor, dir: tile.dir, storedSessionId })
   }
 
   saveTiles($sessionTiles.get().filter(t => t.storedSessionId !== storedSessionId))
@@ -692,7 +676,7 @@ export function reopenLastClosedTile(): void {
     }
 
     if (!$sessionTiles.get().some(t => t.storedSessionId === storedSessionId)) {
-      openSessionTile(storedSessionId, tile.dir, tile.anchor, tile.before)
+      openSessionTile(storedSessionId, tile.dir, tile.anchor)
 
       return
     }

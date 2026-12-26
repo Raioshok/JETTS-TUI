@@ -17,7 +17,6 @@ import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } 
 import { DecodeText } from '@/components/ui/decode-text'
 import { DROP_SHEET_BLUR_CLASS, DROP_SHEET_CLASS } from '@/components/ui/drop-affordance'
 import { PANE_TAB_STRIP_LINE_LEFT, PANE_TAB_STRIP_LINE_RIGHT, PaneTab, PaneTabLabel } from '@/components/ui/pane-tab'
-import { Tip } from '@/components/ui/tooltip'
 import { ContribBoundary } from '@/contrib/react/boundary'
 import { useContributions } from '@/contrib/react/use-contributions'
 import { useI18n } from '@/i18n'
@@ -33,7 +32,6 @@ import {
   $hiddenTreePanes,
   $layoutTree,
   $narrowViewport,
-  $newSessionTabAction,
   $treeDragging,
   activateTreePane,
   closeTreePane,
@@ -42,7 +40,6 @@ import {
   isCollapsePane,
   isSessionStripPane,
   moveTreePane,
-  noteActiveTreeGroup,
   restoreTreePane,
   SESSION_TILE_DRAG,
   setTreeGroupHeaderHidden,
@@ -51,7 +48,7 @@ import {
 } from '../store'
 
 import { type DoubleTapContext, startPaneDrag } from './drag-session'
-import { forceLoneHeaderForPanes } from './lone-header'
+import { forceLoneHeaderForPanes, zoneStripTabs } from './lone-header'
 import { useActiveTabVisible } from './tab-strip-scroll'
 import { paneChrome } from './track-model'
 
@@ -169,7 +166,6 @@ export function TreeGroup({
 
   const hiddenPanes = useStore($hiddenTreePanes)
   const narrow = useStore($narrowViewport)
-  const newSessionTabAction = useStore($newSessionTabAction)
 
   const paneFor = (id: string) => panes.find(p => p.id === id)
 
@@ -183,6 +179,7 @@ export function TreeGroup({
 
   const shown = node.panes.filter(paneShown)
   const activeId = shown.includes(node.active) ? node.active : (shown[0] ?? node.active)
+  const tabs = zoneStripTabs(shown, activeId, isSessionStripPane)
   const active = paneFor(activeId)
   const isEmpty = node.panes.length === 0
 
@@ -229,7 +226,14 @@ export function TreeGroup({
 
   // A full-page view (headerVeto) suppresses the strip while it's the active
   // pane — a page is not a tab-able surface; the bar returns with the chat.
-  const headerHidden = paneChrome(active).headerVeto || (node.headerHidden ?? (shown.length <= 1 && !forceLoneHeader))
+  // The main zone showing only a chat has no strip either: the titlebar already
+  // names it.
+  const mainChatOnly = tabs.length === 1 && shown.includes('workspace')
+  // A chat beside the main one: its strip reads as a plain title, not a tab.
+  const loneChat = tabs.length === 1 && isSessionStripPane(tabs[0])
+
+  const headerHidden =
+    paneChrome(active).headerVeto || mainChatOnly || (node.headerHidden ?? (tabs.length <= 1 && !forceLoneHeader))
 
   // A group collapses ALONG its parent split's axis. In a row that means the
   // WIDTH collapses — a full-width horizontal header would strand a tall
@@ -239,13 +243,11 @@ export function TreeGroup({
   const verticalCollapse = Boolean(node.minimized) && parentAxis === 'row' && !isEmpty
   const headerVisible = !isEmpty && !verticalCollapse && (Boolean(node.minimized) || !headerHidden)
 
-  // Keep the activated tab — and, on the last one, the trailing "+" — inside
-  // the strip's scroll window. Opening a tab past the right edge otherwise
-  // left both the new tab and the button that made it out of view.
+  // Keep the activated tab inside the strip's scroll window.
   useActiveTabVisible(tabsRef, activeId, {
     enabled: headerVisible,
-    last: shown[shown.length - 1] === activeId,
-    tabCount: shown.length
+    last: tabs[tabs.length - 1] === activeId,
+    tabCount: tabs.length
   })
 
   // Drag handles preventDefault pointerdown (no native dblclick), so the
@@ -383,7 +385,7 @@ export function TreeGroup({
               className="flex min-h-0 flex-col overflow-y-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
               role="tablist"
             >
-              {shown.map(paneId => {
+              {tabs.map(paneId => {
                 const closeable = !paneChrome(paneFor(paneId)).uncloseable
                 const title = paneFor(paneId)?.title ?? paneId
 
@@ -420,7 +422,10 @@ export function TreeGroup({
             // header reads as one piece of chrome with the titlebar above it.
             // No bottom rule — the active tab's primary underline is the only seam.
             // data-zone-tabstrip: a drop over here STACKS (drag-session reads it).
-            className="group/pane-header relative flex h-[1.625rem] shrink-0 select-none bg-(--ui-sidebar-surface-background) [-webkit-app-region:no-drag] [--pane-tab-active-bg:var(--ui-sidebar-surface-background)]"
+            className={cn(
+              'group/pane-header relative flex h-[1.625rem] shrink-0 select-none [-webkit-app-region:no-drag] [--pane-tab-active-bg:var(--ui-sidebar-surface-background)]',
+              !loneChat && 'bg-(--ui-sidebar-surface-background)'
+            )}
             data-zone-tabstrip={node.id}
             onContextMenu={e => {
               setMenuPane(
@@ -448,7 +453,7 @@ export function TreeGroup({
               ref={tabsRef}
               role="tablist"
             >
-              {shown.map(paneId => {
+              {tabs.map(paneId => {
                 const isActive = paneId === activeId && !node.minimized
                 const chrome = paneChrome(paneFor(paneId))
                 const closeable = !chrome.uncloseable
@@ -458,6 +463,7 @@ export function TreeGroup({
                   <PaneTab
                     active={isActive}
                     aria-selected={isActive}
+                    className={loneChat ? 'border-transparent bg-transparent shadow-none' : undefined}
                     data-tree-tab={paneId}
                     key={paneId}
                     onClose={closeable ? () => closeTab(paneId) : undefined}
@@ -502,7 +508,7 @@ export function TreeGroup({
                     style={{ cursor: 'grab' }}
                   >
                     {chrome.tabLead ? (
-                      <span className="ml-2 -mr-1 flex shrink-0 items-center">{chrome.tabLead()}</span>
+                      <span className="ml-1 flex shrink-0 items-center">{chrome.tabLead()}</span>
                     ) : null}
                     <PaneTabLabel>{title}</PaneTabLabel>
                   </PaneTab>
@@ -512,34 +518,6 @@ export function TreeGroup({
                 // tile tab); the wrapper needs the key since it's the root.
                 return <Fragment key={paneId}>{chrome.tabWrap ? chrome.tabWrap(tab) : tab}</Fragment>
               })}
-
-              {/* Plain "+" after the last tab of a CHAT strip (the workspace
-                  zone, or any zone holding session tabs) — always shown, no
-                  tab/button chrome, just the glyph. Creates a new session tab
-                  (mirrors ⌘T) via the app-registered action; the pointerdown
-                  focuses this zone first, so the tab lands in THIS strip.
-                  Hidden when unwired or the zone is minimized. */}
-              {shown.some(isSessionStripPane) && newSessionTabAction && !node.minimized && (
-                <Tip label={t.zones.newSessionTab}>
-                  <button
-                    aria-label={t.zones.newSessionTab}
-                    className="grid size-6 shrink-0 place-items-center self-center bg-transparent text-(--ui-text-quaternary) transition-colors hover:text-foreground [-webkit-app-region:no-drag]"
-                    onClick={() => newSessionTabAction()}
-                    onPointerDown={e => {
-                      e.stopPropagation()
-                      // The action docks into the FOCUSED chat zone; clicking a
-                      // background strip's "+" must make THAT zone the focused
-                      // one first, or the tab opens in whichever zone was last
-                      // clicked. (pointerdown's own focus tracking would land
-                      // after the click handler reads the anchor.)
-                      noteActiveTreeGroup(node.id)
-                    }}
-                    type="button"
-                  >
-                    <Codicon name="add" size="0.8125rem" />
-                  </button>
-                </Tip>
-              )}
             </div>
             {minimizable && (
               <button

@@ -12,7 +12,7 @@ import type { ReactElement, ReactNode, PointerEvent as ReactPointerEvent } from 
 import type { DoubleTapContext } from '@/components/pane-shell/tree/renderer/drag-session'
 import { registerPaneCloser, removeTreePane, treePanesWithPrefix } from '@/components/pane-shell/tree/store'
 import { registry } from '@/contrib/registry'
-import type { TileDock } from '@/store/session-states'
+import type { SplitDir } from '@/store/session-states'
 
 export interface PaneMirror<T> {
   /** Reactive source list. */
@@ -24,11 +24,9 @@ export interface PaneMirror<T> {
   /** Pane-id namespace — the id is `${prefix}:${key}`. */
   prefix: string
   /** Dock on adoption (default right; `center` = stack into anchor's zone). */
-  dir?: (tile: T) => TileDock | undefined
+  dir?: (tile: T) => SplitDir | undefined
   /** Pane to dock against (default `workspace`) — a drop's target zone. */
   anchor?: (tile: T) => string | undefined
-  /** Center docks: the strip slot (stack before this pane id). */
-  before?: (tile: T) => null | string | undefined
   minWidth: string
   title: (key: string) => string
   /** Custom lead NODE for the tile's tab (rendered before the label). A live,
@@ -77,7 +75,6 @@ export function paneMirror<T>(cfg: PaneMirror<T>): () => void {
         data: {
           tabLead: cfg.tabLead ? () => cfg.tabLead!(key) : undefined,
           dock: {
-            before: cfg.before?.(tile),
             pane: cfg.anchor?.(tile) ?? 'workspace',
             pos: cfg.dir?.(tile) ?? 'right'
           },

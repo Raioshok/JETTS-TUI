@@ -173,14 +173,14 @@ export function SidebarSessionRow({
         )}
         <SidebarRowBody
           className={cn('z-0 group-hover:pr-12', branchStem && 'pl-3.5')}
-          // Middle-click = open in a new tab (browser muscle memory). Swallow
+          // Middle-click = open beside the current chat. Swallow
           // the mousedown so Chromium doesn't enter autoscroll mode.
           onAuxClick={event => {
             if (event.button === 1) {
               event.preventDefault()
               event.stopPropagation()
               triggerHaptic('selection')
-              openSession(session.id, () => undefined, 'tab')
+              openSession(session.id, () => undefined, 'split')
             }
           }}
           onClick={event => {
@@ -196,12 +196,12 @@ export function SidebarSessionRow({
               return
             }
 
-            // ⌘/⌃-click → open in a new tab (stack into main).
+            // ⌘/⌃-click → open beside the current chat.
             if (mod) {
               event.preventDefault()
               event.stopPropagation()
               triggerHaptic('selection')
-              openSession(session.id, () => undefined, 'tab')
+              openSession(session.id, () => undefined, 'split')
 
               return
             }

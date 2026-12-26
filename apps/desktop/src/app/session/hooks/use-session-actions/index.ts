@@ -65,7 +65,7 @@ import {
   openSessionTile,
   patchSessionTile,
   publishSessionState,
-  type TileDock
+  type SplitDir
 } from '@/store/session-states'
 import { broadcastSessionsChanged } from '@/store/session-sync'
 import { isWatchWindow } from '@/store/windows'
@@ -469,24 +469,13 @@ export function useSessionActions({
   )
 
   /** Create a fresh session and open it as a tile — leaves the primary chat alone.
-   *  Used by the New session row's "Open in split" menu and the tab-strip "+".
-   *
-   *  `listed` (default true) controls sidebar visibility. A brand-new backend
-   *  session is IN-MEMORY only until its first turn persists a row, so
-   *  `listSessions(min_messages=1)` already hides an unused one — the sidebar
-   *  pollution comes solely from the optimistic upsert here. The tab-strip "+"
-   *  passes `listed: false` so an unused new tab never clutters the session
-   *  list (Cursor-style draft tab); it surfaces on the next refresh once the
-   *  first message persists a turn. "Open in split" keeps the listed behavior. */
+   *  Used by the New session row's "Open in split" menu. */
   const openNewSessionTile = useCallback(
-    async (dir: TileDock = 'right', options?: { cwd?: null | string; listed?: boolean }) => {
-      const listed = options?.listed ?? true
-
+    async (dir: SplitDir = 'right') => {
       try {
-        // Fresh tile → the caller's workspace when one was named (the sidebar
-        // "+" on a project/worktree lane), else the resolved new-session cwd
-        // (project/default) — never the primary composer's live cwd.
-        const params = await desktopSessionCreateParams((options?.cwd || resolveNewSessionCwd()).trim())
+        // Fresh tile → the resolved new-session cwd (project/default), never the
+        // primary composer's live cwd.
+        const params = await desktopSessionCreateParams(resolveNewSessionCwd().trim())
         const created = await requestGateway<SessionCreateResponse>('session.create', params)
         const stored = created.stored_session_id
 
@@ -500,12 +489,8 @@ export function useSessionActions({
         createdThisRun.add(stored)
 
         // Seed the per-runtime cache so the tile renders immediately without a
-        // redundant resume. Only add the row to the SIDEBAR when `listed` — an
-        // unlisted (draft) tab stays out of the session list until its first
-        // turn persists and a refresh surfaces it.
-        if (listed) {
-          upsertOptimisticSession(created, stored, null, null)
-        }
+        // redundant resume.
+        upsertOptimisticSession(created, stored, null, null)
 
         const runtimeInfo = applyRuntimeInfo(created.info, { foreground: false })
         updateSessionState(created.session_id, state => (runtimeInfo ? { ...state, ...runtimeInfo } : state), stored)
@@ -514,9 +499,7 @@ export function useSessionActions({
         patchSessionTile(stored, { runtimeId: created.session_id })
         revealTreePane(`session-tile:${stored}`)
 
-        if (listed) {
-          broadcastSessionsChanged()
-        }
+        broadcastSessionsChanged()
       } catch (error) {
         notifyError(error, copy.createSessionFailed)
       }
@@ -1192,11 +1175,11 @@ export function useSessionActions({
           updateSessionState(branched.session_id, state => ({ ...state, ...runtimeInfo }), routedSessionId)
         }
 
-        // Open the branch as its own tab and switch to it, leaving the parent
+        // Open the branch beside the parent and switch to it, leaving the parent
         // chat exactly where it is. Prime the tile with the create runtime so it
         // skips a redundant resume. Do NOT select it as the primary session
         // first — openSessionTile no-ops when the id is already primary.
-        openSessionTile(routedSessionId, 'center')
+        openSessionTile(routedSessionId)
         patchSessionTile(routedSessionId, { runtimeId: branched.session_id })
         revealTreePane(`session-tile:${routedSessionId}`)
         broadcastSessionsChanged()

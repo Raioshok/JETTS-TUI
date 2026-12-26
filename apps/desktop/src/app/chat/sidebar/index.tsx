@@ -71,6 +71,7 @@ import {
   scanAndRecordRepos
 } from '@/store/projects'
 import {
+  $activeSessionId,
   $cronSessions,
   $currentCwd,
   $gatewayState,
@@ -701,7 +702,12 @@ export function ChatSidebar({
       return
     }
 
-    syncProjectCwd(enteredProject)
+    // The scope can land here late (it follows a new chat after a refresh); an
+    // open chat keeps its own folder.
+    if (!$activeSessionId.get()) {
+      syncProjectCwd(enteredProject)
+    }
+
     lastProjectCwdSyncRef.current = enteredProject.id
   }, [inProject, enteredProject, syncProjectCwd])
 

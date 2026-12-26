@@ -502,7 +502,7 @@ function openSessionRef(value: string) {
 
   triggerHaptic('selection')
   // navigate is unused for the `tab` intent (focus-or-tile only).
-  void import('@/app/open-session').then(({ openSession }) => openSession(sessionId, () => undefined, 'tab'))
+  void import('@/app/open-session').then(({ openSession }) => openSession(sessionId, () => undefined, 'split'))
 }
 
 /** A `@session:<profile>/<id>` reference in the user transcript (directive

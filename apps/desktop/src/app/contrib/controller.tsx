@@ -68,8 +68,8 @@ import type { SessionDragPayload } from '../chat/composer/inline-refs'
 import { watchRouteTiles } from '../chat/route-tile'
 import { startSessionDrag } from '../chat/session-drag'
 import {
+  closeAllSessionTiles,
   SessionTileCloseConfirm,
-  stackSessionTilesIntoMain,
   watchSessionTiles,
   WorkspaceTabMenu
 } from '../chat/session-tile'
@@ -491,7 +491,7 @@ $workspaceIsPage.listen(syncWorkspaceTitle)
 
 // Layout reset collapses every session tile into main as a tab (after the
 // workspace) instead of re-scattering them — pre-placed before adoption.
-registerLayoutResetHandler(stackSessionTilesIntoMain)
+registerLayoutResetHandler(closeAllSessionTiles)
 
 // ---------------------------------------------------------------------------
 // Titlebar chrome toggles -> tree. The TitlebarControls buttons keep their

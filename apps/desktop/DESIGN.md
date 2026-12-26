@@ -201,6 +201,11 @@ Notes:
   switches use `applyTree(..., { revealPanes: false })`, which also keeps each
   zone's collapsed state (`inheritMinimized`) — switching layouts must never
   open the terminal/logs or leave the open session.
+- **No chat tabs.** Chats never line up as tabs above the conversation: the
+  sidebar switches them, and the titlebar names the open one. A second chat only
+  ever sits beside the first (split), under a plain title with a close button.
+  A zone's strip draws tabs for tool panes and pages, plus at most one chat
+  (`zoneStripTabs`).
 - **Code workspace chrome:** file tabs are `PaneTab`s (hook: `data-pane-tab`),
   the source view carries a `›` breadcrumb (`file-breadcrumb`, current file
   `file-breadcrumb-leaf`), a line-number gutter (`source-gutter`), and a status

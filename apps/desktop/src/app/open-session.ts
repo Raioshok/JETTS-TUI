@@ -6,9 +6,9 @@
  * Intents:
  *   - `in-place` (click / Enter) — focus existing tile/main if on screen; else
  *     load into main (same as the left sessions sidebar).
- *   - `tab` (⌘/⌃-click / ⌘-Enter / session refs) — focus if already on screen,
- *     else open as a stacked session tab (never steals main from under you).
- *   - `window` (⇧⌘-click) — pop into its own window; falls back to `tab` when
+ *   - `split` (⌘/⌃-click / ⌘-Enter / session refs) — focus if already on screen,
+ *     else open beside the current chat (never steals main from under you).
+ *   - `window` (⇧⌘-click) — pop into its own window; falls back to `split` when
  *     the bridge has no session-window support.
  */
 import { $newChatBot } from '@/store/bots'
@@ -18,11 +18,11 @@ import { canOpenSessionWindow, openSessionInNewWindow } from '@/store/windows'
 
 import { $workspaceIsPage, appViewForPath, isOverlayView, NEW_CHAT_ROUTE, sessionRoute } from './routes'
 
-export type OpenSessionIntent = 'in-place' | 'tab' | 'window'
+export type OpenSessionIntent = 'in-place' | 'split' | 'window'
 
 export type OpenSessionNavigate = (to: string, options?: { replace?: boolean }) => void
 
-/** Read modifiers the way session rows do — meta OR ctrl for tab, +shift for window. */
+/** Read modifiers the way session rows do — meta OR ctrl for split, +shift for window. */
 export function openSessionIntentFromModifiers(
   event?: null | { ctrlKey?: boolean; metaKey?: boolean; shiftKey?: boolean }
 ): OpenSessionIntent {
@@ -37,7 +37,7 @@ export function openSessionIntentFromModifiers(
   }
 
   if (mod) {
-    return 'tab'
+    return 'split'
   }
 
   return 'in-place'
@@ -45,7 +45,7 @@ export function openSessionIntentFromModifiers(
 
 /**
  * @param navigate Required for `in-place` (route into main when not on screen).
- *   `tab` / `window` ignore it — pass a no-op when you don't have a router handle.
+ *   `split` / `window` ignore it — pass a no-op when you don't have a router handle.
  */
 export function openSession(
   storedSessionId: string,
@@ -67,11 +67,11 @@ export function openSession(
       return
     }
 
-    // No pop-out support → treat like a new tab.
-    resolved = 'tab'
+    // No pop-out support → open beside instead.
+    resolved = 'split'
   }
 
-  if (resolved === 'tab') {
+  if (resolved === 'split') {
     // Already on screen? Front it. openSessionTile would no-op on main without
     // focusing, or try to relocate an existing tile — neither is right for a
     // soft "open beside" link.
@@ -79,7 +79,7 @@ export function openSession(
       return
     }
 
-    openSessionTile(storedSessionId, 'center')
+    openSessionTile(storedSessionId)
 
     return
   }

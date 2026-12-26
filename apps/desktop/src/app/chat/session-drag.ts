@@ -4,8 +4,6 @@
  * (threshold, rAF moves, snapshots, Esc-as-top-layer with synchronous
  * teardown), session-specific targeting:
  *
- *   - a chat zone's TAB STRIP  → stack: open the session as a tab at the
- *     divider's slot (the strip caret shows it);
  *   - a chat zone's EDGE band  → split: open the session as a tile docked on
  *     that edge (the zone sheet morphs to the half);
  *   - a chat zone's CENTER / the composer → link: insert an `@session` chip
@@ -32,11 +30,8 @@ import { findGroup } from '@/components/pane-shell/tree/model'
 import {
   type DoubleTapContext,
   rectContains,
-  slotBefore,
-  snapshotStrips,
   snapshotZones,
   startDragSession,
-  type StripSnapshot,
   subZonePosition
 } from '@/components/pane-shell/tree/renderer/drag-session'
 import {
@@ -48,7 +43,7 @@ import {
   SESSION_TILE_DRAG
 } from '@/components/pane-shell/tree/store'
 import type { EngineZone, ZoneRect } from '@/components/pane-shell/tree/zones-engine'
-import { openSessionTile, type TileDock } from '@/store/session-states'
+import { openSessionTile, type SplitDir } from '@/store/session-states'
 
 import { requestComposerInsertRefs } from './composer/focus'
 import { type SessionDragPayload, sessionInlineRef, sessionLabel } from './composer/inline-refs'
@@ -80,7 +75,7 @@ function snapshotSurfaces(): SurfaceSnapshot[] {
 }
 
 /** A session may land in a zone only if it hosts a chat surface — never the
- *  sidebar/terminal zones. Returns the pane a stack anchors to. */
+ *  sidebar/terminal zones. */
 function chatZonePane(groupId: string): null | string {
   const tree = $layoutTree.get()
   const panes = tree ? (findGroup(tree, groupId)?.panes ?? []) : []
@@ -90,10 +85,10 @@ function chatZonePane(groupId: string): null | string {
 
 /**
  * Begin dragging a session — a sidebar row OR a tile's own tab (same drop
- * language either way: stack, split, or composer link). Sub-threshold releases
+ * language either way: split or composer link). Sub-threshold releases
  * stay ordinary clicks, so `opts.onTap` (activate the tile) and `opts.double`
- * (hide the tab bar) ride the tab's gestures; Esc aborts instantly. A stack/
- * split commits through `openSessionTile`, which OPENS a new tile from a sidebar
+ * (hide the tab bar) ride the tab's gestures; Esc aborts instantly. A split
+ * commits through `openSessionTile`, which OPENS a new tile from a sidebar
  * row and MOVES the existing one when its tab is the drag source.
  */
 export function startSessionDrag(
@@ -102,14 +97,13 @@ export function startSessionDrag(
   opts?: { double?: DoubleTapContext; onTap?: () => void }
 ) {
   let zones: EngineZone[] = []
-  let strips: StripSnapshot[] = []
   let surfaces: SurfaceSnapshot[] = []
   let composers: ZoneRect[] = []
   let zoneHost = new Map<string, null | string>()
 
   // Commit intent, updated per resolved move (the machinery flushes the final
   // move before commit, so these always match the released-at position).
-  let split: { anchor: string; before?: null | string; pos: TileDock } | null = null
+  let split: { anchor: string; pos: SplitDir } | null = null
   let link: null | string = null
 
   // The drag SOURCE (sidebar row or tile tab). Captured synchronously — React
@@ -126,7 +120,6 @@ export function startSessionDrag(
 
     onEngage() {
       zones = snapshotZones()
-      strips = snapshotStrips()
       surfaces = snapshotSurfaces()
       composers = queryAllVisible('[data-slot="composer-root"]').map(snapRect)
       zoneHost = new Map(zones.map(zone => [zone.id, chatZonePane(zone.id)]))
@@ -153,19 +146,6 @@ export function startSessionDrag(
         return null
       }
 
-      // The zone's TAB STRIP stacks the session at the divider's slot.
-      const strip = strips.find(s => s.groupId === zone.id && rectContains(s.rect, x, y))
-
-      if (strip) {
-        // Exclude the tile's OWN tab from the slots so re-dropping it in its
-        // home strip reorders cleanly (a no-op for a sidebar-row drag).
-        const stack = slotBefore(strip.slots, x, `session-tile:${payload.id}`)
-        split = { anchor: host, before: stack.before, pos: 'center' }
-        link = null
-
-        return { kind: 'group', groupId: zone.id, groupIds: [zone.id], pos: 'center', stack }
-      }
-
       // The composer (and everything in it) is always the link/attach drop;
       // elsewhere the shared radial targeting decides center vs edge.
       const pos = composers.some(rect => rectContains(rect, x, y)) ? 'center' : subZonePosition(zones, zone.id, x, y)
@@ -184,7 +164,7 @@ export function startSessionDrag(
 
     onCommit() {
       if (split) {
-        openSessionTile(payload.id, split.pos, split.anchor, split.before)
+        openSessionTile(payload.id, split.pos, split.anchor)
         // A tile for this session may already exist (openSessionTile is
         // idempotent — e.g. persisted from an earlier run): a drop must never
         // feel dead, so front/unhide/un-dismiss it either way.

@@ -89,7 +89,7 @@ interface PaletteItem {
   keywords?: string[]
   label: string
   /**
-   * When set, ⌘/⌃-select (or ⌘-Enter) opens a new tab and ⇧⌘-select pops a
+   * When set, ⌘/⌃-select (or ⌘-Enter) opens beside the current chat and ⇧⌘-select pops a
    * window — matching sidebar session rows. Plain select stays in-place.
    * Receives the last selector event so the modifiers can be read.
    */
@@ -369,7 +369,7 @@ export function CommandPalette() {
   const go = useCallback((path: string) => () => navigateToWorkspacePage(navigate, path), [navigate])
 
   // Sessions: plain select = open in-place (focus existing tile/main, else main);
-  // ⌘/⌃-select / ⌘-Enter = new tab; ⇧⌘ = own window. Same door as the sidebar.
+  // ⌘/⌃-select / ⌘-Enter = beside the current chat; ⇧⌘ = own window. Same door as the sidebar.
   const goSession = useCallback(
     (sessionId: string) => (event?: { ctrlKey?: boolean; metaKey?: boolean; shiftKey?: boolean }) => {
       openSession(sessionId, navigate, openSessionIntentFromModifiers(event))

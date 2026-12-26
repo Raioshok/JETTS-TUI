@@ -102,8 +102,8 @@ interface SessionActions {
   /** Close this surface (a tile tab) — omitted where nothing closes (sidebar
    *  rows, the main tab). */
   onClose?: () => void
-  /** TAB surfaces: the session is already a tab, so "Open in new tab" is
-   *  nonsense there — sidebar rows/dropdowns keep it. */
+  /** TAB surfaces are already on screen, so "Open in split" is only offered on
+   *  sidebar rows/dropdowns. */
   surface?: 'row' | 'tab'
   /** The tab's layout-tree pane id (`session-tile:<id>` or `workspace`) — enables
    *  the Close-others / to-the-right / all tab verbs. Tab surfaces only. */
@@ -155,27 +155,23 @@ function useSessionActions({
   const tiles = useStore($sessionTiles)
   const selectedStoredSessionId = useStore($selectedStoredSessionId)
 
-  // Already showing as a tab somewhere (a tile, or loaded in main — main IS
-  // a tab): offering "Open in new tab" again is noise.
-  const alreadyTabbed = sessionId === selectedStoredSessionId || tiles.some(tile => tile.storedSessionId === sessionId)
+  // Already on screen (a tile, or loaded in main): nothing to open beside.
+  const onScreen = sessionId === selectedStoredSessionId || tiles.some(tile => tile.storedSessionId === sessionId)
 
   const spec = (partial: Omit<ActionItemSpec, 'onSelect'> & { onSelect: () => void }): ActionItemSpec => partial
 
   // OPEN — where else this session can go. A tab surface IS a tab already,
   // so it only offers the window hop (and its own Close, below).
   const openItems: ActionItemSpec[] = [
-    ...(surface === 'row' && !alreadyTabbed
+    ...(surface === 'row' && !onScreen
       ? [
           spec({
             disabled: !sessionId,
-            icon: 'browser',
-            label: r.openInNewTab,
+            icon: 'split-horizontal',
+            label: r.openInSplit,
             onSelect: () => {
               triggerHaptic('selection')
-              // Stack into the MAIN zone as a tab (center dock; the strip
-              // sticky-shows on gain) — the door to the tab bar. Focuses first
-              // if the session is already on screen.
-              openSession(sessionId, () => undefined, 'tab')
+              openSession(sessionId, () => undefined, 'split')
             }
           })
         ]

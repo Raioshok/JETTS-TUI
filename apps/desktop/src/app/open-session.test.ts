@@ -36,8 +36,8 @@ describe('openSessionIntentFromModifiers', () => {
   })
 
   it('reads ⌘/⌃ as tab and ⇧+mod as window', () => {
-    expect(openSessionIntentFromModifiers({ metaKey: true })).toBe('tab')
-    expect(openSessionIntentFromModifiers({ ctrlKey: true })).toBe('tab')
+    expect(openSessionIntentFromModifiers({ metaKey: true })).toBe('split')
+    expect(openSessionIntentFromModifiers({ ctrlKey: true })).toBe('split')
     expect(openSessionIntentFromModifiers({ metaKey: true, shiftKey: true })).toBe('window')
     expect(openSessionIntentFromModifiers({ shiftKey: true })).toBe('in-place')
   })
@@ -91,18 +91,18 @@ describe('openSession', () => {
     expect(navigate).toHaveBeenCalledWith('/c/s1')
   })
 
-  it('tab focuses an existing open session instead of stacking another', () => {
+  it('split focuses an existing open session instead of opening another', () => {
     focusOpenSession.mockReturnValue('tile')
-    openSession('s1', navigate, 'tab')
+    openSession('s1', navigate, 'split')
     expect(focusOpenSession).toHaveBeenCalledWith('s1')
     expect(openSessionTile).not.toHaveBeenCalled()
     expect(navigate).not.toHaveBeenCalled()
   })
 
-  it('tab opens a stacked session tile when not on screen', () => {
+  it('split opens beside the current chat when not on screen', () => {
     focusOpenSession.mockReturnValue(null)
-    openSession('s1', navigate, 'tab')
-    expect(openSessionTile).toHaveBeenCalledWith('s1', 'center')
+    openSession('s1', navigate, 'split')
+    expect(openSessionTile).toHaveBeenCalledWith('s1')
     expect(navigate).not.toHaveBeenCalled()
   })
 
@@ -112,12 +112,12 @@ describe('openSession', () => {
     expect(openSessionTile).not.toHaveBeenCalled()
   })
 
-  it('window falls back to a tab when pop-out is unavailable', () => {
+  it('window falls back to a split when pop-out is unavailable', () => {
     canOpenSessionWindow.mockReturnValue(false)
     focusOpenSession.mockReturnValue(null)
     openSession('s1', navigate, 'window')
     expect(openSessionInNewWindow).not.toHaveBeenCalled()
-    expect(openSessionTile).toHaveBeenCalledWith('s1', 'center')
+    expect(openSessionTile).toHaveBeenCalledWith('s1')
   })
 
   it('no-ops on an empty id', () => {

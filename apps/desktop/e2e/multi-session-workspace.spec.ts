@@ -52,7 +52,7 @@ function codingRow(page: Page) {
 function sessionRow(page: Page, title: string) {
   return page
     .locator('[data-slot="sidebar"] button')
-    .filter({ hasText: new RegExp('^\\s*' + title + '\\s*$') })
+    .filter({ hasText: new RegExp('^\\s*' + title + '\\s*(Done)?\\s*$') })
     .first()
 }
 
@@ -206,6 +206,37 @@ test('chats side by side each show their own repo in the git row', async () => {
   }
 })
 
+test('chats never line up as tabs above the conversation', async ({}, testInfo) => {
+  test.slow()
+  const page = fixture!.page
+  const chatTabs = page.locator('[data-tree-tab="workspace"], [data-tree-tab^="session-tile:"]')
+  const alphaId = await page.evaluate(() => window.location.hash.split('/').pop())
+
+  // What an older version saved: a chat stacked as a tab on the main one.
+  await openStoredChat(page, 'beta', BETA_SEED)
+  await page.evaluate(id => {
+    const tiles = { default: [{ dir: 'center', storedSessionId: id }] }
+    window.localStorage.setItem('jettstui.desktop.sessionTiles.v2', JSON.stringify(tiles))
+  }, alphaId)
+  await page.reload()
+  await openStoredChat(page, 'alpha', ALPHA_SEED)
+  await expect(chatTabs).toHaveCount(0)
+
+  // New chats and sidebar switches reuse the one conversation area.
+  await page.keyboard.press('Control+T')
+  await openStoredChat(page, 'beta', BETA_SEED)
+  await openStoredChat(page, 'alpha', ALPHA_SEED)
+  await expect(chatTabs).toHaveCount(0)
+  await page.screenshot({ path: testInfo.outputPath('one-chat.png') })
+
+  // Side by side, the second chat keeps its own title bar with a close button.
+  await sessionRow(page, 'beta').click({ modifiers: ['Control'] })
+  await waitForVisibleTranscript(page, BETA_SEED)
+  await expect(chatTabs).toHaveCount(1)
+  await expect(chatTabs).toContainText('beta')
+  await page.screenshot({ path: testInfo.outputPath('side-by-side.png') })
+})
+
 test('a new chat in a project folder opens there without moving the open chat', async () => {
   test.slow()
   const page = fixture!.page
@@ -223,9 +254,10 @@ test('a new chat in a project folder opens there without moving the open chat', 
   }
 
   await page.getByRole('button', { name: `New session in ${betaRepoName}` }).first().click()
-  await expect(page.locator(TILE_ROW)).toContainText('beta-branch', { timeout: 20_000 })
+  await expect(page.locator(MAIN_ROW)).toContainText('beta-branch', { timeout: 20_000 })
 
   await openStoredChat(page, 'alpha', ALPHA_SEED)
+  await expect(page.locator(MAIN_ROW)).toContainText('alpha-branch', { timeout: 15_000 })
   const seen = await sampleRows(page, MAIN_ROW, 3_000)
 
   expect(seen.filter(text => text.includes('beta-branch'))).toEqual([])

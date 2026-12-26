@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { group, split } from '@/components/pane-shell/tree/model'
 import type { SessionTile } from '@/store/session-states'
@@ -62,5 +62,24 @@ describe('focusedSessionNeedsRoute', () => {
   it('never routes for a tile — its pane shows the chat on any route', () => {
     expect(focusedSessionNeedsRoute('tile', true)).toBe(false)
     expect(focusedSessionNeedsRoute('tile', false)).toBe(false)
+  })
+})
+
+describe('saved tiles', () => {
+  it('drops chats an older version stacked as tabs and keeps the splits', async () => {
+    window.localStorage.setItem(
+      'jettstui.desktop.sessionTiles.v2',
+      JSON.stringify({
+        default: [
+          { dir: 'center', storedSessionId: 'tabbed' },
+          { dir: 'right', storedSessionId: 'beside' }
+        ]
+      })
+    )
+    vi.resetModules()
+
+    const { $sessionTiles } = await import('@/store/session-states')
+
+    expect($sessionTiles.get().map(t => t.storedSessionId)).toEqual(['beside'])
   })
 })

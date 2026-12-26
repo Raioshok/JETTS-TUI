@@ -390,13 +390,6 @@ export function treePanesWithPrefix(prefix: string): string[] {
   return tree ? allPaneIds(tree).filter(id => id.startsWith(prefix)) : []
 }
 
-/** The main tab strip's "+": open a new session as its own tab (reusing an
- *  already-open unused tab when one exists, so repeated clicks don't pile up
- *  empty sessions). The app wiring registers the concrete action so this
- *  generic renderer stays session-agnostic; null until wired (the "+" hides).
- *  An atom so the strip re-renders when the action becomes available. */
-export const $newSessionTabAction = atom<(() => void) | null>(null)
-
 /**
  * Keyboard slots (⌘1…⌘9, ⌃Tab) must index the SAME tabs the strip paints —
  * chrome-hidden panes (files in Focus layout), unregistered ones, and
@@ -1356,9 +1349,8 @@ export function resetLayoutTree() {
   saveUserPlaced(new Set())
   $layoutTree.set(defaultTree)
   markActivePreset('default')
-  // Owners PRE-PLACE their panes into the fresh default (session tiles stack
-  // into main as tabs) FIRST, so generic adoption sees them already in-tree
-  // and never scatters them to their old edges.
+  // Owners settle their panes FIRST (split chats close), so generic adoption
+  // never scatters them to their old edges.
   resetHandlers.forEach(fn => fn())
   // Everything still missing (plugin panes) adopts by placement.
   adoptContributedPanes()

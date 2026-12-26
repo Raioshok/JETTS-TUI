@@ -70,8 +70,6 @@ export interface KeybindRuntimeDeps {
   /** Open/close the command center overlay (sessions / system / usage). */
   toggleCommandCenter: () => void
 
-  /** Open a fresh session as a tab in the main zone (⌘T), leaving the primary. */
-  openNewSessionTab: () => void
   /** Pin/unpin the active session. */
   toggleSelectedPin: () => void
 }
@@ -150,7 +148,6 @@ export function useKeybinds(deps: KeybindRuntimeDeps): void {
       startNewSession()
       window.dispatchEvent(new CustomEvent('jettstui:new-session-shortcut'))
     },
-    'session.newTab': () => deps.openNewSessionTab(),
     'session.newWindow': () => void openNewWindow(),
     // ⌃Tab cycles the focused session/main tab strip; only a non-tabbed focus
     // falls through to the recent-session switcher.

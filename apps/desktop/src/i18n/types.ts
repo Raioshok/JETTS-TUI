@@ -1878,7 +1878,6 @@ export interface Translations extends WorkspacePageStrings {
       archive: string
       newWindow: string
       hideTabBar: string
-      openInNewTab: string
       openInSplit: string
       copyIdFailed: string
       sessionActions: string
@@ -2521,7 +2520,6 @@ export interface Translations extends WorkspacePageStrings {
     closeOthers: string
     closeToRight: string
     closeAll: string
-    newSessionTab: string
     split: (dir: string) => string
     move: (dir: string) => string
     dirUp: string

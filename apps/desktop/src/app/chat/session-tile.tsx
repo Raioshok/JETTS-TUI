@@ -27,7 +27,7 @@ import { ModelMenuPanel } from '@/app/shell/model-menu-panel'
 import { formatRefValue } from '@/components/assistant-ui/directive-text'
 import { CenteredThreadSpinner } from '@/components/assistant-ui/thread/status'
 import { findGroupOfPane } from '@/components/pane-shell/tree/model'
-import { $layoutTree, moveTreePane, setTreeGroupHeaderHidden } from '@/components/pane-shell/tree/store'
+import { $layoutTree, setTreeGroupHeaderHidden } from '@/components/pane-shell/tree/store'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { ErrorState } from '@/components/ui/error-state'
@@ -404,23 +404,11 @@ export function SessionTileCloseConfirm() {
   )
 }
 
-/** Layout reset → every session tile collapses into the MAIN zone as a tab
- *  after the workspace (the primary session stays the first tab), the "smart"
- *  reset: N scattered tiles become one tab bar over the chat instead of
- *  re-docking to their old edges.
- *
- *  Runs BEFORE generic adoption (see registerLayoutResetHandler) — the tiles
- *  aren't in the fresh tree yet, so each `moveTreePane` ADDS the tile into the
- *  workspace group as a tab (append). The main group id is re-read each pass
- *  because appending returns a new tree. */
-export function stackSessionTilesIntoMain(): void {
+/** Layout reset → back to the one main chat. Split chats close; they stay in
+ *  the sidebar, and a running one keeps running. */
+export function closeAllSessionTiles(): void {
   for (const tile of $sessionTiles.get()) {
-    const tree = $layoutTree.get()
-    const mainGroup = tree ? findGroupOfPane(tree, 'workspace')?.id : null
-
-    if (mainGroup) {
-      moveTreePane(`session-tile:${tile.storedSessionId}`, { groupId: mainGroup, pos: 'center' })
-    }
+    closeSessionTile(tile.storedSessionId)
   }
 }
 
@@ -544,7 +532,6 @@ export const watchSessionTiles = paneMirror<SessionTile>({
   prefix: 'session-tile',
   dir: t => t.dir,
   anchor: t => t.anchor,
-  before: t => t.before,
   minWidth: '20rem',
   title: tileTitle,
   // The tab's status dot — the SAME primitive the sidebar row renders, keyed by
