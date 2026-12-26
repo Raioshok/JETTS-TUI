@@ -4,13 +4,13 @@
  * Drives the shipped TUI inside a pseudo-terminal against the desktop e2e mock
  * inference server, and asserts on the raw ANSI the TUI paints:
  *
- *   - it boots and renders its chrome (status line with the model name)
+ *   - it boots and renders its chrome (start header with the model name, input, footer)
  *   - it emits ANSI color codes (not a mono/plain fallback)
  *   - typing lands in the composer
  *   - submitting runs a turn, the reply renders, and the turn-complete marker
  *     appears
  *   - the chrome stays intact before / during / after the run — no corruption,
- *     no stack trace, no vanished status line
+ *     no stack trace, no vanished footer
  *   - no palette flash on a cold start: the first frame (painted before the
  *     gateway skin arrives) uses only colors the settled theme also uses
  *   - multi-agent while busy: Ctrl+X → typing starts a second agent, the busy
@@ -133,14 +133,14 @@ async function main(): Promise<void> {
   }
 
   try {
-    // 1. Boots and paints its chrome. The status line names the model.
-    await waitFor(() => buf, s => plain(s).includes('mock model') && plain(s).includes('session'), 30_000, 'TUI boot (status line with model)')
+    // 1. Boots and paints its chrome. The start header names the model.
+    await waitFor(() => buf, s => plain(s).includes('mock model'), 30_000, 'TUI boot (start header with model)')
     const firstFrame = buf
 
     // No palette flash: once the gateway skin has landed, force a full repaint
     // (resize) and require every color of the first frame to still be in use.
     // A skinless palette that disagrees with the default skin shows up here.
-    await waitFor(() => buf, s => plain(s).includes('ready'), 30_000, 'session ready (skin applied)')
+    await waitFor(() => buf, s => plain(s).includes('/ for commands'), 30_000, 'session ready (skin applied)')
     await sleep(1500)
     const beforeRepaint = buf.length
     term.resize(101, 30)
@@ -156,9 +156,9 @@ async function main(): Promise<void> {
     // 2. Colors: the TUI paints SGR color codes, not a mono fallback.
     assert.ok(hasSgrColor(buf), 'no ANSI color codes in TUI output')
 
-    // The status-line frame ("… · N session …") is the stable chrome we track.
-    const framePresent = (s: string) => plain(s).includes('session') && plain(s).includes('mock model')
-    assert.ok(framePresent(buf), 'status-line frame missing at boot')
+    // The footer is the stable chrome we track.
+    const framePresent = (s: string) => plain(s).includes('/ for commands')
+    assert.ok(framePresent(buf), 'footer missing at boot')
 
     // 3. Typing lands in the composer.
     term.write('hello from the e2e harness')
@@ -174,15 +174,15 @@ async function main(): Promise<void> {
     await waitFor(() => buf, s => s.includes(MOCK_REPLY.slice(0, 24)), 30_000, 'assistant reply rendered')
     assert.ok(buf.length > beforeSubmit, 'screen did not advance after submit')
 
-    // 5. UI stability: the chrome is intact after the run — status frame still
+    // 5. UI stability: the chrome is intact after the run — footer still
     //    present, still colored, and no error leaked onto the screen during it.
     const afterPlain = plain(buf)
-    assert.ok(framePresent(buf), 'status-line frame vanished after the run')
+    assert.ok(framePresent(buf.slice(beforeSubmit)), 'footer vanished after the run')
     assert.ok(hasSgrColor(buf), 'colors dropped after the run')
     assert.ok(!/Error \[|Traceback|Cannot find module|undefined is not/.test(afterPlain), 'an error leaked onto the screen during the run')
 
-    // The completed-turn marker (✓) proves the model actually ran a turn.
-    assert.ok(/✓/.test(buf), 'turn-complete marker (✓) never appeared')
+    // "Worked for" proves the model actually ran a turn.
+    await waitFor(() => buf, s => plain(s).includes('Worked for'), 10_000, 'turn-complete line')
 
     // 6. Multi-agent while one is busy. E2E_PET_STALL keeps agent A's turn
     //    running; Ctrl+X opens the switcher and TYPING starts agent B.
@@ -204,7 +204,7 @@ async function main(): Promise<void> {
     await waitFor(() => buf, s => plain(s).includes('2 sessions'), 20_000, 'typing in the switcher starts agent B')
 
     // Switch back to agent A (row 1; B is current on row 2): its running
-    // prompt shows once — not repeated behind a "next turn" divider.
+    // prompt shows once — not repeated.
     await sleep(1500)
     mark = buf.length
     term.write('\x18')
@@ -215,9 +215,8 @@ async function main(): Promise<void> {
     mark = buf.length
     await waitFor(() => buf.slice(mark), s => plain(s).includes('task alpha'), 10_000, 'switched back to agent A')
     await sleep(1500)
-    // The bug's shape: the same prompt, a "next turn" divider, the prompt again.
     assert.ok(
-      !/❯ E2E_PET_STALL task alpha[\s\S]*?next turn[\s\S]*?❯ E2E_PET_STALL task alpha/.test(plain(buf.slice(mark))),
+      !/❯ E2E_PET_STALL task alpha\s+❯ E2E_PET_STALL task alpha/.test(plain(buf.slice(mark))),
       'agent A shows its prompt twice after switching back'
     )
 

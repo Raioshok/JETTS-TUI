@@ -51,26 +51,17 @@ The [CLI command guide](cli.md) documents slash commands, quick commands, skill 
 
 - **Instant first frame** — the banner paints before the app finishes loading, so the terminal never feels frozen while JettsTUI is starting.
 - **Non-blocking input** — type and queue messages before the session is ready. Your first prompt sends the moment the agent comes online.
-- **Rich overlays** — model picker, session picker, approval and clarification prompts all render as modal panels rather than inline flows.
-- **Live session panel** — tools and skills fill in progressively as they initialize.
+- **Rich overlays** — model picker, session picker, approval and clarification prompts all take the input's place until you answer.
+- **Quiet screen** — a three-line start header, the conversation, the input right under it, and one footer row.
 - **Mouse-friendly selection** — drag to highlight with a uniform background instead of SGR inverse. Copy with your terminal's normal copy gesture.
 - **Alternate-screen rendering** — differential updates mean no flicker when streaming, no scrollback clutter after you quit.
 - **Composer affordances** — inline paste-collapse for long snippets, `Cmd+V` / `Ctrl+V` text paste with clipboard-image fallback, bracketed-paste safety, and image/file-path attachment normalization.
 
 Same [skins](features/skins.md) and [personalities](features/personality.md) apply. Switch mid-session with `/skin ares`, `/personality pirate`, and the UI repaints live. See [Skins & Themes](features/skins.md) for the full list of customizable keys and which ones apply to classic vs TUI — the TUI honors the banner palette, UI colors, prompt glyph/color, session display, completion menu, selection bg, `tool_prefix`, and `help_header`.
 
-### Collapsible banner sections
+### Start header
 
-The TUI startup banner groups runtime info into four collapsible sections, each rendered with a `▸` / `▾` chevron next to the section title:
-
-| Section | Default state |
-|---------|---------------|
-| Tools | Open |
-| Skills | Collapsed |
-| System Prompt | Collapsed |
-| MCP Servers | Collapsed |
-
-Click anywhere on a section header (or its chevron) to toggle it. The Tools list opens by default because it's the most-checked section at session start; Skills, System Prompt, and MCP Servers collapse by default so the banner stays compact even when you've installed dozens of skills or wired up many MCP servers. State is local to the banner instance, so the next launch resets to the defaults.
+The TUI opens with three lines: the name and version, the model with its reasoning effort, and the working directory with its git branch. A warning line appears under them only when something needs you: an available update, an install problem, or an MCP server that did not connect. `/tools`, `/skills` and `/mcp` list the rest.
 
 ## Requirements
 
@@ -101,7 +92,7 @@ The complete keybinding reference lives in the [CLI guide](cli.md#keybindings). 
 - **Mouse drag** highlights text with a uniform selection background.
 - **`Cmd+V` / `Ctrl+V`** first tries normal text paste, then falls back to OSC52/native clipboard reads, and finally image attach when the clipboard or pasted payload resolves to an image.
 - **`/terminal-setup`** installs local VS Code / Cursor / Windsurf terminal bindings for better `Cmd+Enter` and undo/redo parity on macOS.
-- **Slash autocompletion** opens as a floating panel with descriptions, not an inline dropdown.
+- **Slash autocompletion** opens straight under the input, with descriptions.
 - **`Ctrl+X`** opens the live session switcher. When a queued message is highlighted (sent while the agent was still running), it still deletes that queued message instead. **`Esc`** cancels editing and unhighlights without deleting.
 - **`Alt+1` … `Alt+9`** targets the matching live session directly. On wide terminals the numbered targets stay visible in the resident-session sidebar.
 - **`Ctrl+G` / `Ctrl+X Ctrl+E`** — open the current input buffer in `$EDITOR` for multi-line / long-prompt composition; save-and-exit sends the contents back as the prompt.
@@ -133,7 +124,7 @@ Open it with any of these:
 - `Ctrl+X` from the TUI.
 - `/sessions` or `/switch`.
 - `/sessions new` to create a fresh live session immediately.
-- Click the `N live sessions` count in the status line.
+- Click the `N sessions` count in the footer (shown when more than one is live).
 
 ![JettsTUI Session Orchestrator with one live session and a +new row](../assets/img/docs/tui-session-orchestrator/session-orchestrator.png)
 
@@ -177,16 +168,16 @@ If you want the light theme permanently regardless of terminal:
 export JETTSTUI_TUI_THEME=light
 ```
 
-## Busy indicator styles
+## Working spinner styles
 
-The status-bar busy indicator is pluggable — the default rotates JettsTUI' kawaii face palette every 2.5 seconds during agent work. Pick a different style via config or the `/indicator` slash command:
+While a turn runs, a line above the input shows what the agent is doing and for how long. Press `Esc` to stop it. Pick a different style via config or the `/indicator` slash command:
 
 ```yaml
 display:
-  tui_status_indicator: kaomoji   # kaomoji | emoji | unicode | ascii
+  tui_status_indicator: spark   # spark | kaomoji | emoji | unicode | ascii
 ```
 
-Or in-session: `/indicator emoji` (etc.). Styles ship with matched glyph widths so the rest of the status bar doesn't jitter on rotation.
+Or in-session: `/indicator emoji` (etc.). Set `display.reduce_motion: true` to hold the spinner, the text shimmer and the fades still.
 
 ## Auto-resume
 
@@ -200,27 +191,21 @@ export JETTSTUI_TUI_RESUME=<session-id>   # specific session
 
 Unset the variable or pass `--resume <id>` explicitly to override on a per-launch basis.
 
-## Status line
+## Footer
 
-The TUI's status line tracks agent state in real time:
+One row under the input. The left side shows `/ for commands`, or what needs your attention: `starting agent…`, `resuming…`, an error, or a notice. `plan mode`, `accepting edits` and `focus view` appear there while they are on.
 
-| Status | Meaning |
-|--------|---------|
-| `starting agent…` | Session ID is live; tools and skills still coming online. You can type — messages queue and send when ready. |
-| `ready` | Agent is idle, accepting input. |
-| `thinking…` / `running…` | Agent is reasoning or running a tool. |
-| `interrupted` | Current turn was cancelled; press Enter to send again. |
-| `forging session…` / `resuming…` | Initial connect or `--resume` handshake. |
+The right side shows, in this order and as far as the width allows:
 
-Status-bar colors and thresholds come from the shared skin system — see [Skins](features/skins.md) for customization.
+- **`34% context`**: how full the model's context is. It changes colour above 80% and again from 95%.
+- **Voice** state, while voice is on.
+- **`N sessions`**: click it to switch. Hidden while only one is live.
+- **`N background tasks`** and **`N agents working`**.
+- **Battery**, when `/battery` is on.
 
-The status line also shows:
+After each turn, `Worked for 32s` stays above the input until the next one. `/usage` shows context, your plan's limits (when the provider reports them), and this session's cost and tokens.
 
-- **Working directory with git branch** — `~/projects/jettstui (docs/two-week-gap-sweep)`. The branch suffix updates when you `git checkout` in a side terminal (mtime-cached) so the TUI reflects your actual active branch, not whatever it was at launch.
-- **Per-prompt elapsed time** — `⏱ 12s/3m 45s` while the turn is running (live), frozen to `⏲ 32s / 3m 45s` after the turn completes. First number is time since last user message; second is total session duration. Resets on every new prompt.
-- **`🗜️ N`** — number of times the running session has been auto-compressed. Appears once the first compression fires.
-- **`▶ N`** — number of `/background` tasks currently running in this session. Appears whenever at least one task is in flight.
-- **`⚠ YOLO`** — visible warning whenever YOLO mode is on (`jettstui --yolo`, `/yolo`, or `JETTSTUI_YOLO_MODE=1`). The same badge also appears in the startup banner so you cannot launch an auto-approving session without noticing.
+Use `/statusbar top`, `/statusbar bottom` or `/statusbar off` to move or hide the footer. Colours come from the shared skin system: see [Skins](features/skins.md).
 
 ## Configuration
 

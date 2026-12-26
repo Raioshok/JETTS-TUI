@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { sessionCommands } from '../app/slash/commands/session.js'
+import { getUiState, patchUiState } from '../app/uiStore.js'
 import type { SessionUsageResponse } from '../gatewayTypes.js'
 
 const usageCommand = sessionCommands.find(cmd => cmd.name === 'usage')!
@@ -67,15 +68,27 @@ describe('/usage slash command', () => {
         context_max: 1000,
         context_used: 200,
         context_percent: 20,
+        limits: [{ label: 'Weekly', reset: 'in 3d', used_percent: 86 }],
         usage: { available: true, status: 'healthy', plan_name: 'Plus' }
       })
     })
 
     await run('')
     expect(panel).toHaveBeenCalledWith('Usage', expect.any(Array))
-    expect(JSON.stringify(panel.mock.calls)).toContain('Input tokens')
-    expect(JSON.stringify(panel.mock.calls)).toContain('Context: 200 / 1,000 (20%)')
+    expect(panel.mock.calls[0]![1][0].bars).toEqual([
+      { label: 'Context', note: '200 of 1,000 tokens', ratio: 0.2 },
+      { label: 'Weekly', note: 'Resets in 3d', ratio: 0.86 }
+    ])
+    expect(JSON.stringify(panel.mock.calls)).toContain('Tokens in')
     expect(JSON.stringify(panel.mock.calls)).not.toContain('Plus')
+  })
+
+  it('keeps the context numbers when the reply leaves them out', async () => {
+    patchUiState({ usage: { calls: 1, context_max: 1000, context_percent: 20, input: 1, output: 1, total: 2 } })
+
+    await buildCtx({ 'session.usage': baseUsage({ calls: 2, total: 9 }) }).run('')
+
+    expect(getUiState().usage).toMatchObject({ calls: 2, context_max: 1000, context_percent: 20, total: 9 })
   })
 
   it('does not upsell subscriptions from an empty free account', async () => {

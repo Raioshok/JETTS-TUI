@@ -21,6 +21,7 @@ import type { Theme } from '../theme.js'
 import type { ActiveTool, DetailsMode, Msg, SectionVisibility } from '../types.js'
 
 import { Md } from './markdown.js'
+import { quietRowStyle } from './overlayPrimitives.js'
 import { StreamingMd } from './streamingMarkdown.js'
 import { ToolTrail } from './thinking.js'
 import { TodoPanel } from './todoPanel.js'
@@ -140,17 +141,18 @@ export const MessageLine = memo(function MessageLine({
     )
   }
 
-  const { body, glyph, prefix } = ROLE[msg.role](t)
-  const gutterWidth = transcriptGutterWidth(msg.role, t.brand.prompt)
+  // What the person typed (a message or a slash command) sits on one quiet row.
+  const isPrompt = msg.role === 'user' || msg.kind === 'slash'
+  const quiet = quietRowStyle(t)
+  const { body, glyph, prefix } = ROLE[msg.kind === 'slash' ? 'user' : msg.role](t)
+  const gutterWidth = transcriptGutterWidth(isPrompt ? 'user' : msg.role, t.brand.prompt)
 
   const showDetails =
     (toolsMode !== 'hidden' && Boolean(msg.tools?.length)) || (thinkingMode !== 'hidden' && Boolean(thinking))
 
-  const showResponseSeparator = shouldShowResponseSeparator(msg, showDetails)
-
   const content = (() => {
     if (msg.kind === 'slash') {
-      return <Text color={t.color.muted}>{msg.text}</Text>
+      return <Text color={t.color.accent}>{msg.text}</Text>
     }
 
     // ── Collapsible long system message (system prompt, AGENTS.md, etc.) ──
@@ -195,7 +197,7 @@ export const MessageLine = memo(function MessageLine({
       const [head, ...rest] = userDisplay(msg.text).split('[long message]')
 
       return (
-        <Text color={body}>
+        <Text color={quiet.color}>
           {head}
           <Text color={t.color.muted} dimColor>
             [long message]
@@ -212,7 +214,7 @@ export const MessageLine = memo(function MessageLine({
       const segments = splitSlashSkillRefs(msg.text)
 
       return (
-        <Text {...(body ? { color: body } : {})}>
+        <Text color={quiet.color}>
           {segments.map((segment, i) =>
             segment.ref ? (
               <Text color={t.color.accent} key={i}>
@@ -258,7 +260,7 @@ export const MessageLine = memo(function MessageLine({
     <Box
       flexDirection="column"
       marginBottom={msg.role === 'user' || isDiffSegment ? 1 : 0}
-      marginTop={msg.role === 'user' || msg.kind === 'slash' || isDiffSegment || leadGap ? 1 : 0}
+      marginTop={msg.role === 'user' || msg.kind === 'slash' || (isDiffSegment && (showDetails || prev?.kind !== 'trail')) || leadGap ? 1 : 0}
     >
       {showDetails && (
         <Box flexDirection="column" marginBottom={1}>
@@ -275,21 +277,10 @@ export const MessageLine = memo(function MessageLine({
         </Box>
       )}
 
-      {showResponseSeparator && (
-        <Box marginBottom={1}>
-          <NoSelect flexShrink={0} fromLeftEdge width={gutterWidth}>
-            <Text color={t.color.border}>└─ </Text>
-          </NoSelect>
-          <Text color={t.color.muted} dim>
-            Response
-          </Text>
-        </Box>
-      )}
-
-      <Box>
+      <Box backgroundColor={isPrompt ? quiet.backgroundColor : undefined}>
         <NoSelect flexShrink={0} fromLeftEdge width={gutterWidth}>
-          <Text bold={msg.role === 'user'} color={prefix}>
-            {glyph}{' '}
+          <Text color={isPrompt ? t.color.muted : prefix}>
+            {isDiffSegment ? ' ' : glyph}{' '}
           </Text>
         </NoSelect>
 
@@ -298,9 +289,6 @@ export const MessageLine = memo(function MessageLine({
     </Box>
   )
 })
-
-export const shouldShowResponseSeparator = (msg: Msg, showDetails: boolean): boolean =>
-  msg.role === 'assistant' && showDetails && /\S/.test(msg.text)
 
 const PLAIN_URL_RE = /(https?:\/\/[^\s<>"'`]+)/g
 const TRAILING_PUNCT_RE = /[.,:;!?]+$/
@@ -370,6 +358,7 @@ export function splitTextUrls(text: string): TextUrlSegment[] {
   if (lastIndex < text.length) {
     const tail = text.slice(lastIndex)
     const prev = out[out.length - 1]
+
     if (prev && !prev.isUrl) {
       prev.text += tail
     } else {

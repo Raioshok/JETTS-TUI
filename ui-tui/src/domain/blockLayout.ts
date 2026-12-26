@@ -63,7 +63,8 @@ const PAINTS_TRAILING_GAP: ReadonlySet<BlockGroup> = new Set(['diff', 'event', '
 
 /**
  * Whether `cur` renders one blank line above it, given the block rendered
- * directly above it (`prev`). True only where the visual group changes, and
+ * directly above it (`prev`). True where the visual group changes or two trail
+ * blocks meet, and
  * only for the model-working-area bands (model / trail / note) — user, slash,
  * diff, and intro keep their existing spacing.
  *
@@ -85,7 +86,8 @@ export const hasLeadGap = (prev: Pick<Msg, 'kind' | 'role'> | undefined, cur: Pi
 
   const prevGroup = messageGroup(prev)
 
-  return prevGroup !== group && !PAINTS_TRAILING_GAP.has(prevGroup)
+  // Tool steps are separated even when the turn split them into two blocks.
+  return (prevGroup !== group || group === 'trail') && !PAINTS_TRAILING_GAP.has(prevGroup)
 }
 
 export interface DetailsCtx {

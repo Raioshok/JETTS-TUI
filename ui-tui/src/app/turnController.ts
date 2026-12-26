@@ -136,7 +136,7 @@ class TurnController {
 
   // ── Credits notice machinery (Strategy B) ───────────────────────────
   //
-  // A notice arriving mid-turn must NOT show (FaceTicker wins while busy);
+  // A notice arriving mid-turn must NOT show (the working line wins while busy);
   // it is held here, latest-wins, and applied at turn end via onTurnEnd().
   // The TTL clock starts only when the notice becomes VISIBLE (on apply),
   // never on arrival, so an 8s "restored" notice shows for its full life.
@@ -173,7 +173,7 @@ class TurnController {
   // ── Notice: arrival ──────────────────────────────────────────────────
   //
   // A `notification.show` arrived. If a turn is in flight (`busy`), the
-  // FaceTicker owns the verb slot, so we hold the notice (latest-wins) and
+  // the working line owns the verb slot, so we hold the notice (latest-wins) and
   // let onTurnEnd() apply it when the turn finishes. If idle, apply it now.
   // The Python side emits STABLE ids per notice kind (e.g. `credits.warn90`,
   // `credits.restored`), NOT unique-per-emission ids.  The id-guard in
@@ -240,7 +240,7 @@ class TurnController {
   // Invoked ONLY by the three real turn-end sites (recordMessageComplete,
   // interruptTurn, recordError) — NEVER by idle()/reset(), which would leak
   // session A's notice into session B. Applies a pending NEW notice so it
-  // appears now that FaceTicker has yielded; the TTL clock starts here, when
+  // appears now that the working line has yielded; the TTL clock starts here, when
   // the notice first becomes visible. With no pending notice this is a
   // no-op, so a standing sticky notice REappears untouched after the turn.
   private flushPendingNotice() {

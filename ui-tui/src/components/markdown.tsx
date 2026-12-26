@@ -1,6 +1,7 @@
 import { Box, Link, stringWidth, Text } from '@jetts-tui/ink'
 import { Fragment, memo, type ReactNode, useMemo } from 'react'
 
+import { diffRows } from '../lib/diffRows.js'
 import { ensureEmojiPresentation } from '../lib/emoji.js'
 import { normalizeExternalUrl, urlSlugTitleLabel, useLinkTitle } from '../lib/externalLink.js'
 import { BOX_CLOSE, BOX_OPEN, texToUnicode } from '../lib/mathUnicode.js'
@@ -806,12 +807,17 @@ function MdImpl({ cols, compact, t, text }: MdProps) {
 
         start('code')
 
-        const isDiff = lang === 'diff'
-        const highlighted = !isDiff && isHighlightable(lang)
+        if (lang === 'diff') {
+          nodes.push(<DiffBlock key={key} lines={block} t={t} />)
+
+          continue
+        }
+
+        const highlighted = isHighlightable(lang)
 
         nodes.push(
           <Box flexDirection="column" key={key} paddingLeft={2}>
-            {lang && !isDiff && <Text color={t.color.muted}>{'─ ' + lang}</Text>}
+            {lang && <Text color={t.color.muted}>{'─ ' + lang}</Text>}
 
             {block.map((l, j) => {
               if (highlighted) {
@@ -830,20 +836,7 @@ function MdImpl({ cols, compact, t, text }: MdProps) {
                 )
               }
 
-              const add = isDiff && l.startsWith('+')
-              const del = isDiff && l.startsWith('-')
-              const hunk = isDiff && l.startsWith('@@')
-
-              return (
-                <Text
-                  backgroundColor={add ? t.color.diffAdded : del ? t.color.diffRemoved : undefined}
-                  color={add ? t.color.diffAddedWord : del ? t.color.diffRemovedWord : hunk ? t.color.muted : undefined}
-                  dimColor={isDiff && !add && !del && !hunk && l.startsWith(' ')}
-                  key={j}
-                >
-                  {l}
-                </Text>
-              )
+              return <Text key={j}>{l}</Text>
             })}
           </Box>
         )
@@ -1175,4 +1168,32 @@ interface MdProps {
   compact?: boolean
   t: Theme
   text: string
+}
+
+/** A patch as numbered rows: `118 - old`, `118 + new`. */
+function DiffBlock({ lines, t }: { lines: string[]; t: Theme }) {
+  const rows = diffRows(lines)
+  const gutter = Math.max(0, ...rows.map(row => String(row.line ?? '').length))
+
+  return (
+    <Box flexDirection="column" paddingLeft={2}>
+      {rows.map((row, i) => (
+        <Text
+          backgroundColor={row.kind === 'add' ? t.color.diffAdded : row.kind === 'del' ? t.color.diffRemoved : undefined}
+          color={
+            row.kind === 'add'
+              ? t.color.diffAddedWord
+              : row.kind === 'del'
+                ? t.color.diffRemovedWord
+                : row.kind === 'meta'
+                  ? t.color.muted
+                  : t.color.text
+          }
+          key={i}
+        >
+          {row.kind === 'meta' || !gutter ? row.text : `${String(row.line ?? '').padStart(gutter)} ${row.text}`}
+        </Text>
+      ))}
+    </Box>
+  )
 }

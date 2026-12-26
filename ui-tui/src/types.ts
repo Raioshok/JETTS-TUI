@@ -215,7 +215,15 @@ export interface PanelData {
   title: string
 }
 
+export interface PanelBar {
+  label: string
+  note?: string
+  /** 0 to 1. */
+  ratio: number
+}
+
 export interface PanelSection {
+  bars?: PanelBar[]
   items?: string[]
   rows?: [string, string][]
   text?: string

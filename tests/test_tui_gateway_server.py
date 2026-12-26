@@ -5302,7 +5302,7 @@ def test_config_get_statusbar_survives_non_dict_display(monkeypatch):
         {"id": "1", "method": "config.get", "params": {"key": "statusbar"}}
     )
 
-    assert resp["result"]["value"] == "top"
+    assert resp["result"]["value"] == "bottom"
 
 
 def test_config_get_busy_survives_non_dict_display(monkeypatch):
@@ -12011,7 +12011,7 @@ def test_config_get_indicator_falls_back_to_default_for_unknown(monkeypatch):
     resp = server.handle_request(
         {"id": "1", "method": "config.get", "params": {"key": "indicator"}}
     )
-    assert resp["result"] == {"value": "kaomoji"}
+    assert resp["result"] == {"value": server._INDICATOR_DEFAULT}
 
 
 def test_config_get_indicator_falls_back_when_unset(monkeypatch):
@@ -12019,7 +12019,7 @@ def test_config_get_indicator_falls_back_when_unset(monkeypatch):
     resp = server.handle_request(
         {"id": "1", "method": "config.get", "params": {"key": "indicator"}}
     )
-    assert resp["result"] == {"value": "kaomoji"}
+    assert resp["result"] == {"value": server._INDICATOR_DEFAULT}
 
 
 # ── config.set indicator validation ──────────────────────────────────
@@ -14197,3 +14197,38 @@ def test_prompt_submit_passes_persist_user_message_to_agent(monkeypatch):
         assert captured.get("persist_user_message") == "hi"
     finally:
         server._sessions.pop("sid", None)
+
+
+def test_session_usage_adds_account_limits_only_when_asked(monkeypatch):
+    from agent import account_usage
+
+    calls = []
+
+    def fake_fetch(provider, **kwargs):
+        calls.append(provider)
+        return types.SimpleNamespace(
+            windows=(
+                types.SimpleNamespace(label="Weekly", used_percent=86.0, reset_at=None),
+                types.SimpleNamespace(label="Unknown", used_percent=None, reset_at=None),
+            )
+        )
+
+    monkeypatch.setattr(account_usage, "fetch_account_usage", fake_fetch)
+    monkeypatch.setattr(server, "_get_usage", lambda agent: {"calls": 1})
+    agent = types.SimpleNamespace(provider="p", base_url="", api_key="")
+    monkeypatch.setitem(server._sessions, "usage-sid", {"agent": agent, "session_key": "k"})
+
+    def usage(**params):
+        return server.handle_request(
+            {"id": "1", "method": "session.usage", "params": {"session_id": "usage-sid", **params}}
+        )["result"]
+
+    assert "limits" not in usage()
+    assert calls == []
+    assert usage(limits=True)["limits"] == [{"label": "Weekly", "used_percent": 86.0}]
+
+    def broken(*_args, **_kwargs):
+        raise OSError("offline")
+
+    monkeypatch.setattr(account_usage, "fetch_account_usage", broken)
+    assert usage(limits=True)["limits"] == []

@@ -97,6 +97,13 @@ export function listRowStyle(t: Theme, active: boolean): { backgroundColor?: str
   return { backgroundColor, color: liftForContrast(t.color.text, backgroundColor, 4.5) }
 }
 
+/** The row behind what the person typed: halfway between the surface and a selected row. */
+export function quietRowStyle(t: Theme): { backgroundColor: string; color: string } {
+  const backgroundColor = mix(t.color.completionBg, t.color.completionCurrentBg, 0.5)
+
+  return { backgroundColor, color: liftForContrast(t.color.text, backgroundColor, 4.5) }
+}
+
 /** Spreadable props for a selectable row: chip bg + ink + bold when active.
  *  Spread AFTER `color` so the chip ink wins on the active row. Replaces
  *  `inverse`, which swaps against the terminal's unknowable default colors

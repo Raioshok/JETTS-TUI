@@ -21,22 +21,13 @@ export function HelpHint({ cols = 80, t }: { cols?: number; t: Theme }) {
   const pad = (s: string) => s + ' '.repeat(Math.max(0, labelW - s.length + 2))
 
   return (
-    <Box alignItems="flex-start" bottom="100%" flexDirection="column" left={0} position="absolute" right={0}>
-      <Box
-        alignSelf="flex-start"
-        borderColor={t.color.primary}
-        borderStyle="round"
-        flexDirection="column"
-        marginBottom={1}
-        opaque
-        paddingX={1}
-        width={maxWidth}
-      >
+    <Box flexDirection="column" paddingLeft={1}>
+      <Box flexDirection="column" width={maxWidth}>
         <Text wrap="truncate-end">
           <Text bold color={t.color.primary}>
-            ? quick help
+            Quick help
           </Text>
-          <Text color={t.color.muted}>{'  ·  /help for full panel  ·  Esc/Backspace to dismiss'}</Text>
+          <Text color={t.color.muted}>{'  /help for everything, Esc to close'}</Text>
         </Text>
 
         <Box marginTop={1}>

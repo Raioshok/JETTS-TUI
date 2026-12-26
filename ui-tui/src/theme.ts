@@ -376,6 +376,7 @@ export const DARK_SEEDS: ThemeSeeds = {
   bg: '#101014',
   border: '#585b70',
   error: '#f38ba8',
+  muted: '#7f849c',
   ok: '#a6e3a1',
   primary: '#b4befe',
   prompt: '#cdd6f4',
@@ -394,17 +395,21 @@ export const DARK_SEEDS: ThemeSeeds = {
 // sync rule as DARK_SEEDS).
 export const LIGHT_SEEDS: ThemeSeeds = {
   accent: '#8839ef',
+  activeRow: '#ccd0da',
   bg: '#ffffff',
   border: '#9ca0b0',
   error: '#d20f39',
+  muted: '#8c8fa1',
   ok: '#40a02b',
   primary: '#7287fd',
   prompt: '#4c4f69',
+  selection: '#ccd0da',
   shellDollar: '#04a5e5',
   statusBad: '#fe640b',
   statusCritical: '#d20f39',
   statusGood: '#40a02b',
   statusWarn: '#df8e1d',
+  surface: '#eff1f5',
   text: '#4c4f69',
   warn: '#fe640b'
 }

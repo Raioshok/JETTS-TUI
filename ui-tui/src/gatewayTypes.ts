@@ -102,6 +102,8 @@ export interface ConfigDisplayConfig {
   mouse_tracking?: boolean | null | number | string
   sections?: Record<string, string>
   show_cost?: boolean
+  /** Hold spinners, shimmer and fades still. */
+  reduce_motion?: boolean
   show_reasoning?: boolean
   streaming?: boolean
   thinking_mode?: string
@@ -116,7 +118,7 @@ export interface ConfigDisplayConfig {
   /** Legacy alias for display.mouse_tracking. */
   tui_mouse?: boolean | null | number | string
   // Forward-compat: backend may send styles this client doesn't know yet —
-  // `normalizeIndicatorStyle` falls back to 'kaomoji' for those — but the
+  // `normalizeIndicatorStyle` falls back to 'spark' for those — but the
   // wire type is documented as `string` so consumers don't get a false
   // narrowing-and-autocomplete contract on a value that requires runtime
   // validation anyway.
@@ -276,6 +278,8 @@ export interface SessionUsageResponse {
   cache_read?: number
   cache_write?: number
   calls?: number
+  /** Account limits, only when asked for with `limits: true`. */
+  limits?: { label: string; reset?: string; used_percent: number }[]
   compressions?: number
   context_max?: number
   context_percent?: number

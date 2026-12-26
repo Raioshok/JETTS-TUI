@@ -47,14 +47,14 @@ describe('applyDisplay', () => {
     expect(s.streaming).toBe(false)
   })
 
-  it('coerces legacy true + "on" alias to top', () => {
+  it('coerces legacy true + "on" alias to bottom', () => {
     const setBell = vi.fn()
 
     applyDisplay({ config: { display: { tui_statusbar: true as unknown as 'on' } } }, setBell)
-    expect($uiState.get().statusBar).toBe('top')
+    expect($uiState.get().statusBar).toBe('bottom')
 
     applyDisplay({ config: { display: { tui_statusbar: 'on' } } }, setBell)
-    expect($uiState.get().statusBar).toBe('top')
+    expect($uiState.get().statusBar).toBe('bottom')
   })
 
   it('applies v1 parity defaults when display fields are missing', () => {
@@ -66,7 +66,7 @@ describe('applyDisplay', () => {
     expect(setBell).toHaveBeenCalledWith(false)
     expect(s.inlineDiffs).toBe(true)
     expect(s.showReasoning).toBe(false)
-    expect(s.statusBar).toBe('top')
+    expect(s.statusBar).toBe('bottom')
     expect(s.streaming).toBe(true)
     expect(s.sections).toEqual({})
   })
@@ -166,10 +166,10 @@ describe('applyDisplay', () => {
 })
 
 describe('normalizeStatusBar', () => {
-  it('maps legacy bool + on alias to top/off', () => {
-    expect(normalizeStatusBar(true)).toBe('top')
+  it('maps legacy bool + on alias to bottom/off', () => {
+    expect(normalizeStatusBar(true)).toBe('bottom')
     expect(normalizeStatusBar(false)).toBe('off')
-    expect(normalizeStatusBar('on')).toBe('top')
+    expect(normalizeStatusBar('on')).toBe('bottom')
   })
 
   it('passes through the canonical enum', () => {
@@ -178,17 +178,17 @@ describe('normalizeStatusBar', () => {
     expect(normalizeStatusBar('bottom')).toBe('bottom')
   })
 
-  it('defaults missing/unknown values to top', () => {
-    expect(normalizeStatusBar(undefined)).toBe('top')
-    expect(normalizeStatusBar(null)).toBe('top')
-    expect(normalizeStatusBar('sideways')).toBe('top')
-    expect(normalizeStatusBar(42)).toBe('top')
+  it('defaults missing/unknown values to bottom', () => {
+    expect(normalizeStatusBar(undefined)).toBe('bottom')
+    expect(normalizeStatusBar(null)).toBe('bottom')
+    expect(normalizeStatusBar('sideways')).toBe('bottom')
+    expect(normalizeStatusBar(42)).toBe('bottom')
   })
 
   it('trims whitespace and folds case', () => {
     expect(normalizeStatusBar(' Bottom ')).toBe('bottom')
     expect(normalizeStatusBar('TOP')).toBe('top')
-    expect(normalizeStatusBar('  on  ')).toBe('top')
+    expect(normalizeStatusBar('  on  ')).toBe('bottom')
     expect(normalizeStatusBar('OFF')).toBe('off')
   })
 })
@@ -260,12 +260,12 @@ describe('normalizeIndicatorStyle', () => {
     expect(normalizeIndicatorStyle('UNICODE')).toBe('unicode')
   })
 
-  it('defaults to kaomoji for missing/unknown values', () => {
-    expect(normalizeIndicatorStyle(undefined)).toBe('kaomoji')
-    expect(normalizeIndicatorStyle(null)).toBe('kaomoji')
-    expect(normalizeIndicatorStyle('')).toBe('kaomoji')
-    expect(normalizeIndicatorStyle('sparkle')).toBe('kaomoji')
-    expect(normalizeIndicatorStyle(42)).toBe('kaomoji')
+  it('defaults to spark for missing/unknown values', () => {
+    expect(normalizeIndicatorStyle(undefined)).toBe('spark')
+    expect(normalizeIndicatorStyle(null)).toBe('spark')
+    expect(normalizeIndicatorStyle('')).toBe('spark')
+    expect(normalizeIndicatorStyle('sparkle')).toBe('spark')
+    expect(normalizeIndicatorStyle(42)).toBe('spark')
   })
 })
 
@@ -310,14 +310,14 @@ describe('applyDisplay → tui_status_indicator', () => {
     expect($uiState.get().indicatorStyle).toBe('unicode')
   })
 
-  it('falls back to kaomoji default when missing or invalid', () => {
+  it('falls back to spark default when missing or invalid', () => {
     const setBell = vi.fn()
 
     applyDisplay({ config: { display: {} } }, setBell)
-    expect($uiState.get().indicatorStyle).toBe('kaomoji')
+    expect($uiState.get().indicatorStyle).toBe('spark')
 
     applyDisplay({ config: { display: { tui_status_indicator: 'rainbow' } } }, setBell)
-    expect($uiState.get().indicatorStyle).toBe('kaomoji')
+    expect($uiState.get().indicatorStyle).toBe('spark')
   })
 })
 

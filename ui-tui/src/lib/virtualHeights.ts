@@ -75,8 +75,7 @@ export const estimatedMsgHeight = (
     leadGap = false,
     thinkingVisible = details,
     toolsVisible = details,
-    userPrompt = '',
-    withSeparator = false
+    userPrompt = ''
   }: {
     compact: boolean
     details: boolean
@@ -84,11 +83,10 @@ export const estimatedMsgHeight = (
     thinkingVisible?: boolean
     toolsVisible?: boolean
     userPrompt?: string
-    withSeparator?: boolean
   }
 ) => {
   if (msg.kind === 'intro') {
-    return msg.info?.version ? 9 : 5
+    return 4
   }
 
   if (msg.kind === 'panel') {
@@ -123,7 +121,8 @@ export const estimatedMsgHeight = (
 
     if (hasVisibleDetails) {
       h +=
-        (hasVisibleTools ? (msg.tools?.length ?? 0) : 0) +
+        // Each step is its name, its result and the blank line before the next.
+        (hasVisibleTools ? (msg.tools?.length ?? 0) * 3 - 1 : 0) +
         (hasVisibleThinking ? wrappedLines(msg.thinking ?? '', bodyWidth) : 0)
 
       if (msg.role === 'assistant' && /\S/.test(msg.text)) {
@@ -147,13 +146,6 @@ export const estimatedMsgHeight = (
   // remeasures. user / diff / slash never set this — they own their margins.
   if (leadGap) {
     h++
-  }
-
-  // Inter-turn separator above non-first user messages (1 rule row + 1
-  // top-margin row). The render-side gate is in appLayout.tsx; we trust
-  // the caller to pass `withSeparator` only when it matches that gate.
-  if (withSeparator) {
-    h += 2
   }
 
   return Math.max(1, h)

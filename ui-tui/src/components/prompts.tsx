@@ -1,7 +1,6 @@
 import { Box, Text, useInput, wrapAnsi } from '@jetts-tui/ink'
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 
-import { isMac } from '../lib/platform.js'
 import type { Theme } from '../theme.js'
 import type { ApprovalReq, ClarifyReq, ConfirmReq } from '../types.js'
 
@@ -12,7 +11,14 @@ const APPROVAL_OPTS = ['once', 'session', 'always', 'deny'] as const
 // tirith warning present → backend downgrades "always" to session scope, so drop it.
 const APPROVAL_OPTS_NO_ALWAYS = APPROVAL_OPTS.filter(o => o !== 'always')
 const APPROVAL_OPTS_SMART_DENY = ['once', 'deny'] as const
-const LABELS = { always: 'Always allow', deny: 'Deny', once: 'Allow once', session: 'Allow this session' } as const
+
+const LABELS = {
+  always: 'Always allow this command',
+  deny: 'No',
+  once: 'Yes, once',
+  session: 'Yes, for this session'
+} as const
+
 const CMD_PREVIEW_LINES = 10
 
 type ApprovalChoice = 'always' | 'deny' | 'once' | 'session'
@@ -80,6 +86,37 @@ export function approvalAction(
   return { kind: 'noop' }
 }
 
+/** One coloured rule, the question, then its answers: every prompt takes the input's place this way. */
+export function PromptFrame({ children, color, cols, hint, t, title }: PromptFrameProps) {
+  return (
+    <Box flexDirection="column">
+      <Text color={color}>{'─'.repeat(Math.max(1, cols - 2))}</Text>
+      <Box paddingLeft={1}>
+        <Text bold color={color} wrap="wrap">
+          {title}
+        </Text>
+      </Box>
+      {children}
+      <Box marginTop={1} paddingLeft={1}>
+        <Text color={t.color.muted}>{hint}</Text>
+      </Box>
+    </Box>
+  )
+}
+
+function PromptChoices({ choices, sel, t }: PromptChoicesProps) {
+  return (
+    <Box flexDirection="column" marginTop={1}>
+      {choices.map((choice, i) => (
+        <Text color={choice.color ?? t.color.text} key={choice.label} {...chipRowProps(t, sel === i)}>
+          {sel === i ? ' ❯ ' : '   '}
+          {i + 1}. {choice.label}{' '}
+        </Text>
+      ))}
+    </Box>
+  )
+}
+
 export function ApprovalPrompt({ cols = 80, onChoice, req, t }: ApprovalPromptProps) {
   const [sel, setSel] = useState(0)
   const opts = approvalOptions(req)
@@ -96,8 +133,8 @@ export function ApprovalPrompt({ cols = 80, onChoice, req, t }: ApprovalPromptPr
 
   // Wrap long single-line commands to the panel width instead of clipping the
   // tail (mirrors the CLI approval panel fix — the full command must be
-  // reviewable before approving). Border + paddingX + inner padding ≈ 8 cols.
-  const innerWidth = Math.max(20, cols - 8)
+  // reviewable before approving). Outer padding + indent = 6 cols.
+  const innerWidth = Math.max(20, cols - 6)
 
   const rawLines = req.command
     .split('\n')
@@ -107,12 +144,8 @@ export function ApprovalPrompt({ cols = 80, onChoice, req, t }: ApprovalPromptPr
   const overflow = rawLines.length - shown.length
 
   return (
-    <Box borderColor={t.color.warn} borderStyle="double" flexDirection="column" paddingX={1}>
-      <Text bold color={t.color.warn}>
-        ⚠ approval required · {req.description}
-      </Text>
-
-      <Box flexDirection="column" paddingLeft={1}>
+    <PromptFrame color={t.color.warn} cols={cols} hint="Enter to choose, Esc for no" t={t} title="Run this command?">
+      <Box flexDirection="column" marginTop={1} paddingLeft={3}>
         {shown.map((line, i) => (
           <Text color={t.color.text} key={i} wrap="truncate-end">
             {line || ' '}
@@ -120,25 +153,16 @@ export function ApprovalPrompt({ cols = 80, onChoice, req, t }: ApprovalPromptPr
         ))}
 
         {overflow > 0 ? (
-          <Text color={t.color.muted}>
-            … +{overflow} more line{overflow === 1 ? '' : 's'} (full text above)
+          <Text color={t.color.warn}>
+            {overflow} more line{overflow === 1 ? '' : 's'} not shown
           </Text>
         ) : null}
+
+        <Text color={t.color.muted}>{req.description}</Text>
       </Box>
 
-      <Text />
-
-      {opts.map((o, i) => (
-        <Text key={o}>
-          <Text color={t.color.muted} {...chipRowProps(t, sel === i)}>
-            {sel === i ? '▸ ' : '  '}
-            {i + 1}. {LABELS[o]}
-          </Text>
-        </Text>
-      ))}
-
-      <Text color={t.color.muted}>↑/↓ select · Enter confirm · 1-{opts.length} quick pick · Esc/Ctrl+C deny</Text>
-    </Box>
+      <PromptChoices choices={opts.map(o => ({ label: LABELS[o] }))} sel={sel} t={t} />
+    </PromptFrame>
   )
 }
 
@@ -147,13 +171,6 @@ export function ClarifyPrompt({ cols = 80, onAnswer, onCancel, req, t }: Clarify
   const [custom, setCustom] = useState('')
   const [typing, setTyping] = useState(false)
   const choices = req.choices ?? []
-
-  const heading = (
-    <Text bold>
-      <Text color={t.color.accent}>ask</Text>
-      <Text color={t.color.text}> {req.question}</Text>
-    </Text>
-  )
 
   useInput((ch, key) => {
     if (key.escape) {
@@ -190,11 +207,15 @@ export function ClarifyPrompt({ cols = 80, onAnswer, onCancel, req, t }: Clarify
 
   if (typing || !choices.length) {
     return (
-      <Box flexDirection="column">
-        {heading}
-
-        <Box>
-          <Text color={t.color.label}>{'> '}</Text>
+      <PromptFrame
+        color={t.color.accent}
+        cols={cols}
+        hint={`Enter to send, Esc to ${choices.length ? 'go back' : 'cancel'}`}
+        t={t}
+        title={req.question}
+      >
+        <Box marginTop={1} paddingLeft={1}>
+          <Text color={t.color.prompt}>{'❯ '}</Text>
           <TextInput
             color={t.color.text}
             columns={Math.max(20, cols - 6)}
@@ -203,36 +224,18 @@ export function ClarifyPrompt({ cols = 80, onAnswer, onCancel, req, t }: Clarify
             value={custom}
           />
         </Box>
-
-        <Text color={t.color.muted}>
-          Enter send · Esc {choices.length ? 'back' : 'cancel'} ·{' '}
-          {isMac ? 'Cmd+C copy · Cmd+V paste · Ctrl+C cancel' : 'Ctrl+C cancel'}
-        </Text>
-      </Box>
+      </PromptFrame>
     )
   }
 
   return (
-    <Box flexDirection="column">
-      {heading}
-
-      {[...choices, 'Other (type your answer)'].map((c, i) => (
-        <Text key={i}>
-          <Text color={t.color.muted} {...chipRowProps(t, sel === i)}>
-            {sel === i ? '▸ ' : '  '}
-            {i + 1}. {c}
-          </Text>
-        </Text>
-      ))}
-
-      <Text color={t.color.muted}>
-        ↑/↓ select · Enter confirm · 1-{choices.length + 1} quick pick · Esc/Ctrl+C cancel
-      </Text>
-    </Box>
+    <PromptFrame color={t.color.accent} cols={cols} hint="Enter to choose, Esc to cancel" t={t} title={req.question}>
+      <PromptChoices choices={[...choices, 'Something else'].map(label => ({ label }))} sel={sel} t={t} />
+    </PromptFrame>
   )
 }
 
-export function ConfirmPrompt({ onCancel, onConfirm, req, t }: ConfirmPromptProps) {
+export function ConfirmPrompt({ cols = 80, onCancel, onConfirm, req, t }: ConfirmPromptProps) {
   const [sel, setSel] = useState(0)
 
   useInput((ch, key) => {
@@ -271,30 +274,15 @@ export function ConfirmPrompt({ onCancel, onConfirm, req, t }: ConfirmPromptProp
   ]
 
   return (
-    <Box borderColor={accent} borderStyle="double" flexDirection="column" paddingX={1}>
-      <Text bold color={accent}>
-        {req.danger ? '⚠' : '?'} {req.title}
-      </Text>
-
+    <PromptFrame color={accent} cols={cols} hint="Enter to choose, Esc to cancel" t={t} title={req.title}>
       {req.detail ? (
-        <Box paddingLeft={1}>
+        <Box marginTop={1} paddingLeft={3}>
           <Text color={t.color.text}>{req.detail}</Text>
         </Box>
       ) : null}
 
-      <Text />
-
-      {rows.map((row, i) => (
-        <Text key={row.label}>
-          <Text color={sel === i ? row.color : t.color.muted} {...chipRowProps(t, sel === i)}>
-            {sel === i ? '▸ ' : '  '}
-            {i + 1}. {row.label}
-          </Text>
-        </Text>
-      ))}
-
-      <Text color={t.color.muted}>↑/↓ select · Enter confirm · Y/N or 1/2 quick · Esc cancel</Text>
-    </Box>
+      <PromptChoices choices={rows} sel={sel} t={t} />
+    </PromptFrame>
   )
 }
 
@@ -313,7 +301,23 @@ interface ClarifyPromptProps {
   t: Theme
 }
 
+interface PromptChoicesProps {
+  choices: { color?: string; label: string }[]
+  sel: number
+  t: Theme
+}
+
+interface PromptFrameProps {
+  children: ReactNode
+  color: string
+  cols: number
+  hint: string
+  t: Theme
+  title: string
+}
+
 interface ConfirmPromptProps {
+  cols?: number
   onCancel: () => void
   onConfirm: () => void
   req: ConfirmReq

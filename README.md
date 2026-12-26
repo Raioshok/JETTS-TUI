@@ -367,7 +367,7 @@ Type these inside a conversation — in the TUI, the desktop app, or any messagi
 | `/reasoning [level\|show\|hide\|full\|clamp] [--global]` | — | Everywhere | Manage reasoning effort and display |
 | `/fast [normal\|fast\|status] [--global]` | — | Everywhere | Toggle fast mode — OpenAI Priority Processing / Anthropic Fast Mode (Normal/Fast) |
 | `/skin [name]` | — | CLI/TUI | Show or change the display skin/theme |
-| `/indicator [kaomoji\|emoji\|unicode\|ascii]` | — | CLI/TUI | Pick the TUI busy-indicator style |
+| `/indicator [spark\|kaomoji\|emoji\|unicode\|ascii]` | — | CLI/TUI | Pick the TUI working-spinner style |
 | `/voice [on\|off\|tts\|status]` | — | Everywhere | Toggle voice mode |
 | `/busy [queue\|steer\|interrupt\|status]` | — | CLI/TUI | Control what Enter does while JettsTUI is working |
 

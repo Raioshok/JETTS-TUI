@@ -31,7 +31,8 @@ const buildUiState = (): UiState => ({
   showReasoning: false,
   sid: null,
   status: 'starting JettsTUI…',
-  statusBar: 'top',
+  reduceMotion: false,
+  statusBar: 'bottom',
   streaming: true,
   // Last session's resolved theme paints frame one (flash-free boot, like
   // the desktop's jettstui-boot-* keys); DEFAULT_THEME only on first launch.

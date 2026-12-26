@@ -142,7 +142,6 @@ export interface UseSessionLifecycleOptions {
   scrollRef: RefObject<null | ScrollBoxHandle>
   setHistoryItems: StateSetter<Msg[]>
   setLastUserMsg: StateSetter<string>
-  setSessionStartedAt: StateSetter<number>
   setStickyPrompt: StateSetter<string>
   setVoiceProcessing: StateSetter<boolean>
   setVoiceRecording: StateSetter<boolean>
@@ -160,7 +159,6 @@ export function useSessionLifecycle(opts: UseSessionLifecycleOptions) {
     scrollRef,
     setHistoryItems,
     setLastUserMsg,
-    setSessionStartedAt,
     setStickyPrompt,
     setVoiceProcessing,
     setVoiceRecording,
@@ -245,7 +243,6 @@ export function useSessionLifecycle(opts: UseSessionLifecycleOptions) {
       const requestedTitle = title?.trim() ?? ''
 
       resetSession()
-      setSessionStartedAt(Date.now())
 
       writeActiveSessionFile(r.session_id)
       patchUiState({
@@ -299,7 +296,7 @@ export function useSessionLifecycle(opts: UseSessionLifecycleOptions) {
 
       return r.session_id
     },
-    [closeSession, colsRef, onFreshSessionStarted, panel, resetSession, rpc, setHistoryItems, setSessionStartedAt, sys]
+    [closeSession, colsRef, onFreshSessionStarted, panel, resetSession, rpc, setHistoryItems, sys]
   )
 
   const newSession = useCallback(
@@ -335,7 +332,6 @@ export function useSessionLifecycle(opts: UseSessionLifecycleOptions) {
           const running = Boolean(r.running || r.status === 'working' || r.status === 'waiting')
 
           resetSession()
-          setSessionStartedAt(r.started_at ? r.started_at * 1000 : Date.now())
           const stored = toTranscriptMessages(r.messages)
           const transcript = [...stored, ...liveSessionInflightMessages(r.inflight, stored)]
           setHistoryItems(info ? [introMsg(info), ...transcript] : transcript)
@@ -356,7 +352,7 @@ export function useSessionLifecycle(opts: UseSessionLifecycleOptions) {
           patchUiState({ status: 'ready' })
         })
     },
-    [gw, resetSession, scrollRef, setHistoryItems, setSessionStartedAt, sys]
+    [gw, resetSession, scrollRef, setHistoryItems, sys]
   )
 
   const resumeById = useCallback(
@@ -388,7 +384,6 @@ export function useSessionLifecycle(opts: UseSessionLifecycleOptions) {
             const running = Boolean(r.running || r.status === 'working' || r.status === 'waiting')
 
             resetSession()
-            setSessionStartedAt(r.started_at ? r.started_at * 1000 : Date.now())
 
             const stored = toTranscriptMessages(r.messages)
             const resumed = [...stored, ...liveSessionInflightMessages(r.inflight, stored)]
@@ -416,7 +411,7 @@ export function useSessionLifecycle(opts: UseSessionLifecycleOptions) {
           })
       })
     },
-    [closeSession, colsRef, gw, panel, resetSession, rpc, scrollRef, setHistoryItems, setSessionStartedAt, sys]
+    [closeSession, colsRef, gw, panel, resetSession, rpc, scrollRef, setHistoryItems, sys]
   )
 
   const guardBusySessionSwitch = useCallback(

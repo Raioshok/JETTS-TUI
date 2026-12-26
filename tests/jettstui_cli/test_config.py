@@ -2283,6 +2283,24 @@ class TestCodexAppServerAutoConfig:
             assert raw["compression"]["codex_app_server_auto"] == "jettstui"
 
 
+class TestSparkIndicatorMigration:
+    """v34 drops the old spinner default that earlier migrations wrote to disk."""
+
+    @pytest.mark.parametrize(("stored", "kept"), [("kaomoji", None), ("emoji", "emoji")])
+    def test_only_the_old_default_is_dropped(self, tmp_path, stored, kept):
+        path = tmp_path / "config.yaml"
+        path.write_text(
+            f"_config_version: 33\ndisplay:\n  tui_status_indicator: {stored}\n  compact: true\n",
+            encoding="utf-8",
+        )
+        with patch.dict(os.environ, {"JETTSTUI_HOME": str(tmp_path)}):
+            migrate_config(interactive=False, quiet=True)
+
+        display = yaml.safe_load(path.read_text(encoding="utf-8"))["display"]
+        assert display.get("tui_status_indicator") == kept
+        assert display["compact"] is True
+
+
 class TestIsProviderEnabled:
     """``is_provider_enabled`` gates ``providers.<name>`` blocks for the
     model picker, ``/models`` listings and the runtime resolver. Default

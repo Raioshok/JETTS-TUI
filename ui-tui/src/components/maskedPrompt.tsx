@@ -3,24 +3,25 @@ import { useState } from 'react'
 
 import type { Theme } from '../theme.js'
 
+import { PromptFrame } from './prompts.js'
 import { TextInput } from './textInput.js'
 
-export function MaskedPrompt({ cols = 80, icon, label, onSubmit, sub, t }: MaskedPromptProps) {
+export function MaskedPrompt({ cols = 80, label, onSubmit, sub, t }: MaskedPromptProps) {
   const [value, setValue] = useState('')
 
   return (
-    <Box borderColor={t.color.warn} borderStyle="round" flexDirection="column" paddingX={1}>
-      <Text bold color={t.color.warn}>
-        {icon} {label}
-      </Text>
+    <PromptFrame color={t.color.warn} cols={cols} hint="Enter to submit, Esc to cancel" t={t} title={label}>
+      {sub && (
+        <Box paddingLeft={1}>
+          <Text color={t.color.muted}>{sub}</Text>
+        </Box>
+      )}
 
-      {sub && <Text color={t.color.muted}> {sub}</Text>}
-
-      <Box>
-        <Text color={t.color.label}>{'> '}</Text>
+      <Box marginTop={1} paddingLeft={1}>
+        <Text color={t.color.prompt}>{'❯ '}</Text>
         <TextInput
           color={t.color.text}
-          columns={Math.max(20, cols - 10)}
+          columns={Math.max(20, cols - 6)}
           mask="*"
           onChange={setValue}
           onSubmit={submitted => {
@@ -31,15 +32,12 @@ export function MaskedPrompt({ cols = 80, icon, label, onSubmit, sub, t }: Maske
           value={value}
         />
       </Box>
-
-      <Text color={t.color.muted}>Enter submit · Esc/Ctrl+C cancel</Text>
-    </Box>
+    </PromptFrame>
   )
 }
 
 interface MaskedPromptProps {
   cols?: number
-  icon: string
   label: string
   onSubmit: (v: string) => void
   sub?: string

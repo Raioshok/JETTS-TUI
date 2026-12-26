@@ -735,7 +735,6 @@ export const opsCommands: SlashCommand[] = [
         .then(
           ctx.guarded<ToolsConfigureResponse>(r => {
             if (r.info) {
-              ctx.session.setSessionStartedAt(Date.now())
               ctx.session.resetVisibleHistory(r.info)
             }
 

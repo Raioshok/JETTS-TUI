@@ -15,7 +15,7 @@ import type {
 } from '../../../gatewayTypes.js'
 import { formatVoiceRecordKey, parseVoiceRecordKey } from '../../../lib/platform.js'
 import { fmtK } from '../../../lib/text.js'
-import type { PanelSection } from '../../../types.js'
+import type { PanelBar, PanelSection } from '../../../types.js'
 import { applyConfiguredTuiTheme } from '../../createGatewayEventHandler.js'
 import { DEFAULT_INDICATOR_STYLE, INDICATOR_STYLES, type IndicatorStyle } from '../../interfaces.js'
 import { patchOverlayState } from '../../overlayStore.js'
@@ -374,7 +374,6 @@ export const sessionCommands: SlashCommand[] = [
 
           void ctx.session.closeSession(prevSid)
           patchUiState({ sid: r.session_id })
-          ctx.session.setSessionStartedAt(Date.now())
           ctx.transcript.sys(`branched → ${r.title ?? ''}`)
         })
       )
@@ -549,7 +548,7 @@ export const sessionCommands: SlashCommand[] = [
   },
 
   {
-    help: 'pick the busy indicator: kaomoji (default), emoji, unicode (braille), or ascii',
+    help: 'pick the working spinner: spark (default), kaomoji, emoji, unicode (braille), or ascii',
     name: 'indicator',
     usage: `/indicator [${INDICATOR_STYLES.join('|')}]`,
     run: (arg, ctx) => {
@@ -764,10 +763,10 @@ export const sessionCommands: SlashCommand[] = [
   },
 
   {
-    help: 'session token usage',
+    help: 'context, plan limits and cost of this session',
     name: 'usage',
     run: (_arg, ctx) => {
-      ctx.gateway.rpc<SessionUsageResponse>('session.usage', { session_id: ctx.sid }).then(r => {
+      ctx.gateway.rpc<SessionUsageResponse>('session.usage', { limits: true, session_id: ctx.sid }).then(r => {
         if (ctx.stale()) {
           return
         }
@@ -775,9 +774,10 @@ export const sessionCommands: SlashCommand[] = [
         const sys = ctx.transcript.sys
 
         if (r) {
-          patchUiState({
-            usage: { calls: r.calls ?? 0, input: r.input ?? 0, output: r.output ?? 0, total: r.total ?? 0 }
-          })
+          // Merge: the reply can omit the context numbers, and the footer still needs them.
+          const { limits: _limits, ...usage } = r
+
+          patchUiState(state => ({ ...state, usage: { ...state.usage, ...usage } }))
         }
 
         if (!r?.calls) {
@@ -788,23 +788,32 @@ export const sessionCommands: SlashCommand[] = [
 
         const f = (v: number | undefined) => (v ?? 0).toLocaleString()
 
-        const rows: [string, string][] = [
-          ['Model', r.model ?? ''],
-          ['Input tokens', f(r.input)],
-          ['Output tokens', f(r.output)],
-          ['Total tokens', f(r.total)],
-          ['API calls', f(r.calls)]
-        ]
-
-        const sections: PanelSection[] = [{ rows }]
+        const bars: PanelBar[] = (r.limits ?? []).map(limit => ({
+          label: limit.label,
+          note: limit.reset ? `Resets ${limit.reset}` : undefined,
+          ratio: limit.used_percent / 100
+        }))
 
         if (r.context_max) {
-          sections.push({ text: `Context: ${f(r.context_used)} / ${f(r.context_max)} (${r.context_percent}%)` })
+          bars.unshift({
+            label: 'Context',
+            note: `${f(r.context_used)} of ${f(r.context_max)} tokens`,
+            ratio: (r.context_percent ?? 0) / 100
+          })
         }
 
-        if (r.compressions) {
-          sections.push({ text: `Compressions: ${r.compressions}` })
-        }
+        const rows: [string, string][] = [
+          ['Model', r.model ?? ''],
+          ...(r.cost_usd != null
+            ? [['Cost', `${r.cost_status === 'estimated' ? 'about ' : ''}$${r.cost_usd.toFixed(2)}`] as [string, string]]
+            : []),
+          ['Tokens in', f(r.input)],
+          ['Tokens out', f(r.output)],
+          ['API calls', f(r.calls)],
+          ...(r.compressions ? [['Compressions', String(r.compressions)] as [string, string]] : [])
+        ]
+
+        const sections: PanelSection[] = [...(bars.length ? [{ bars }] : []), { rows, title: 'This session' }]
 
         ctx.transcript.panel('Usage', sections)
       })

@@ -6,7 +6,7 @@ import { useStore } from '@nanostores/react'
 import { Fragment, memo, useEffect, useMemo, useRef } from 'react'
 
 import { useGateway } from '../app/gatewayContext.js'
-import type { AppLayoutProps } from '../app/interfaces.js'
+import type { AppLayoutProps, BusyInputMode } from '../app/interfaces.js'
 import { $isBlocked, $overlayState, patchOverlayState } from '../app/overlayStore.js'
 import { $petBox } from '../app/petFlashStore.js'
 import { useTurnSelector } from '../app/turnStore.js'
@@ -29,12 +29,11 @@ import { AgentsOverlay } from './agentsOverlay.js'
 import {
   DetachedScrollIndicator,
   GoodVibesHeart,
-  StatusRule,
   StickyPromptTracker,
   TranscriptScrollbar
 } from './appChrome.js'
-import { FloatingOverlays, PromptZone } from './appOverlays.js'
-import { Panel, SessionPanel } from './branding.js'
+import { CompletionMenu, FloatingOverlays, PromptZone } from './appOverlays.js'
+import { Panel, StartHeader } from './branding.js'
 import { FpsOverlay } from './fpsOverlay.js'
 import { HelpHint } from './helpHint.js'
 import { Journey } from './journey.js'
@@ -47,9 +46,10 @@ import {
   ResidentWorkspaceSidebar,
   shouldUseResidentWorkspace
 } from './residentWorkspace.js'
+import { StatusFooter } from './statusFooter.js'
 import { LiveTodoPanel, StreamingAssistant } from './streamingAssistant.js'
 import { TextInput, type TextInputMouseApi } from './textInput.js'
-import { ComposerToolbar, TurnDivider, WorkspaceHeader } from './workspaceChrome.js'
+import { WorkingLine } from './workingLine.js'
 
 // Box geometry, kept here so the transcript's reservation math matches the
 // rendered overlay exactly.
@@ -124,6 +124,13 @@ export const PetPane = memo(function PetPane() {
   )
 })
 
+/** What Enter does while a turn runs. */
+const BUSY_PLACEHOLDER: Record<BusyInputMode, string> = {
+  interrupt: 'Type to stop this and ask something else',
+  queue: 'Type to queue your next message',
+  steer: 'Type to steer the agent'
+}
+
 const PromptPrefix = memo(function PromptPrefix({
   bold = false,
   color,
@@ -152,10 +159,14 @@ const PromptPrefix = memo(function PromptPrefix({
 const TranscriptPane = memo(function TranscriptPane({
   actions,
   composer,
+  fill = false,
   progress,
   status,
   transcript
-}: Pick<AppLayoutProps, 'actions' | 'composer' | 'progress' | 'status' | 'transcript'>) {
+}: Pick<AppLayoutProps, 'actions' | 'composer' | 'progress' | 'status' | 'transcript'> & {
+  /** Take the full height given; otherwise grow with the conversation, input right under it. */
+  fill?: boolean
+}) {
   const ui = useStore($uiState)
   const petBox = useStore($petBox)
   const railCols = useAmbientRailWidth('left') + useAmbientRailWidth('right')
@@ -184,29 +195,9 @@ const TranscriptPane = memo(function TranscriptPane({
     return -1
   }, [transcript.historyItems])
 
-  // Index of the first user-role message; every later user message gets a
-  // small dash above it so multi-turn transcripts visually segment by
-  // turn. -1 when no user message has been sent yet → no separator ever
-  // renders.
-  const firstUserIdx = useMemo(
-    () => transcript.historyItems.findIndex(m => m.role === 'user'),
-    [transcript.historyItems]
-  )
-
   return (
-    <Box flexDirection="column" flexGrow={1}>
-      <WorkspaceHeader
-        brand={ui.theme.brand.name}
-        busy={ui.busy}
-        cols={composer.cols - railCols}
-        cwd={status.cwdLabel}
-        mode={ui.info?.work_mode}
-        model={ui.info?.model ?? ''}
-        project={ui.info?.project?.name || ui.sessionTitle}
-        t={ui.theme}
-      />
-
-      <Box flexDirection="row" flexGrow={1}>
+    <Box flexDirection="column" flexGrow={1} flexShrink={1}>
+      <Box flexDirection="row" flexGrow={fill ? 1 : 0} flexShrink={1}>
         <ScrollBox
           flexDirection="column"
           flexGrow={1}
@@ -224,23 +215,15 @@ const TranscriptPane = memo(function TranscriptPane({
 
             {transcript.virtualRows.slice(transcript.virtualHistory.start, transcript.virtualHistory.end).map(row => (
               <Box flexDirection="column" key={row.key} ref={transcript.virtualHistory.measureRef(row.key)}>
-                {row.msg.role === 'user' && firstUserIdx >= 0 && row.index > firstUserIdx && (
-                  <TurnDivider t={ui.theme} />
-                )}
-
                 {row.msg.kind === 'intro' ? (
-                  <Box flexDirection="column" paddingTop={1}>
-                    {row.msg.info && (
-                      <SessionPanel
-                        info={row.msg.info}
-                        maxWidth={Math.max(1, composer.cols - 2)}
-                        sid={ui.sid}
-                        t={ui.theme}
-                      />
-                    )}
-                  </Box>
+                  <StartHeader cwd={status.cwdLabel} info={row.msg.info} t={ui.theme} />
                 ) : row.msg.kind === 'panel' && row.msg.panelData ? (
-                  <Panel sections={row.msg.panelData.sections} t={ui.theme} title={row.msg.panelData.title} />
+                  <Panel
+                    sections={row.msg.panelData.sections}
+                    still={ui.reduceMotion}
+                    t={ui.theme}
+                    title={row.msg.panelData.title}
+                  />
                 ) : (
                   <MessageLine
                     cols={bodyCols}
@@ -321,6 +304,7 @@ const ComposerPane = memo(function ComposerPane({
   const inputColumns = stableComposerColumns(composer.cols, promptWidth, TERMUX_TUI_MODE)
   const inputHeight = inputVisualHeight(composer.input, inputColumns)
   const inputMouseRef = useRef<null | TextInputMouseApi>(null)
+  const rule = <Text color={ui.theme.color.border}>{'─'.repeat(Math.max(1, composer.cols - 2))}</Text>
 
   const captureInputDrag = (e: GutterMouseEvent) => {
     if (e.button !== 0) {
@@ -372,27 +356,12 @@ const ComposerPane = memo(function ComposerPane({
         <ResidentInputTarget currentSessionId={ui.sid} sessions={ui.liveSessions} t={ui.theme} />
       ) : null}
 
-      <ComposerToolbar
-        busy={ui.busy}
-        busyInputMode={ui.busyInputMode}
-        cols={composer.cols}
-        mode={ui.info?.work_mode}
-        queueCount={composer.queuedDisplay.length}
-        t={ui.theme}
-      />
-
       <QueuedMessages
         cols={composer.cols}
         queued={composer.queuedDisplay}
         queueEditIdx={composer.queueEditIdx}
         t={ui.theme}
       />
-
-      {ui.bgTasks.size > 0 && (
-        <Text color={ui.theme.color.muted}>
-          {ui.bgTasks.size} background {ui.bgTasks.size === 1 ? 'task' : 'tasks'} running
-        </Text>
-      )}
 
       {status.showStickyPrompt ? (
         <Text color={ui.theme.color.muted} wrap="truncate-end">
@@ -404,14 +373,13 @@ const ComposerPane = memo(function ComposerPane({
         <Box height={1} onMouseDown={captureInputDrag} onMouseDrag={dragFromSpacer} onMouseUp={endInputDrag} />
       )}
 
-      <StatusRulePane at="top" composer={composer} status={status} />
+      {!isBlocked && <WorkingLine lastTurnMs={status.lastTurnMs} turnStartedAt={status.turnStartedAt} />}
+      {!isBlocked && <FooterPane at="top" composer={composer} status={status} />}
       <AmbientDock placement="dock-top" />
 
-      <Box flexDirection="column" marginTop={ui.statusBar === 'top' ? 0 : 1} position="relative">
+      <Box flexDirection="column">
         <FloatingOverlays
           cols={composer.cols}
-          compIdx={composer.compIdx}
-          completions={composer.completions}
           onActiveSessionClose={actions.closeLiveSession}
           onActiveSessionSelect={actions.activateLiveSession}
           onModelSelect={actions.onModelSelect}
@@ -421,10 +389,10 @@ const ComposerPane = memo(function ComposerPane({
           pagerPageSize={composer.pagerPageSize}
         />
 
-        {composer.input === '?' && !composer.inputBuf.length && <HelpHint cols={composer.cols} t={ui.theme} />}
-
         {!isBlocked && (
           <>
+            {rule}
+
             {composer.inputBuf.map((line, i) => (
               <Box key={i}>
                 <Box width={promptWidth}>
@@ -466,7 +434,7 @@ const ComposerPane = memo(function ComposerPane({
                   onChange={composer.updateInput}
                   onPaste={composer.handleTextPaste}
                   onSubmit={composer.submit}
-                  placeholder={composer.empty ? PLACEHOLDER : ui.busy ? 'Ctrl+C to interrupt…' : ''}
+                  placeholder={composer.empty ? PLACEHOLDER : ui.busy ? BUSY_PLACEHOLDER[ui.busyInputMode] : ''}
                   // Exactly the "(and N more toolsets…)" tone. `muted` is a
                   // MID-luminance family tone, so it reads receded on both
                   // poles even when polarity detection is wrong (transparent
@@ -482,14 +450,21 @@ const ComposerPane = memo(function ComposerPane({
                 <GoodVibesHeart t={ui.theme} tick={status.goodVibesTick} />
               </Box>
             </Box>
+
+            {rule}
           </>
         )}
       </Box>
 
-      {!composer.empty && !ui.sid && <Text color={ui.theme.color.muted}>⚕ {ui.status}</Text>}
-
       <AmbientDock placement="dock-bottom" />
-      <StatusRulePane at="bottom" composer={composer} status={status} />
+
+      {isBlocked ? null : composer.completions.length ? (
+        <CompletionMenu cols={composer.cols} compIdx={composer.compIdx} completions={composer.completions} />
+      ) : composer.input === '?' && !composer.inputBuf.length ? (
+        <HelpHint cols={composer.cols} t={ui.theme} />
+      ) : (
+        <FooterPane at="bottom" composer={composer} status={status} />
+      )}
     </NoSelect>
   )
 })
@@ -516,44 +491,31 @@ const JourneyPane = memo(function JourneyPane() {
   return <Journey gw={gw} onClose={() => patchOverlayState({ journey: false })} t={ui.theme} />
 })
 
-const StatusRulePane = memo(function StatusRulePane({
+const FooterPane = memo(function FooterPane({
   at,
   composer,
   status
 }: Pick<AppLayoutProps, 'composer' | 'status'> & { at: 'bottom' | 'top' }) {
   const ui = useStore($uiState)
+  // Startup and setup problems show here even with the footer turned off.
+  const position = ui.statusBar === 'off' && !ui.sid ? 'bottom' : ui.statusBar
 
-  if (ui.statusBar !== at) {
-    return null
-  }
-
-  return (
-    <Box marginTop={at === 'top' ? 1 : 0}>
-      <StatusRule
-        battery={ui.battery ? ui.batteryStatus : null}
-        bgCount={ui.bgTasks.size}
-        busy={ui.busy}
-        cols={composer.cols}
-        cwdLabel={status.cwdLabel}
-        focusView={ui.focusView}
-        indicatorStyle={ui.indicatorStyle}
-        lastTurnEndedAt={status.lastTurnEndedAt}
-        liveSessionCount={ui.liveSessionCount}
-        model={ui.info?.model ?? ''}
-        modelFast={ui.info?.fast || ui.info?.service_tier === 'priority'}
-        modelReasoningEffort={ui.info?.reasoning_effort}
-        notice={ui.notice}
-        onSessionCountClick={() => patchOverlayState({ sessions: true })}
-        sessionStartedAt={status.sessionStartedAt}
-        status={ui.status}
-        statusColor={status.statusColor}
-        t={ui.theme}
-        turnStartedAt={status.turnStartedAt}
-        usage={ui.usage}
-        voiceLabel={status.voiceLabel}
-        workMode={ui.info?.work_mode}
-      />
-    </Box>
+  return position !== at ? null : (
+    <StatusFooter
+      battery={ui.battery ? ui.batteryStatus : null}
+      bgCount={ui.bgTasks.size}
+      busy={ui.busy}
+      cols={composer.cols}
+      focusView={ui.focusView}
+      liveSessionCount={ui.liveSessionCount}
+      notice={ui.notice}
+      onSessionCountClick={() => patchOverlayState({ sessions: true })}
+      status={ui.status}
+      t={ui.theme}
+      usage={ui.usage}
+      voiceLabel={status.voiceLabel}
+      workMode={ui.info?.work_mode}
+    />
   )
 })
 
@@ -598,7 +560,7 @@ export const AppLayout = memo(function AppLayout({
   const extraBottomRows =
     composer.inputBuf.length +
     Math.min(4, composer.queuedDisplay.length) +
-    (ui.bgTasks.size > 0 ? 1 : 0) +
+    (ui.busy || status.lastTurnMs != null ? 2 : 0) +
     (hasPromptZone ? 8 : 0)
 
   // Inline mode skips AlternateScreen so the host terminal's native
@@ -612,7 +574,7 @@ export const AppLayout = memo(function AppLayout({
       <Box flexDirection="column" flexGrow={1} position="relative">
         <Box
           flexDirection="row"
-          flexGrow={1}
+          flexGrow={overlay.agents || overlay.journey ? 1 : 0}
           flexShrink={1}
           height={residentWorkspace ? Math.max(8, terminalRows - 7 - extraBottomRows) : undefined}
           minHeight={0}
@@ -652,6 +614,7 @@ export const AppLayout = memo(function AppLayout({
                   <TranscriptPane
                     actions={actions}
                     composer={residentComposer}
+                    fill
                     progress={progress}
                     status={status}
                     transcript={transcript}

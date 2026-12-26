@@ -34,9 +34,12 @@ describe('hasLeadGap', () => {
   })
 
   it('keeps same-group neighbours flush (the grouping)', () => {
-    expect(hasLeadGap(trail, trail)).toBe(false)
     expect(hasLeadGap(model, model)).toBe(false)
     expect(hasLeadGap(note, note)).toBe(false)
+  })
+
+  it('separates tool steps that landed in two blocks', () => {
+    expect(hasLeadGap(trail, trail)).toBe(true)
   })
 
   it('never gaps the first block (no predecessor)', () => {

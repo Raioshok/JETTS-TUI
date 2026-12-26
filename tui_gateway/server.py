@@ -2615,8 +2615,8 @@ def _set_session_cwd(session: dict, cwd: str) -> str:
 # Keep aligned with `INDICATOR_STYLES` / `DEFAULT_INDICATOR_STYLE` in
 # ``ui-tui/src/app/interfaces.ts`` — both ends validate against the
 # same shape so `config.get indicator` and the live TUI render agree.
-_INDICATOR_STYLES: tuple[str, ...] = ("ascii", "emoji", "kaomoji", "unicode")
-_INDICATOR_DEFAULT = "kaomoji"
+_INDICATOR_STYLES: tuple[str, ...] = ("ascii", "emoji", "kaomoji", "spark", "unicode")
+_INDICATOR_DEFAULT = "spark"
 
 _DASHBOARD_TURN_ISOLATION_DEFAULT = False
 _DASHBOARD_COMPUTE_HOST_HEARTBEAT_SECS_DEFAULT = 15
@@ -3422,7 +3422,7 @@ def _coerce_statusbar(raw) -> str:
         return "off"
     if isinstance(raw, str) and (s := raw.strip().lower()) in _STATUSBAR_MODES:
         return s
-    return "top"
+    return "bottom"
 
 
 _MOUSE_TRACKING_ALIASES = {
@@ -8692,6 +8692,36 @@ def _(rid, params: dict) -> dict:
     return _ok(rid, {"failed": False, "state": state})
 
 
+def _account_limits(agent) -> list[dict]:
+    """The provider's plan windows (5-hour, weekly, ...) for the /usage bars.
+
+    [] when the provider has none or does not answer in time.
+    """
+    from agent.account_usage import _format_reset, fetch_account_usage
+
+    pool = concurrent.futures.ThreadPoolExecutor(max_workers=1)
+    try:
+        snapshot = pool.submit(
+            fetch_account_usage,
+            getattr(agent, "provider", None),
+            base_url=getattr(agent, "base_url", None),
+            api_key=getattr(agent, "api_key", None),
+        ).result(timeout=5.0)
+    except Exception:
+        return []
+    finally:
+        pool.shutdown(wait=False)
+    return [
+        {
+            "label": window.label,
+            "used_percent": window.used_percent,
+            **({"reset": _format_reset(window.reset_at)} if window.reset_at else {}),
+        }
+        for window in (snapshot.windows if snapshot else ())
+        if window.used_percent is not None
+    ]
+
+
 @method("session.usage")
 def _(rid, params: dict) -> dict:
     session, err = _sess_nowait(params, rid)
@@ -8701,6 +8731,8 @@ def _(rid, params: dict) -> dict:
     usage: dict = _session_usage_snapshot(session)
     if agent is None and not usage:
         usage = {"calls": 0, "input": 0, "output": 0, "total": 0}
+    if params.get("limits") and agent is not None:
+        usage["limits"] = _account_limits(agent)
     return _ok(rid, usage)
 
 
@@ -13802,12 +13834,12 @@ def _(rid, params: dict) -> dict:
         raw = str(value or "").strip().lower()
         display = _load_cfg().get("display")
         d0 = display if isinstance(display, dict) else {}
-        current = _coerce_statusbar(d0.get("tui_statusbar", "top"))
+        current = _coerce_statusbar(d0.get("tui_statusbar", "bottom"))
 
         if raw in {"", "toggle"}:
-            nv = "top" if current == "off" else "off"
+            nv = "bottom" if current == "off" else "off"
         elif raw == "on":
-            nv = "top"
+            nv = "bottom"
         elif raw in _STATUSBAR_MODES:
             nv = raw
         else:
@@ -14977,7 +15009,7 @@ def _(rid, params: dict) -> dict:
     if key == "statusbar":
         display = _load_cfg().get("display")
         raw = (
-            display.get("tui_statusbar", "top") if isinstance(display, dict) else "top"
+            display.get("tui_statusbar", "bottom") if isinstance(display, dict) else "bottom"
         )
         return _ok(rid, {"value": _coerce_statusbar(raw)})
     if key == "focus":

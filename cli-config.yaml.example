@@ -1262,7 +1262,8 @@ delegation:
 # =============================================================================
 display:
   # Studio: compact workspace card, paired light/dark palette, quiet activity animation.
-  # Activate with /skin studio. Set reduce_motion to keep its activity marker static.
+  # Activate with /skin studio. Set reduce_motion to keep its activity marker
+  # (and the TUI's spinner, shimmer and fades) static.
   # skin: studio
   reduce_motion: false
   # Use compact banner mode (hides the ASCII-art banner, shows a single line).

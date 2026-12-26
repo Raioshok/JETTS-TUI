@@ -19,14 +19,14 @@ import React, { type ReactElement } from 'react'
 import { GatewayProvider } from '../../src/app/gatewayContext.js'
 import { patchOverlayState, resetOverlayState } from '../../src/app/overlayStore.js'
 import { patchUiState, resetUiState } from '../../src/app/uiStore.js'
-import { FloatingOverlays } from '../../src/components/appOverlays.js'
-import { SessionPanel } from '../../src/components/branding.js'
+import { CompletionMenu } from '../../src/components/appOverlays.js'
+import { StartHeader } from '../../src/components/branding.js'
 import {
   ResidentInputTarget,
   ResidentSessionPreview,
   ResidentWorkspaceSidebar
 } from '../../src/components/residentWorkspace.js'
-import { ComposerToolbar, WorkspaceHeader } from '../../src/components/workspaceChrome.js'
+import { StatusFooter } from '../../src/components/statusFooter.js'
 import type { SessionActiveItem } from '../../src/gatewayTypes.js'
 import { fromSkin, type Theme } from '../../src/theme.js'
 import type { SessionInfo } from '../../src/types.js'
@@ -282,6 +282,14 @@ const setup = (bgHex: string) => {
   resetUiState()
 }
 
+const footer = {
+  bgCount: 1,
+  busy: false,
+  liveSessionCount: 3,
+  status: 'ready',
+  usage: { calls: 1, context_max: 200_000, context_percent: 34, context_used: 68_000, input: 0, output: 0, total: 0 }
+}
+
 const scenes: Scene[] = []
 
 const addScene = (name: string, bgHex: string, skin: Record<string, string>) => {
@@ -305,17 +313,7 @@ for (const scene of scenes) {
 
   const intro = renderAnsi(
     <Box flexDirection="column">
-      <WorkspaceHeader
-        brand={scene.theme.brand.name}
-        busy={false}
-        cols={88}
-        cwd="~/code/jetts-tui"
-        mode="accept-edits"
-        model={info.model}
-        project="jettstui"
-        t={scene.theme}
-      />
-      <SessionPanel info={info} maxWidth={86} sid="d2a6ecf8" t={scene.theme} />
+      <StartHeader cwd="~/code/jetts-tui (main)" info={info} t={scene.theme} />
     </Box>,
     88
   )
@@ -323,31 +321,14 @@ for (const scene of scenes) {
   patchOverlayState({})
 
   const comps = renderAnsi(
-    <Box flexDirection="column" height={10} position="relative" width={88}>
-      <Box flexGrow={1} />
-      <FloatingOverlays
-        cols={88}
-        compIdx={0}
-        completions={completions}
-        onActiveSessionClose={pending}
-        onActiveSessionSelect={noop}
-        onModelSelect={noop}
-        onNewLiveSession={noop}
-        onNewPromptSession={noop}
-        onResumeSelect={noop}
-        pagerPageSize={8}
-      />
+    <Box flexDirection="column" width={88}>
+      <CompletionMenu cols={88} compIdx={0} completions={completions} />
     </Box>,
     88
   )
 
   const statusLine = renderAnsi(
     <Box flexDirection="column">
-      <ComposerToolbar busy={false} cols={88} mode="accept-edits" queueCount={0} t={scene.theme} />
-      <Text>
-        <Text color={scene.theme.color.statusGood}>— ready </Text>
-        <Text color={scene.theme.color.muted}>| opus 4.8 fast | 4s | voice off</Text>
-      </Text>
       <Text>
         <Text color={scene.theme.color.muted}>{scene.theme.brand.prompt} </Text>
         <Text backgroundColor={scene.theme.color.muted} color={scene.bg}>
@@ -355,6 +336,7 @@ for (const scene of scenes) {
         </Text>
         <Text color={scene.theme.color.muted}>ry &quot;fix the lint errors&quot;</Text>
       </Text>
+      <StatusFooter {...footer} cols={88} t={scene.theme} workMode="accept-edits" />
     </Box>,
     88
   )
@@ -382,20 +364,11 @@ const resident = renderAnsi(
         sessions={residentSessions}
         subagents={[]}
         t={residentScene.theme}
+        unread={new Map()}
       />
       <Box flexDirection="column" flexGrow={1}>
         <ResidentSessionPreview index={0} onSelect={noop} session={residentSessions[0]!} t={residentScene.theme} />
         <ResidentSessionPreview index={2} onSelect={noop} session={residentSessions[2]!} t={residentScene.theme} />
-        <WorkspaceHeader
-          brand={residentScene.theme.brand.name}
-          busy={false}
-          cols={90}
-          cwd="~/code/jetts-tui"
-          mode="accept-edits"
-          model={residentSessions[1]!.model ?? ''}
-          project="jettstui"
-          t={residentScene.theme}
-        />
         <Box flexDirection="column" flexGrow={1} paddingX={1}>
           <Text color={residentScene.theme.color.prompt}>You</Text>
           <Text color={residentScene.theme.color.text}>Rework the TUI into a resident-agent workspace.</Text>
@@ -405,7 +378,7 @@ const resident = renderAnsi(
       </Box>
     </Box>
     <ResidentInputTarget currentSessionId="agent-2" sessions={residentSessions} t={residentScene.theme} />
-    <ComposerToolbar busy={false} cols={120} mode="accept-edits" queueCount={0} t={residentScene.theme} />
+    <StatusFooter {...footer} cols={120} t={residentScene.theme} />
   </Box>,
   120
 )

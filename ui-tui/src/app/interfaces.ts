@@ -72,9 +72,9 @@ export interface Notice {
 // derived from this tuple so adding/removing a style only touches one
 // line — `useConfigSync` (validation) and `session.ts` (slash arg
 // validation + usage hint) both import it.
-export const INDICATOR_STYLES = ['ascii', 'emoji', 'kaomoji', 'unicode'] as const
+export const INDICATOR_STYLES = ['ascii', 'emoji', 'kaomoji', 'spark', 'unicode'] as const
 export type IndicatorStyle = (typeof INDICATOR_STYLES)[number]
-export const DEFAULT_INDICATOR_STYLE: IndicatorStyle = 'kaomoji'
+export const DEFAULT_INDICATOR_STYLE: IndicatorStyle = 'spark'
 
 export interface SelectionApi {
   captureScrolledRows: (firstRow: number, lastRow: number, side: 'above' | 'below') => void
@@ -340,6 +340,8 @@ export interface UiState {
   sessionTitle: string
   showReasoning: boolean
   indicatorStyle: IndicatorStyle
+  /** `display.reduce_motion`: spinners, shimmer and fades hold still. */
+  reduceMotion: boolean
   sid: null | string
   status: string
   statusBar: StatusBarMode
@@ -523,7 +525,6 @@ export interface SlashHandlerContext {
     newSession: (msg?: string, title?: string) => void
     resetVisibleHistory: (info?: null | SessionInfo) => void
     resumeById: (id: string) => void
-    setSessionStartedAt: StateSetter<number>
   }
   slashFlightRef: MutableRefObject<number>
   transcript: {
@@ -579,10 +580,8 @@ export interface AppLayoutProgressProps {
 export interface AppLayoutStatusProps {
   cwdLabel: string
   goodVibesTick: number
-  lastTurnEndedAt: null | number
-  sessionStartedAt: null | number
+  lastTurnMs: null | number
   showStickyPrompt: boolean
-  statusColor: string
   stickyPrompt: string
   turnStartedAt: null | number
   voiceLabel: string

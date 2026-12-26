@@ -28,7 +28,7 @@ describe('Termux composer prompt + width guards', () => {
 
   it('never over-allocates transcript body width on narrow panes', () => {
     // Old behavior hard-minned to 20 columns and overflowed narrow layouts.
-    expect(transcriptBodyWidth(24, 'assistant', '>', true)).toBe(19)
+    expect(transcriptBodyWidth(24, 'assistant', '>', true)).toBe(20)
     expect(transcriptBodyWidth(24, 'user', 'upstr >', true)).toBe(14)
     expect(transcriptBodyWidth(10, 'user', '>', true)).toBeGreaterThanOrEqual(1)
   })

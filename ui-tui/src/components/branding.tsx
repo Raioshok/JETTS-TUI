@@ -1,36 +1,13 @@
 import { Box, Text, useStdout } from '@jetts-tui/ink'
 import { useEffect, useState } from 'react'
-import unicodeSpinners from 'unicode-animations'
 
 import { artWidth, logo, LOGO_WIDTH } from '../banner.js'
-import { mix } from '../lib/color.js'
-import { flat } from '../lib/text.js'
 import type { Theme } from '../theme.js'
-import type { PanelSection, SessionInfo } from '../types.js'
+import type { PanelBar, PanelSection, SessionInfo } from '../types.js'
 
-import { Accordion } from './accordion.js'
-import { ShimmerRows } from './loaders.js'
+import { modelLabel } from './appChrome.js'
+import { useEaseIn } from './loaders.js'
 import { WidgetGrid } from './widgetGrid.js'
-
-const LOADER_TICK_MS = 120
-
-function InlineLoader({ label, t }: { label: string; t: Theme }) {
-  const [tick, setTick] = useState(0)
-  const spinner = unicodeSpinners.braille
-  const frame = spinner.frames[tick % spinner.frames.length] ?? '⠋'
-
-  useEffect(() => {
-    const id = setInterval(() => setTick(n => n + 1), Math.max(LOADER_TICK_MS, spinner.interval))
-
-    return () => clearInterval(id)
-  }, [spinner.interval])
-
-  return (
-    <Text color={t.color.muted} wrap="truncate">
-      <Text color={t.color.accent}>{frame}</Text> {label}
-    </Text>
-  )
-}
 
 export function ArtLines({ lines }: { lines: [string, string][] }) {
   // No `opaque`: the banner is top-level content with nothing behind it, so
@@ -190,304 +167,118 @@ export function Banner({ maxWidth, t }: { maxWidth?: number; t: Theme }) {
   )
 }
 
-// ── Skeleton ─────────────────────────────────────────────────────────
-//
-// Lazy sections render shimmer rows shaped like the real content (label
-// block + value run) instead of a blank gap that pops when data lands.
-// Row widths mirror the typical toolsets listing.
-const SKELETON_ROWS: readonly (readonly [number, number])[] = [
-  [7, 30],
-  [7, 9],
-  [14, 12],
-  [12, 12],
-  [7, 7],
-  [10, 13]
-]
+// ── Start header ─────────────────────────────────────────────────────
 
-// ── SessionPanel ─────────────────────────────────────────────────────
+const MARK = ['▀▀█▀', '  █ ', '▀▄▀ '] as const
 
-const SKILLS_MAX = 8
-const TOOLSETS_MAX = 8
-
-export function SessionPanel({ info, maxWidth, sid, t }: SessionPanelProps) {
-  const term = useStdout().stdout?.columns ?? 100
-  const cols = Math.max(1, Math.min(term, maxWidth ?? term))
-  const compactFrame = cols < 28
-  const w = Math.max(1, cols - (compactFrame ? 0 : 6))
-  const lineBudget = Math.max(12, w - 2)
-  const strip = (s: string) => (s.endsWith('_tools') ? s.slice(0, -6) : s)
-
-  // Hierarchy: labels lead in the label tone; member lists recede in the
-  // muted/text midpoint. Anchoring on MUTED (mid-luminance by construction)
-  // keeps the fade readable on both poles even when polarity detection is
-  // wrong — surface-relative blends go invisible when text is already pale.
-  const listFade = mix(t.color.muted, t.color.text, 0.5)
-
-  // ── Local collapse state for each section ──
-  const [toolsOpen, setToolsOpen] = useState(false)
-  const [skillsOpen, setSkillsOpen] = useState(false)
-  const [systemOpen, setSystemOpen] = useState(false)
-  const [mcpOpen, setMcpOpen] = useState(false)
-
-  const truncLine = (pfx: string, items: string[]) => {
-    let line = ''
-    let shown = 0
-
-    for (const item of [...items].sort()) {
-      const next = line ? `${line}, ${item}` : item
-
-      if (pfx.length + next.length > lineBudget) {
-        return line ? `${line}, …+${items.length - shown}` : `${item}, …`
-      }
-
-      line = next
-      shown++
-    }
-
-    return line
-  }
-
-  // ── Collapsible skills section ──
-  const skillEntries = Object.entries(info.skills).sort()
-  const skillsTotal = flat(info.skills).length
-  const skillsCatCount = skillEntries.length
-
-  const skillsBody = () => {
-    if (info.lazy && skillEntries.length === 0) {
-      return <InlineLoader label="scanning skills" t={t} />
-    }
-
-    const shown = skillEntries.slice(0, SKILLS_MAX)
-    const overflow = skillEntries.length - SKILLS_MAX
-
-    return (
-      <>
-        {shown.map(([k, vs]) => (
-          <Text key={k} wrap="truncate">
-            <Text color={t.color.label}>{strip(k)}: </Text>
-            <Text color={listFade}>{truncLine(strip(k) + ': ', vs)}</Text>
-          </Text>
-        ))}
-        {overflow > 0 && <Text color={t.color.muted}>(and {overflow} more categories…)</Text>}
-      </>
-    )
-  }
-
-  // ── Collapsible tools section ──
-  const toolEntries = Object.entries(info.tools).sort()
-  const toolsTotal = flat(info.tools).length
-
-  // MCP headline counts *connected* servers, not configured-but-disabled ones,
-  // so it matches the classic CLI banner (`sum(s.connected)` in
-  // jettstui/banner.py) and the "connected" label on the collapse toggle.
-  const mcpServers = info.mcp_servers ?? []
-  const mcpConnected = mcpServers.filter(s => s.connected).length
-
-  const toolsBody = () => {
-    if (info.lazy && toolEntries.length === 0) {
-      return <ShimmerRows color={listFade} highlight={t.color.label} rows={SKELETON_ROWS} />
-    }
-
-    const shown = toolEntries.slice(0, TOOLSETS_MAX)
-    const overflow = toolEntries.length - TOOLSETS_MAX
-
-    return (
-      <>
-        {shown.map(([k, vs]) => (
-          <Text key={k} wrap="truncate">
-            <Text color={t.color.label}>{strip(k)}: </Text>
-            <Text color={listFade}>{truncLine(strip(k) + ': ', vs)}</Text>
-          </Text>
-        ))}
-        {overflow > 0 && <Text color={t.color.muted}>(and {overflow} more toolsets…)</Text>}
-      </>
-    )
-  }
-
-  // ── Collapsible MCP section ──
-  const mcpBody = () => (
-    <>
-      {(info.mcp_servers ?? []).map(s => (
-        <Text key={s.name} wrap="truncate">
-          <Text color={t.color.muted}>{`  ${s.name} `}</Text>
-          <Text color={t.color.muted}>{`[${s.transport}]`}</Text>
-          <Text color={t.color.muted}>: </Text>
-          {s.connected ? (
-            <Text color={t.color.text}>
-              {s.tools} tool{s.tools === 1 ? '' : 's'}
-            </Text>
-          ) : s.disabled || s.status === 'disabled' ? (
-            <Text color={t.color.muted}>disabled</Text>
-          ) : s.status === 'connecting' ? (
-            <Text color={t.color.warn}>connecting</Text>
-          ) : s.status === 'configured' ? (
-            <Text color={t.color.muted}>configured</Text>
-          ) : (
-            <Text color={t.color.error}>failed</Text>
-          )}
-        </Text>
-      ))}
-    </>
+/** Three quiet rows: who, which model, where. Warnings only when there is one. */
+export function StartHeader({ cwd, info, t }: StartHeaderProps) {
+  const failed = (info?.mcp_servers ?? []).filter(
+    s => !s.connected && !s.disabled && !['configured', 'connecting', 'disabled'].includes(s.status ?? '')
   )
 
-  // ── System prompt body ──
-  const sysPromptLen = (info.system_prompt ?? '').length
+  const behind = info?.update_behind ?? 0
 
-  const systemBody = () => {
-    if (sysPromptLen === 0) {
-      return <Text color={t.color.muted}>No system prompt loaded.</Text>
-    }
+  const warnings = [
+    behind > 0
+      ? `${behind} ${behind === 1 ? 'commit' : 'commits'} behind. Run ${info?.update_command || 'jettstui update'} to update.`
+      : '',
+    info?.install_warning ?? '',
+    failed.length ? `MCP not connected: ${failed.map(s => s.name).join(', ')}. See /mcp.` : ''
+  ].filter(Boolean)
 
-    return <Text color={t.color.muted}>{info.system_prompt}</Text>
-  }
-
-  const infoColumn = (
-    <Box flexDirection="column" width="100%">
-      <Box justifyContent="space-between">
-        <Text bold color={t.color.accent} wrap="truncate-end">
-          {info.model.split('/').pop()}
-        </Text>
-        <Text color={t.color.muted} wrap="truncate-end">
-          {info.reasoning_effort ? `${info.reasoning_effort} reasoning` : ''}
-          {info.fast || info.service_tier === 'priority' ? ' · fast' : ''}
-        </Text>
-      </Box>
-      <Text color={t.color.muted} wrap="truncate-end">
-        {info.cwd || process.cwd()}
+  const rows = [
+    <Text key="name" wrap="truncate-end">
+      <Text bold color={t.color.text}>
+        {t.brand.name}
       </Text>
-      {(sid || info.version) && (
-        <Text color={t.color.sessionBorder} wrap="truncate-end">
-          {sid ? `session ${sid}` : ''}
-          {sid && info.version ? '  ·  ' : ''}
-          {info.version ? `v${info.version}${info.release_date ? ` · ${info.release_date}` : ''}` : ''}
-        </Text>
-      )}
-
-      {/* ── Tools (collapsed by default; details stay one click away) ── */}
-      <Box flexDirection="column" marginTop={1}>
-        <Accordion onToggle={() => setToolsOpen(v => !v)} open={toolsOpen} t={t} title="Available Tools">
-          {toolsBody()}
-        </Accordion>
-      </Box>
-
-      {/* ── Skills (collapsed by default) ── */}
-      <Box flexDirection="column" marginTop={1}>
-        <Accordion
-          count={skillsTotal}
-          onToggle={() => setSkillsOpen(v => !v)}
-          open={skillsOpen}
-          suffix={skillsCatCount > 0 ? `in ${skillsCatCount} categor${skillsCatCount === 1 ? 'y' : 'ies'}` : undefined}
-          t={t}
-          title="Available Skills"
-        >
-          {skillsBody()}
-        </Accordion>
-      </Box>
-
-      {/* ── System Prompt (collapsed by default) ── */}
-      {sysPromptLen > 0 && (
-        <Box flexDirection="column" marginTop={1}>
-          <Accordion
-            onToggle={() => setSystemOpen(v => !v)}
-            open={systemOpen}
-            suffix={`— ${sysPromptLen.toLocaleString()} chars`}
-            t={t}
-            title="System Prompt"
-          >
-            {systemBody()}
-          </Accordion>
-        </Box>
-      )}
-
-      {/* ── MCP Servers (collapsed by default) ── */}
-      {mcpServers.length > 0 && (
-        <Box flexDirection="column" marginTop={1}>
-          <Accordion
-            count={mcpConnected}
-            onToggle={() => setMcpOpen(v => !v)}
-            open={mcpOpen}
-            suffix="connected"
-            t={t}
-            title="MCP Servers"
-          >
-            {mcpBody()}
-          </Accordion>
-        </Box>
-      )}
-
-      <Text />
-
-      <Text color={t.color.text}>
-        {/* Lazy boot: never print "0 tools · 0 skills" while counts load. */}
-        {info.lazy && !toolsTotal ? '… ' : `${toolsTotal} `}tools{' · '}
-        {info.lazy && !skillsTotal ? '… ' : `${skillsTotal} `}skills
-        {mcpConnected ? ` · ${mcpConnected} MCP` : ''}
-        {' · '}
-        <Text color={t.color.muted}>/help for commands</Text>
-      </Text>
-
-      {typeof info.update_behind === 'number' && info.update_behind > 0 && (
-        <Text bold color={t.color.warn}>
-          ! {info.update_behind} {info.update_behind === 1 ? 'commit' : 'commits'} behind
-          <Text bold={false} color={t.color.warn} dimColor>
-            {' '}
-            - run{' '}
-          </Text>
-          <Text bold color={t.color.warn}>
-            {info.update_command || 'jettstui update'}
-          </Text>
-          <Text bold={false} color={t.color.warn} dimColor>
-            {' '}
-            to update
-          </Text>
-        </Text>
-      )}
-
-      {info.install_warning && (
-        <Text bold color={t.color.warn} wrap="wrap">
-          ! {info.install_warning}
-        </Text>
-      )}
-    </Box>
-  )
+      {info?.version ? <Text color={t.color.muted}>{` v${info.version}`}</Text> : null}
+    </Text>,
+    <Text color={t.color.muted} key="model" wrap="truncate-end">
+      {info?.model
+        ? modelLabel(info.model, info.reasoning_effort, info.fast || info.service_tier === 'priority')
+        : 'Your AI workspace'}
+    </Text>,
+    <Text color={t.color.muted} key="cwd" wrap="truncate-end">
+      {cwd}
+    </Text>
+  ]
 
   return (
-    <Box
-      borderColor={t.color.border}
-      borderStyle={compactFrame ? undefined : 'round'}
-      marginBottom={1}
-      paddingX={compactFrame ? 0 : 2}
-      paddingY={compactFrame ? 0 : 1}
-    >
-      <WidgetGrid
-        cols={w}
-        columns={1}
-        gap={0}
-        paddingX={0}
-        paddingY={0}
-        rowGap={0}
-        widgets={[{ children: infoColumn, id: 'session-info' }]}
-      />
+    <Box flexDirection="column" paddingTop={1}>
+      {rows.map((row, i) => (
+        <Box key={MARK[i]}>
+          <Box flexShrink={0} width={6}>
+            <Text color={t.color.accent}>{MARK[i]}</Text>
+          </Box>
+          <Box flexShrink={1}>{row}</Box>
+        </Box>
+      ))}
+      {warnings.map(warning => (
+        <Box key={warning} marginTop={1}>
+          <Text color={t.color.warn} wrap="wrap">
+            {warning}
+          </Text>
+        </Box>
+      ))}
     </Box>
   )
 }
 
-export function Panel({ sections, t, title }: PanelProps) {
+const BAR_FILL_MS = 600
+const BAR_MAX_COLS = 50
+const NEARLY_FULL = 0.8
+
+// Bars already filled once: scrolling a panel back into view must not replay it.
+const filledBars = new WeakSet<PanelBar>()
+
+function MeterBar({ bar, still, t }: { bar: PanelBar; still: boolean; t: Theme }) {
+  const [animate] = useState(() => !still && !filledBars.has(bar))
+  const eased = useEaseIn(animate ? BAR_FILL_MS : 0)
+  const cols = useStdout().stdout?.columns ?? 80
+  const width = Math.max(8, Math.min(BAR_MAX_COLS, cols - 24))
+  const ratio = Math.max(0, Math.min(1, bar.ratio))
+  const filled = Math.round(ratio * eased * width)
+
+  useEffect(() => {
+    filledBars.add(bar)
+  }, [bar])
+
   return (
-    <Box borderColor={t.color.border} borderStyle="round" flexDirection="column" paddingX={2} paddingY={1}>
-      <Box justifyContent="center" marginBottom={1}>
-        <Text bold color={t.color.primary}>
-          {title}
-        </Text>
-      </Box>
+    <Box flexDirection="column">
+      <Text bold color={t.color.text}>
+        {bar.label}
+      </Text>
+      <Text wrap="truncate-end">
+        <Text color={ratio > NEARLY_FULL ? t.color.warn : t.color.accent}>{'█'.repeat(filled)}</Text>
+        <Text color={t.color.completionCurrentBg}>{'█'.repeat(width - filled)}</Text>
+        <Text color={t.color.text}>{`  ${Math.round(ratio * eased * 100)}%`}</Text>
+      </Text>
+      {bar.note ? <Text color={t.color.muted}>{bar.note}</Text> : null}
+    </Box>
+  )
+}
+
+export function Panel({ sections, still = false, t, title }: PanelProps) {
+  return (
+    <Box flexDirection="column" marginTop={1} paddingLeft={2}>
+      <Text bold color={t.color.accent}>
+        {title}
+      </Text>
 
       {sections.map((sec, si) => (
-        <Box flexDirection="column" key={si} marginTop={si > 0 ? 1 : 0}>
+        <Box flexDirection="column" key={si} marginTop={1}>
           {sec.title && (
-            <Text bold color={t.color.accent}>
+            <Text bold color={t.color.text}>
               {sec.title}
             </Text>
           )}
+
+          {sec.bars?.map((bar, bi) => (
+            <Box flexDirection="column" key={bar.label} marginTop={bi > 0 ? 1 : 0}>
+              <MeterBar bar={bar} still={still} t={t} />
+            </Box>
+          ))}
 
           {sec.rows?.map(([k, v], ri) => (
             <Text key={ri} wrap="truncate">
@@ -511,13 +302,14 @@ export function Panel({ sections, t, title }: PanelProps) {
 
 interface PanelProps {
   sections: PanelSection[]
+  /** Reduced motion: draw bars at their final width. */
+  still?: boolean
   t: Theme
   title: string
 }
 
-interface SessionPanelProps {
-  info: SessionInfo
-  maxWidth?: number
-  sid?: string | null
+interface StartHeaderProps {
+  cwd: string
+  info?: SessionInfo
   t: Theme
 }

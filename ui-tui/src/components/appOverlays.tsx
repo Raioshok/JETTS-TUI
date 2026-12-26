@@ -1,14 +1,17 @@
-import { Box, stringWidth, Text, useStdout } from '@jetts-tui/ink'
+import { Box, stringWidth, Text } from '@jetts-tui/ink'
 import { useStore } from '@nanostores/react'
 import type { ReactNode } from 'react'
 
 import { useGateway } from '../app/gatewayContext.js'
 import type { AppOverlaysProps } from '../app/interfaces.js'
 import { $overlayState, patchOverlayState } from '../app/overlayStore.js'
-import { $uiSessionId, $uiTheme } from '../app/uiStore.js'
+import { $uiSessionId, $uiState, $uiTheme } from '../app/uiStore.js'
+import { mix } from '../lib/color.js'
+import type { Theme } from '../theme.js'
 
 import { ActiveSessionSwitcher } from './activeSessionSwitcher.js'
 import { FloatBox } from './appChrome.js'
+import { useEaseIn } from './loaders.js'
 import { MaskedPrompt } from './maskedPrompt.js'
 import { ModelPicker } from './modelPicker.js'
 import { OverlayHint } from './overlayControls.js'
@@ -19,7 +22,8 @@ import { ApprovalPrompt, ClarifyPrompt, ConfirmPrompt } from './prompts.js'
 import { SkillsHub } from './skillsHub.js'
 import { WidgetGrid, type WidgetGridWidget } from './widgetGrid.js'
 
-const COMPLETION_WINDOW = 16
+const COMPLETION_WINDOW = 8
+const HIGHLIGHT_FADE_MS = 150
 
 /**
  * A prompt hosted in a single-cell WidgetGrid with the classic 1-cell padding.
@@ -30,13 +34,13 @@ const COMPLETION_WINDOW = 16
  */
 function PromptCell({ children, cols, id }: { children: ReactNode; cols: number; id: string }) {
   return (
-    <Box flexDirection="column" flexShrink={0}>
+    <Box flexDirection="column" flexShrink={0} marginTop={1}>
       <WidgetGrid
         cols={cols}
         columns={1}
         gap={0}
         paddingX={1}
-        paddingY={1}
+        paddingY={0}
         rowGap={0}
         widgets={[
           {
@@ -83,7 +87,7 @@ export function PromptZone({
 
     return (
       <PromptCell cols={cols} id="confirm">
-        <ConfirmPrompt onCancel={onCancel} onConfirm={onConfirm} req={req} t={theme} />
+        <ConfirmPrompt cols={cols} onCancel={onCancel} onConfirm={onConfirm} req={req} t={theme} />
       </PromptCell>
     )
   }
@@ -105,7 +109,7 @@ export function PromptZone({
   if (overlay.sudo) {
     return (
       <PromptCell cols={cols} id="sudo">
-        <MaskedPrompt cols={cols} icon="🔐" label="sudo password required" onSubmit={onSudoSubmit} t={theme} />
+        <MaskedPrompt cols={cols} label="Your computer password (sudo)" onSubmit={onSudoSubmit} t={theme} />
       </PromptCell>
     )
   }
@@ -115,7 +119,6 @@ export function PromptZone({
       <PromptCell cols={cols} id="secret">
         <MaskedPrompt
           cols={cols}
-          icon="🔑"
           label={overlay.secret.prompt}
           onSubmit={onSecretSubmit}
           sub={`for ${overlay.secret.envVar}`}
@@ -130,8 +133,6 @@ export function PromptZone({
 
 export function FloatingOverlays({
   cols,
-  compIdx,
-  completions,
   onActiveSessionSelect,
   onActiveSessionClose,
   onModelSelect,
@@ -142,8 +143,6 @@ export function FloatingOverlays({
 }: Pick<
   AppOverlaysProps,
   | 'cols'
-  | 'compIdx'
-  | 'completions'
   | 'onActiveSessionSelect'
   | 'onActiveSessionClose'
   | 'onModelSelect'
@@ -153,7 +152,6 @@ export function FloatingOverlays({
   | 'pagerPageSize'
 >) {
   const { gw } = useGateway()
-  const { stdout } = useStdout()
   const overlay = useStore($overlayState)
   const sid = useStore($uiSessionId)
   const theme = useStore($uiTheme)
@@ -167,23 +165,9 @@ export function FloatingOverlays({
     overlay.pluginsHub
   )
 
-  const showCompletions = !hasModalOverlay && completions.length > 0
-  const hasAny = hasModalOverlay || showCompletions
-
-  if (!hasAny) {
+  if (!hasModalOverlay) {
     return null
   }
-
-  // Clamp completion window to terminal height so short split panes never clip
-  // the top of the completion list above row 0.
-  const completionWindow = Math.max(4, Math.min(COMPLETION_WINDOW, (stdout?.rows ?? 24) - 10))
-
-  // Fixed viewport centered on compIdx — previously the slice end was
-  // compIdx + 8 so the dropdown grew from 8 rows to 16 as the user scrolled
-  // down, bouncing the height on every keystroke.
-  const viewportSize = Math.min(completionWindow, completions.length)
-
-  const start = Math.max(0, Math.min(compIdx - Math.floor(completionWindow / 2), completions.length - viewportSize))
 
   // Subtract FloatBox chrome (2 border cols + 2 padding cols = 4) from each
   // child panel's maxWidth so panels never overflow the terminal's right edge.
@@ -320,75 +304,83 @@ export function FloatingOverlays({
     })
   }
 
-  if (showCompletions) {
-    const boxWidth = Math.max(16, cols - 6)
-
-    widgets.push({
-      id: 'completions',
-      render: () => (
-        <FloatBox color={theme.color.primary}>
-          {/* No painted panel fill: FloatBox is `opaque`, so rows sit on the
-              terminal's own background — the one color that is always right
-              on a canvas we don't own (a full completionBg fill was the lone
-              surface painting its own background, which is why it could
-              disagree with every other overlay). Only the ACTIVE row carries
-              a selection chip, mirroring the session switcher. */}
-          <Box flexDirection="column" width={boxWidth}>
-            {(() => {
-              const visible = completions.slice(start, start + viewportSize)
-              // Two-column grid: the name track auto-sizes to the widest
-              // visible command (capped on narrow viewports), so descriptions align.
-              const rawNameW = Math.max(...visible.map(item => stringWidth(item.display))) + 2
-              const nameW = Math.min(Math.max(10, Math.floor(boxWidth * 0.55)), rawNameW)
-
-              return visible.map((item, i) => {
-                const active = start + i === compIdx
-                const row = listRowStyle(theme, active)
-
-                return (
-                  <Box
-                    backgroundColor={row.backgroundColor}
-                    flexDirection="row"
-                    key={`${start + i}:${item.text}:${item.display}:${item.meta ?? ''}`}
-                    width="100%"
-                  >
-                    <Box flexShrink={0} width={nameW}>
-                      <Text
-                        backgroundColor={row.backgroundColor}
-                        bold
-                        color={active ? (row.color ?? theme.color.label) : theme.color.label}
-                        wrap="truncate-end"
-                      >
-                        {' '}
-                        {item.display}
-                      </Text>
-                    </Box>
-                    {item.meta ? (
-                      // Descriptions in the neutral gray, NOT a gold-family
-                      // tone — label vs muted are near-twins on some skins,
-                      // which made command and description read as one run.
-                      // Active row: meta rides the chip, so it uses row ink.
-                      <Text
-                        backgroundColor={row.backgroundColor}
-                        color={active ? row.color : theme.color.statusFg}
-                        wrap="truncate-end"
-                      >
-                        {item.meta}
-                      </Text>
-                    ) : null}
-                  </Box>
-                )
-              })
-            })()}
-          </Box>
-        </FloatBox>
-      )
-    })
-  }
-
   return (
-    <Box alignItems="flex-start" bottom="100%" flexDirection="column" left={0} position="absolute" right={0}>
+    <Box alignItems="flex-start" flexDirection="column">
       <WidgetGrid cols={cols} columns={1} gap={0} paddingX={0} paddingY={0} rowGap={0} widgets={widgets} />
     </Box>
   )
+}
+
+/** The command list, opening straight under the input. */
+export function CompletionMenu({ cols, compIdx, completions }: Pick<AppOverlaysProps, 'cols' | 'compIdx' | 'completions'>) {
+  const { reduceMotion, theme } = useStore($uiState)
+  const size = Math.min(COMPLETION_WINDOW, completions.length)
+  // Fixed-height window centred on the selection, so the list never changes size while scrolling.
+  const start = Math.max(0, Math.min(compIdx - Math.floor(COMPLETION_WINDOW / 2), completions.length - size))
+  const visible = completions.slice(start, start + size)
+  const width = Math.max(1, cols - 2)
+  const nameWidth = Math.min(Math.floor(width * 0.55), Math.max(...visible.map(item => stringWidth(item.display))) + 5)
+
+  return (
+    <Box flexDirection="column" width={width}>
+      {visible.map((item, i) => (
+        <CompletionRow
+          active={start + i === compIdx}
+          item={item}
+          key={`${start + i}:${item.text}:${item.display}`}
+          nameWidth={nameWidth}
+          still={reduceMotion}
+          t={theme}
+        />
+      ))}
+    </Box>
+  )
+}
+
+function CompletionRow({ active, item, nameWidth, still, t }: CompletionRowProps) {
+  const row = listRowStyle(t, active)
+
+  const cells = (backgroundColor?: string) => (
+    <Box backgroundColor={backgroundColor} width="100%">
+      <Box flexShrink={0} width={nameWidth}>
+        <Text backgroundColor={backgroundColor} color={active ? row.color : t.color.text} wrap="truncate-end">
+          <Text color={t.color.accent}>{active ? ' ❯ ' : '   '}</Text>
+          {item.display}
+        </Text>
+      </Box>
+      {item.meta ? (
+        <Text backgroundColor={backgroundColor} color={active ? row.color : t.color.muted} wrap="truncate-end">
+          {item.meta}
+        </Text>
+      ) : null}
+    </Box>
+  )
+
+  return active && row.backgroundColor ? (
+    <FadeIn from={t.color.completionBg} still={still} to={row.backgroundColor}>
+      {cells}
+    </FadeIn>
+  ) : (
+    cells()
+  )
+}
+
+/** Mounts with each newly selected row, so moving the selection fades its highlight in. */
+function FadeIn({ children, from, still, to }: FadeInProps) {
+  return children(mix(from, to, useEaseIn(still ? 0 : HIGHLIGHT_FADE_MS)))
+}
+
+interface CompletionRowProps {
+  active: boolean
+  item: AppOverlaysProps['completions'][number]
+  nameWidth: number
+  still: boolean
+  t: Theme
+}
+
+interface FadeInProps {
+  children: (backgroundColor: string) => ReactNode
+  from: string
+  still: boolean
+  to: string
 }

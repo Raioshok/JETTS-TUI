@@ -30,8 +30,8 @@ narrow previews, hiding secondary session details before sacrificing primary fac
 
 Only active work animates. The existing idle behavior remains still. Set
 `display.reduce_motion: true` to freeze Studio's activity marker and the CLI's
-command marker; elapsed time still refreshes. This setting does not control
-animations in the separate Ink or desktop applications.
+command marker; elapsed time still refreshes. It also holds the Ink TUI's
+spinner, shimmer and fades still. The desktop application has its own setting.
 
 ## Verification and preview
 

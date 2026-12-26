@@ -1,9 +1,11 @@
 import { Box, NoSelect, Text } from '@jetts-tui/ink'
+import { useStore } from '@nanostores/react'
 import { memo, type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
-import spinners, { type BrailleSpinnerName } from 'unicode-animations'
 
+import { $uiState } from '../app/uiStore.js'
 import { THINKING_COT_MAX } from '../config/limits.js'
 import { sectionMode } from '../domain/details.js'
+import { mix } from '../lib/color.js'
 import {
   buildSubagentTree,
   fmtTokens,
@@ -21,7 +23,6 @@ import {
   fmtK,
   formatToolCall,
   parseToolTrailResultLine,
-  pick,
   splitToolDuration,
   thinkingPreview,
   toolTrailLabel
@@ -37,8 +38,7 @@ import type {
   ThinkingMode
 } from '../types.js'
 
-const THINK: BrailleSpinnerName[] = ['helix', 'breathe', 'orbit', 'dna', 'waverows', 'snake', 'pulse']
-const TOOL: BrailleSpinnerName[] = ['cascade', 'scan', 'diagswipe', 'fillsweep', 'rain', 'columns', 'sparkle']
+import { useShimmerPhase } from './loaders.js'
 
 const fmtElapsed = (ms: number) => {
   const sec = Math.max(0, ms) / 1000
@@ -148,28 +148,6 @@ function TreeNode({
       {open ? children?.(nextTreeRails(rails, branch)) : null}
     </Box>
   )
-}
-
-export function Spinner({ color, variant = 'think' }: { color: string; variant?: 'think' | 'tool' }) {
-  const spin = useMemo(() => {
-    const raw = spinners[pick(variant === 'tool' ? TOOL : THINK)]
-
-    return { ...raw, frames: raw.frames.map(f => [...f][0] ?? '⠀') }
-  }, [variant])
-
-  const [frame, setFrame] = useState(0)
-
-  useEffect(() => {
-    setFrame(0)
-  }, [spin])
-
-  useEffect(() => {
-    const id = setInterval(() => setFrame(f => (f + 1) % spin.frames.length), spin.interval)
-
-    return () => clearInterval(id)
-  }, [spin])
-
-  return <Text color={color}>{spin.frames[frame]}</Text>
 }
 
 interface DetailRow {
@@ -610,6 +588,7 @@ export const Thinking = memo(function Thinking({
   branch = 'last',
   mode = 'truncated',
   rails = [],
+  plain = false,
   reasoning,
   streaming = false,
   t
@@ -617,6 +596,8 @@ export const Thinking = memo(function Thinking({
   active?: boolean
   branch?: TreeBranch
   mode?: ThinkingMode
+  /** Indented text without a tree stem (the main transcript). */
+  plain?: boolean
   rails?: TreeRails
   reasoning: string
   streaming?: boolean
@@ -634,8 +615,7 @@ export const Thinking = memo(function Thinking({
     return null
   }
 
-  return (
-    <TreeRow branch={branch} rails={rails} t={t}>
+  const body = (
       <Box flexDirection="column" flexGrow={1}>
         {preview ? (
           mode === 'full' ? (
@@ -659,18 +639,89 @@ export const Thinking = memo(function Thinking({
           </Text>
         )}
       </Box>
+  )
+
+  return plain ? (
+    <Box paddingLeft={2}>{body}</Box>
+  ) : (
+    <TreeRow branch={branch} rails={rails} t={t}>
+      {body}
     </TreeRow>
   )
 })
+
+// ── Tool steps ───────────────────────────────────────────────────────
+
+const PULSE_TICKS = 12
+
+/** `Terminal("ls -la") (0.3s)` split into what each part is, so each gets its own tone. */
+export const splitToolCall = (call: string) => {
+  const { duration, label } = splitToolDuration(call)
+  const match = label.match(/^([^("]+)\("([\s\S]*)"\)$/)
+
+  return { arg: match?.[2] ?? '', duration: duration.trim(), name: match?.[1] ?? label }
+}
+
+/** Breathes between the text and muted tones while its tool runs. */
+function PulseDot({ t }: { t: Theme }) {
+  const phase = useShimmerPhase(useStore($uiState).reduceMotion ? 0 : Infinity)
+  const depth = (1 - Math.cos((phase / PULSE_TICKS) * Math.PI * 2)) / 2
+
+  return <Text color={mix(t.color.text, t.color.muted, depth)}>●</Text>
+}
+
+function ToolStep({ children, group, hint, onClick, t }: ToolStepProps) {
+  const { arg, duration, name } = splitToolCall(group.label)
+  const failed = group.color === t.color.error
+
+  return (
+    <Box flexDirection="column">
+      <Box onClick={onClick}>
+        <NoSelect flexShrink={0} fromLeftEdge width={2}>
+          {group.live ? <PulseDot t={t} /> : <Text color={failed ? t.color.error : t.color.ok}>{failed ? '✗' : '●'}</Text>}
+        </NoSelect>
+        <Text color={t.color.muted} wrap="truncate-end">
+          <Text bold color={group.color}>
+            {name}
+          </Text>
+          {arg ? `(${arg})` : ''}
+          {duration ? `  ${duration.replace(/[()]/g, '')}` : ''}
+          {hint}
+        </Text>
+      </Box>
+      {group.details.map((detail, i) => (
+        <Box key={detail.key}>
+          <NoSelect flexShrink={0} fromLeftEdge width={5}>
+            <Text color={t.color.muted}>{i ? '' : '  ⎿'}</Text>
+          </NoSelect>
+          <Box flexGrow={1} flexShrink={1}>
+            <Text color={detail.color} wrap="wrap-trim">
+              {detail.content}
+            </Text>
+          </Box>
+        </Box>
+      ))}
+      {children}
+    </Box>
+  )
+}
+
+interface ToolStepProps {
+  children?: ReactNode
+  group: Group
+  hint?: string
+  onClick: (event: { ctrlKey?: boolean; shiftKey?: boolean }) => void
+  t: Theme
+}
 
 // ── ToolTrail ────────────────────────────────────────────────────────
 
 interface Group {
   color: string
-  content: ReactNode
   details: DetailRow[]
   key: string
   label: string
+  live?: boolean
 }
 
 export const ToolTrail = memo(function ToolTrail({
@@ -809,7 +860,6 @@ export const ToolTrail = memo(function ToolTrail({
     if (parsed) {
       groups.push({
         color: parsed.mark === '✗' ? t.color.error : t.color.text,
-        content: parsed.call,
         details: [],
         key: `tr-${i}`,
         label: parsed.call
@@ -832,8 +882,8 @@ export const ToolTrail = memo(function ToolTrail({
 
       groups.push({
         color: t.color.text,
-        content: label,
-        details: [{ color: t.color.muted, content: 'drafting...', dimColor: true, key: `tr-${i}-d` }],
+        live: busy,
+        details: [{ color: t.color.muted, content: 'drafting…', key: `tr-${i}-d` }],
         key: `tr-${i}`,
         label
       })
@@ -846,13 +896,7 @@ export const ToolTrail = memo(function ToolTrail({
         color: t.color.muted,
         dimColor: true,
         key: `tr-${i}`,
-        content: groups.length ? (
-          <>
-            <Spinner color={t.color.accent} variant="think" /> {line}
-          </>
-        ) : (
-          line
-        )
+        content: line
       })
 
       continue
@@ -867,7 +911,8 @@ export const ToolTrail = memo(function ToolTrail({
     groups.push({
       color: t.color.text,
       key: tool.id,
-      label,
+      label: tool.startedAt ? `${label} (${fmtElapsed(now - tool.startedAt)})` : label,
+      live: true,
       details: tool.verboseArgs
         ? [
             {
@@ -877,13 +922,7 @@ export const ToolTrail = memo(function ToolTrail({
               key: `${tool.id}-args`
             }
           ]
-        : [],
-      content: (
-        <>
-          <Spinner color={t.color.tool} variant="tool" /> {label}
-          {tool.startedAt ? ` (${fmtElapsed(now - tool.startedAt)})` : ''}
-        </>
-      )
+        : []
     })
   }
 
@@ -904,30 +943,12 @@ export const ToolTrail = memo(function ToolTrail({
   const tokenCount =
     reasoningTokens && reasoningTokens > 0 ? reasoningTokens : reasoning ? estimateTokensRough(reasoning) : 0
 
-  const toolTokenCount = toolTokens ?? 0
-  const totalTokenCount = tokenCount + toolTokenCount
   const thinkingTokensLabel = tokenCount > 0 ? `~${fmtK(tokenCount)} tokens` : null
 
   const toolTokensLabel = toolTokens !== undefined && toolTokens > 0 ? `~${fmtK(toolTokens)} tokens` : undefined
 
-  const totalTokensLabel = tokenCount > 0 && toolTokenCount > 0 ? `~${fmtK(totalTokenCount)} total` : null
   const delegateGroups = groups.filter(g => g.label.startsWith('Delegate Task'))
   const inlineDelegateKey = hasSubagents && delegateGroups.length === 1 ? delegateGroups[0]!.key : null
-
-  const toolLabel = (group: Group) => {
-    const { duration, label } = splitToolDuration(String(group.content))
-
-    return duration ? (
-      <>
-        {label}
-        <Text color={t.color.statusFg} dim>
-          {duration}
-        </Text>
-      </>
-    ) : (
-      group.content
-    )
-  }
 
   // ── Backstop: floating alerts when every panel is hidden ─────────
   //
@@ -1051,6 +1072,7 @@ export const ToolTrail = memo(function ToolTrail({
           active={reasoningActive}
           branch="last"
           mode="full"
+          plain
           rails={rails}
           reasoning={busy ? reasoning : cot}
           streaming={busy && reasoningStreaming}
@@ -1060,19 +1082,15 @@ export const ToolTrail = memo(function ToolTrail({
     })
   }
 
+  const toggleTools = (deep?: boolean) => (deep ? expandAll() : setOpenTools(v => !v))
+
   if (hasTools && visible.tools !== 'hidden') {
     panels.push({
-      header: (
+      header: openTools ? null : (
         <Chevron
           count={groups.length}
-          onClick={shift => {
-            if (shift) {
-              expandAll()
-            } else {
-              setOpenTools(v => !v)
-            }
-          }}
-          open={openTools}
+          onClick={toggleTools}
+          open={false}
           suffix={toolTokensLabel}
           t={t}
           title="Tool calls"
@@ -1082,51 +1100,20 @@ export const ToolTrail = memo(function ToolTrail({
       open: openTools,
       render: rails => (
         <Box flexDirection="column">
-          {groups.map((group, index) => {
-            const branch: TreeBranch = index === groups.length - 1 ? 'last' : 'mid'
-            const childRails = nextTreeRails(rails, branch)
-            const hasInlineSubagents = inlineDelegateKey === group.key
-            // Surface the /agents hint the moment a delegate group appears —
-            // while it's still in-flight and before any subagent has
-            // registered — so users can open the live monitor immediately.
-            const isDelegateGroup = group.label.startsWith('Delegate Task')
-
-            return (
-              <Box flexDirection="column" key={group.key}>
-                <TreeTextRow
-                  branch={branch}
-                  color={group.color}
-                  content={
-                    <>
-                      {group.color === t.color.error ? (
-                        <Text color={t.color.error}>✗ </Text>
-                      ) : (
-                        <Text color={t.color.tool}>● </Text>
-                      )}
-                      {toolLabel(group)}
-                      {isDelegateGroup ? (
-                        <Text color={t.color.statusFg} dim>
-                          {'  (/agents to monitor)'}
-                        </Text>
-                      ) : null}
-                    </>
-                  }
-                  rails={rails}
-                  t={t}
-                />
-                {group.details.map((detail, detailIndex) => (
-                  <Detail
-                    {...detail}
-                    branch={detailIndex === group.details.length - 1 && !hasInlineSubagents ? 'last' : 'mid'}
-                    key={detail.key}
-                    rails={childRails}
-                    t={t}
-                  />
-                ))}
-                {hasInlineSubagents ? renderSubagentList(childRails) : null}
-              </Box>
-            )
-          })}
+          {groups.map((group, index) => (
+            <Box flexDirection="column" key={group.key} marginTop={index > 0 ? 1 : 0}>
+              <ToolStep
+                group={group}
+                // Offered the moment a delegate step appears, before any
+                // subagent has registered, so the live view is one command away.
+                hint={group.label.startsWith('Delegate Task') ? '  /agents to watch' : undefined}
+                onClick={event => toggleTools(event.shiftKey || event.ctrlKey)}
+                t={t}
+              >
+                {inlineDelegateKey === group.key ? renderSubagentList(nextTreeRails(rails, 'last')) : null}
+              </ToolStep>
+            </Box>
+          ))}
         </Box>
       )
     })
@@ -1200,35 +1187,14 @@ export const ToolTrail = memo(function ToolTrail({
     })
   }
 
-  const topCount = panels.length + (totalTokensLabel ? 1 : 0)
-
   return (
     <Box flexDirection="column">
       {panels.map((panel, index) => (
-        <TreeNode
-          branch={index === topCount - 1 ? 'last' : 'mid'}
-          header={panel.header}
-          key={panel.key}
-          open={panel.open}
-          t={t}
-        >
-          {panel.render}
-        </TreeNode>
+        <Box flexDirection="column" key={panel.key} marginTop={index > 0 ? 1 : 0}>
+          {panel.header}
+          {panel.open ? panel.render([]) : null}
+        </Box>
       ))}
-      {totalTokensLabel ? (
-        <TreeTextRow
-          branch="last"
-          color={t.color.statusFg}
-          content={
-            <>
-              <Text color={t.color.accent}>Σ </Text>
-              {totalTokensLabel}
-            </>
-          }
-          dimColor
-          t={t}
-        />
-      ) : null}
       {ambientAlerts.length > 0 ? (
         <Box flexDirection="column">
           {ambientAlerts.map(i => (

@@ -50,6 +50,27 @@ export function Shimmer({
   )
 }
 
+/** The same highlight band swept across real text. */
+export function ShimmerText({ color, highlight, phase, text }: ShimmerTextProps) {
+  const chars = [...text]
+  const [pre, band] = shimmerSegments(chars.length, phase)
+
+  return (
+    <Text color={color} wrap="truncate-end">
+      {chars.slice(0, pre).join('')}
+      <Text color={highlight}>{chars.slice(pre, pre + band).join('')}</Text>
+      {chars.slice(pre + band).join('')}
+    </Text>
+  )
+}
+
+interface ShimmerTextProps {
+  color: string
+  highlight: string
+  phase: number
+  text: string
+}
+
 // ── Shared shimmer clock ─────────────────────────────────────────────
 //
 // ONE interval drives every mounted shimmer composition (review on #20379,
@@ -59,7 +80,7 @@ export function Shimmer({
 // subscribers do, and all updates land in one timer callback so React
 // batches them into a single render pass.
 
-const TICK_MS = 90
+export const TICK_MS = 90
 
 /** Animation budget per mount. A lazy watch session can stay lazy
  *  indefinitely — after the budget the skeleton freezes in place (still
@@ -123,6 +144,35 @@ export function useShimmerPhase(animateMs = SHIMMER_ANIMATE_MS): number {
   }, [animateMs])
 
   return phase
+}
+
+const EASE_STEP_MS = 30
+
+/** 0 → 1 once over `ms`, fast then settling. Returns 1 straight away when `ms` is 0. */
+export function useEaseIn(ms: number): number {
+  const [progress, setProgress] = useState(ms > 0 ? 0 : 1)
+
+  useEffect(() => {
+    if (ms <= 0) {
+      return setProgress(1)
+    }
+
+    const startedAt = Date.now()
+
+    const id = setInterval(() => {
+      const ratio = Math.min(1, (Date.now() - startedAt) / ms)
+
+      setProgress(1 - (1 - ratio) ** 3)
+
+      if (ratio === 1) {
+        clearInterval(id)
+      }
+    }, EASE_STEP_MS)
+
+    return () => clearInterval(id)
+  }, [ms])
+
+  return progress
 }
 
 /** Skeleton rows shaped like `label: value` content, diagonal shimmer.

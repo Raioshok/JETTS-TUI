@@ -2059,9 +2059,9 @@ DEFAULT_CONFIG = {
         # responses, log lines, tool outputs, or slash-command descriptions.
         # Supported: en, zh, ja, de, es, fr, tr, uk.  Unknown values fall back to en.
         "language": "en",
-        # TUI busy indicator style: kaomoji (default), emoji, unicode (braille
+        # TUI working spinner: spark (default), kaomoji, emoji, unicode (braille
         # spinner), or ascii.  Live-swappable via `/indicator <style>`.
-        "tui_status_indicator": "kaomoji",
+        "tui_status_indicator": "spark",
         # Seconds between prompt_toolkit redraws in the classic CLI when idle.
         # Default 1.0 keeps the wall-clock status-bar read-outs (idle-since-
         # last-turn) ticking and keeps the bottom chrome alive during idle —
@@ -3877,7 +3877,7 @@ DEFAULT_CONFIG = {
     },
 
     # Config schema version - bump this when adding new required fields
-    "_config_version": 33,
+    "_config_version": 34,
 }
 
 # =============================================================================
@@ -6939,6 +6939,18 @@ def migrate_config(interactive: bool = True, quiet: bool = False) -> Dict[str, A
                     "delegation.max_concurrent_children now caps background "
                     "delegations too."
                 )
+
+    # ── Version 33 → 34: the TUI's default spinner is now "spark" ──
+    # Older migrations wrote the previous default into config.yaml as a literal
+    # "kaomoji", so a stored one is almost always that default, not a choice.
+    if current_ver < 34:
+        config = read_raw_config()
+        raw_display = config.get("display")
+        if isinstance(raw_display, dict) and raw_display.get("tui_status_indicator") == "kaomoji":
+            del raw_display["tui_status_indicator"]
+            _persist_migration(config)
+            if not quiet:
+                print("  ✓ TUI spinner is now \"spark\" (/indicator kaomoji brings the faces back)")
 
     # ── Post-migration: disable exfiltration-shaped MCP stdio entries ──
     # Users can hand-edit mcp_servers, and older installs may already contain a

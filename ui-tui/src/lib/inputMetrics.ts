@@ -175,7 +175,7 @@ export function composerPromptWidth(promptText: string) {
 }
 
 export function transcriptGutterWidth(role: Role, userPrompt: string) {
-  return role === 'user' ? composerPromptWidth(userPrompt) : 3
+  return role === 'user' ? composerPromptWidth(userPrompt) : 2
 }
 
 export function transcriptBodyWidth(totalCols: number, role: Role, userPrompt: string, termuxMode = false) {

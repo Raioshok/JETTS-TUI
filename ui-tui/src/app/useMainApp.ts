@@ -79,22 +79,6 @@ const capHistory = (items: Msg[]): Msg[] => {
   return items[0]?.kind === 'intro' ? [items[0]!, ...items.slice(-(MAX_HISTORY - 1))] : items.slice(-MAX_HISTORY)
 }
 
-const statusColorOf = (status: string, t: { error: string; muted: string; ok: string; warn: string }) => {
-  if (status === 'ready') {
-    return t.ok
-  }
-
-  if (status.startsWith('error')) {
-    return t.error
-  }
-
-  if (status === 'interrupted') {
-    return t.warn
-  }
-
-  return t.muted
-}
-
 export interface PromptLiveSessionOptions {
   dispatchSubmission: (full: string) => void
   maybeWarn: (value: unknown) => void
@@ -200,10 +184,9 @@ export function useMainApp(gw: GatewayClient) {
   const [voiceRecording, setVoiceRecording] = useState(false)
   const [voiceProcessing, setVoiceProcessing] = useState(false)
   const [voiceRecordKey, setVoiceRecordKey] = useState<ParsedVoiceRecordKey>(DEFAULT_VOICE_RECORD_KEY)
-  const [sessionStartedAt, setSessionStartedAt] = useState(() => Date.now())
   const [dashboardFreshSessionId, setDashboardFreshSessionId] = useState<null | string>(null)
   const [turnStartedAt, setTurnStartedAt] = useState<null | number>(null)
-  const [lastTurnEndedAt, setLastTurnEndedAt] = useState<null | number>(null)
+  const [lastTurnMs, setLastTurnMs] = useState<null | number>(null)
   // Bumped by the gateway `reaction` event (core-detected affection).
   const goodVibesTick = useStore($goodVibesTick)
   const [bellOnComplete, setBellOnComplete] = useState(false)
@@ -381,11 +364,6 @@ export function useMainApp(gw: GatewayClient) {
     return cache
   }, [heightCacheKey])
 
-  // Index of the first user-role message — separator-rendering in
-  // appLayout.tsx skips this row, so the height estimator must skip it
-  // too. -1 when no user message exists yet (no row will gate true).
-  const firstUserIdx = useMemo(() => virtualRows.findIndex(r => r.msg.role === 'user'), [virtualRows])
-
   const estimateRowHeight = useCallback(
     (index: number) =>
       estimatedMsgHeight(virtualRows[index]!.msg, cols, {
@@ -401,13 +379,11 @@ export function useMainApp(gw: GatewayClient) {
         ),
         thinkingVisible: thinkingDetailsVisible,
         toolsVisible: toolsDetailsVisible,
-        userPrompt: ui.theme.brand.prompt,
-        withSeparator: virtualRows[index]!.msg.role === 'user' && firstUserIdx >= 0 && index > firstUserIdx
+        userPrompt: ui.theme.brand.prompt
       }),
     [
       cols,
       detailsVisible,
-      firstUserIdx,
       thinkingDetailsVisible,
       toolsDetailsVisible,
       ui.compact,
@@ -548,7 +524,6 @@ export function useMainApp(gw: GatewayClient) {
     scrollRef,
     setHistoryItems,
     setLastUserMsg,
-    setSessionStartedAt,
     setStickyPrompt,
     setVoiceProcessing,
     setVoiceRecording,
@@ -565,13 +540,18 @@ export function useMainApp(gw: GatewayClient) {
     if (ui.busy) {
       setTurnStartedAt(prev => prev ?? Date.now())
     } else if (turnStartedAt != null) {
-      // Only stamp the idle marker when a turn was actually live — busy is
-      // also false on mount and we don't want a phantom "done" timestamp
-      // before the first turn has completed.
-      setLastTurnEndedAt(Date.now())
+      // Only when a turn was actually live: busy is also false on mount.
+      setLastTurnMs(Date.now() - turnStartedAt)
       setTurnStartedAt(null)
     }
   }, [ui.busy, turnStartedAt])
+
+  // Another session's turn is not this one's. Runs after the effect above, so
+  // switching away from a busy session leaves no "Worked for" behind.
+  useEffect(() => {
+    setLastTurnMs(null)
+    setTurnStartedAt(null)
+  }, [ui.sid])
 
   useConfigSync({ gw, setBellOnComplete, setVoiceEnabled, setVoiceRecordKey, sid: ui.sid })
   useBatteryPoll(gw)
@@ -957,7 +937,6 @@ export function useMainApp(gw: GatewayClient) {
           newSession: session.newSession,
           resetVisibleHistory: session.resetVisibleHistory,
           resumeById: session.resumeById,
-          setSessionStartedAt
         },
         slashFlightRef,
         transcript: { page, panel, send, setHistoryItems, sys, trimLastExchange: session.trimLastExchange },
@@ -1207,15 +1186,10 @@ export function useMainApp(gw: GatewayClient) {
 
   const appStatus = useMemo(
     () => ({
-      // Cap the status-bar cwd/branch label tighter than the shared default so
-      // it doesn't dominate the bar; the status rule reserves the left-side
-      // essentials and truncates this further on narrow terminals.
-      cwdLabel: fmtProjectCwdBranch(cwd, gitBranch, ui.info?.project?.name, 28),
+      cwdLabel: fmtProjectCwdBranch(cwd, gitBranch, ui.info?.project?.name, Math.max(20, cols - 10)),
       goodVibesTick,
-      lastTurnEndedAt: ui.sid ? lastTurnEndedAt : null,
-      sessionStartedAt: ui.sid ? sessionStartedAt : null,
+      lastTurnMs: ui.sid ? lastTurnMs : null,
       showStickyPrompt: !!stickyPrompt,
-      statusColor: statusColorOf(ui.status, ui.theme.color),
       stickyPrompt,
       turnStartedAt: ui.sid ? turnStartedAt : null,
       // CLI parity: the classic prompt_toolkit status bar shows a red dot
@@ -1231,11 +1205,11 @@ export function useMainApp(gw: GatewayClient) {
               : ''
     }),
     [
+      cols,
       cwd,
       gitBranch,
       goodVibesTick,
-      lastTurnEndedAt,
-      sessionStartedAt,
+      lastTurnMs,
       stickyPrompt,
       turnStartedAt,
       ui,

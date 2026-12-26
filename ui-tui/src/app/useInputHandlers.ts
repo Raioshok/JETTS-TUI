@@ -187,6 +187,9 @@ export function useInputHandlers(ctx: InputHandlerContext): InputHandlerResult {
     terminal.selection.clearSelection()
   }
 
+  const stopTurn = (sid: string) =>
+    turnController.interruptTurn({ appendMessage: actions.appendMessage, gw: gateway.gw, sid, sys: actions.sys })
+
   const cancelOverlayFromCtrlC = () => {
     if (overlay.clarify) {
       return actions.answerClarify('')
@@ -525,6 +528,10 @@ export function useInputHandlers(ctx: InputHandlerContext): InputHandlerResult {
       return clearSelection()
     }
 
+    if (key.escape && live.busy && live.sid) {
+      return stopTurn(live.sid)
+    }
+
     if (key.upArrow && !cState.input && cState.inputBuf.length > 0) {
       const popped = cState.inputBuf[cState.inputBuf.length - 1] ?? ''
 
@@ -616,12 +623,7 @@ export function useInputHandlers(ctx: InputHandlerContext): InputHandlerResult {
 
     if (key.ctrl && ch.toLowerCase() === 'c') {
       if (live.busy && live.sid) {
-        return turnController.interruptTurn({
-          appendMessage: actions.appendMessage,
-          gw: gateway.gw,
-          sid: live.sid,
-          sys: actions.sys
-        })
+        return stopTurn(live.sid)
       }
 
       if (cState.input || cState.inputBuf.length) {
