@@ -21,6 +21,11 @@ describe('approvalAction — pure key dispatch for ApprovalPrompt', () => {
     expect(approvalAction('9', {}, 1)).toEqual({ kind: 'noop' })
   })
 
+  it('does not read pasted text that starts with a number as an answer', () => {
+    expect(approvalAction('3 files', {}, 0)).toEqual({ kind: 'noop' })
+    expect(approvalAction('12', {}, 0)).toEqual({ kind: 'noop' })
+  })
+
   it('confirms the current selection on Enter', () => {
     expect(approvalAction('', { return: true }, 0)).toEqual({ kind: 'choose', choice: 'once' })
     expect(approvalAction('', { return: true }, 3)).toEqual({ kind: 'choose', choice: 'deny' })

@@ -1,5 +1,5 @@
 import { Box, Text, useInput, wrapAnsi } from '@jetts-tui/ink'
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 
 import type { Theme } from '../theme.js'
 import type { ApprovalReq, ClarifyReq, ConfirmReq } from '../types.js'
@@ -20,6 +20,9 @@ const LABELS = {
 } as const
 
 const CMD_PREVIEW_LINES = 10
+
+/** How long the keyboard must be quiet before a key can answer an approval. */
+export const APPROVAL_SETTLE_MS = 700
 
 type ApprovalChoice = 'always' | 'deny' | 'once' | 'session'
 
@@ -65,7 +68,8 @@ export function approvalAction(
     return { kind: 'choose', choice: 'deny' }
   }
 
-  const n = parseInt(ch, 10)
+  // One digit exactly: a pasted "3 files" is not an answer.
+  const n = /^\d$/.test(ch) ? Number(ch) : 0
 
   if (n >= 1 && n <= opts.length) {
     return { kind: 'choose', choice: opts[n - 1]! }
@@ -119,9 +123,33 @@ function PromptChoices({ choices, sel, t }: PromptChoicesProps) {
 
 export function ApprovalPrompt({ cols = 80, onChoice, req, t }: ApprovalPromptProps) {
   const [sel, setSel] = useState(0)
+  const [shownReq, setShownReq] = useState(req)
+  const [settled, setSettled] = useState(false)
+  const [strayKeys, setStrayKeys] = useState(0)
   const opts = approvalOptions(req)
 
+  // Another command took this one's place: start over, highlight included.
+  if (req !== shownReq) {
+    setShownReq(req)
+    setSel(0)
+    setSettled(false)
+    setStrayKeys(0)
+  }
+
+  // The box can open while the person is typing. Keys count only after a pause,
+  // and every early key starts the pause again.
+  useEffect(() => {
+    const id = setTimeout(() => setSettled(true), APPROVAL_SETTLE_MS)
+
+    return () => clearTimeout(id)
+  }, [shownReq, strayKeys])
+
   useInput((ch, key) => {
+    // Esc means no, so it is safe at any time.
+    if (!settled && !key.escape) {
+      return setStrayKeys(n => n + 1)
+    }
+
     const action = approvalAction(ch, key, sel, opts)
 
     if (action.kind === 'choose') {
@@ -144,7 +172,13 @@ export function ApprovalPrompt({ cols = 80, onChoice, req, t }: ApprovalPromptPr
   const overflow = rawLines.length - shown.length
 
   return (
-    <PromptFrame color={t.color.warn} cols={cols} hint="Enter to choose, Esc for no" t={t} title="Run this command?">
+    <PromptFrame
+      color={t.color.warn}
+      cols={cols}
+      hint={!settled && strayKeys ? 'Pause typing to choose, Esc for no' : 'Enter to choose, Esc for no'}
+      t={t}
+      title="Run this command?"
+    >
       <Box flexDirection="column" marginTop={1} paddingLeft={3}>
         {shown.map((line, i) => (
           <Text color={t.color.text} key={i} wrap="truncate-end">
