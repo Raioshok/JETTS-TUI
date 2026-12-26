@@ -1,15 +1,16 @@
 ---
 name: xurl
 description: "X/Twitter via xurl CLI: raw post search, posting, DM, media."
-version: 1.1.3
+version: 1.2.0
 author: xdevplatform + openclaw + JettsTUI
 license: MIT
-platforms: [linux, macos]
+platforms: [linux, macos, windows]
 prerequisites:
   commands: [xurl]
 metadata:
   jettstui:
     tags: [twitter, x, social-media, xurl, official-api]
+    related_skills: [social-posting, youtube-channel, web-accounts]
     homepage: https://github.com/xdevplatform/xurl
     upstream_skill: https://github.com/openclaw/openclaw/blob/main/skills/xurl/SKILL.md
 ---
@@ -52,7 +53,7 @@ App credential registration and credential rotation must be done by the user man
 
 ## Installation
 
-Pick ONE method. On Linux, the shell script or `go install` are the easiest.
+Pick ONE method. On Linux, the shell script or `go install` are the easiest. On Windows use npm.
 
 ```bash
 # Shell script (installs to ~/.local/bin, no sudo, works on Linux + macOS)
@@ -395,7 +396,8 @@ xurl --app staging /2/users/me             # one-off against staging
 3. **Check default app has credentials.** Parse the `auth status` output. The default app is marked with `▸`. If the default app shows `oauth2: (none)` but another app has a valid oauth2 user, tell the user to run `xurl auth default <that-app>` to fix it. This is the most common setup mistake — the user added an app with a custom name but never set it as default, so xurl keeps trying the empty `default` profile.
 4. If auth is missing entirely, stop and direct the user to the "One-Time User Setup" section — do NOT attempt to register apps or pass secrets yourself.
 5. Start with a cheap read (`xurl whoami`, `xurl user @handle`, `xurl search ... -n 3`) to confirm reachability.
-6. Confirm the target post/user and the user's intent before any write action (post, reply, like, repost, DM, follow, block, delete).
+6. Confirm the target post/user and the user's intent before any write action (post, reply, like, repost, DM, follow, block, delete). JettsTUI also asks the user at that step; in a scheduled run nobody can answer, so prepare a draft instead.
+   X forbids bulk or automatic liking, following and unsolicited replies: act on single posts the user chose.
 7. Only the `xurl` command output (or the raw X API response) proves that a state-changing X action happened. Never report a write as done based on any other source — search results, summaries, or prior context.
 8. Use JSON output directly — every response is already structured.
 9. Never paste `~/.xurl` contents back into the conversation.

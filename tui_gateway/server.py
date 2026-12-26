@@ -202,6 +202,11 @@ _LONG_HANDLERS = frozenset(
         # session.interrupt / other RPCs.
         "session.usage",
         "browser.manage",
+        # These wait on a browser: starting or closing one, or a screenshot.
+        "bots.accounts",
+        "bots.browser",
+        "bots.open_browser",
+        "bots.remove",
         "cli.exec",
         # Completion RPCs run inline on the reader thread by default, but both
         # can block it for seconds: complete.path spawns `git ls-files` and
@@ -14633,11 +14638,57 @@ def _(rid, params: dict) -> dict:
     try:
         bot = bots.create_bot(
             str(params.get("name") or ""), str(params.get("role") or ""),
-            model=params.get("model"), provider=params.get("provider"),
+            model=params.get("model"), provider=params.get("provider"), accounts=params.get("accounts"),
         )
     except ValueError as e:
         return _err(rid, 4045, str(e))
     return _ok(rid, {"bot": bot})
+
+
+@method("bots.sites")
+def _(rid, params: dict) -> dict:
+    """The websites with a ready-made entry in the account picker."""
+    from agent.bot_accounts import site_catalog
+
+    return _ok(rid, {"sites": site_catalog()})
+
+
+@method("bots.accounts")
+@_profile_scoped
+def _(rid, params: dict) -> dict:
+    """A Bot's accounts and whether it is signed in to each."""
+    from agent.bot_accounts import accounts_status
+
+    try:
+        return _ok(rid, accounts_status(str(params.get("id") or "")))
+    except ValueError as e:
+        return _err(rid, 4044, str(e))
+
+
+@method("bots.open_browser")
+@_profile_scoped
+def _(rid, params: dict) -> dict:
+    """Open the Bot's own browser on screen, for the user to sign in or take over."""
+    from agent.bot_accounts import open_browser
+
+    try:
+        url = open_browser(str(params.get("id") or ""), str(params.get("account") or ""), str(params.get("url") or ""))
+    except (ValueError, OSError) as e:
+        return _err(rid, 5040, str(e))
+    return _ok(rid, {"url": url})
+
+
+@method("bots.browser")
+@_profile_scoped
+def _(rid, params: dict) -> dict:
+    """What the Bot's browser shows right now; ``view`` is null while it isn't browsing."""
+    from agent import bots
+    from tools.browser_native import bot_view
+
+    try:
+        return _ok(rid, {"view": bot_view(bots._bot_path(str(params.get("id") or "")))})
+    except ValueError as e:
+        return _err(rid, 4044, str(e))
 
 
 @method("bots.update")
@@ -14646,7 +14697,7 @@ def _(rid, params: dict) -> dict:
     """Edit a Bot's job and limits (takes effect in its next conversation)."""
     from agent import bots
 
-    fields = {k: params[k] for k in ("name", "role", "model", "provider", "tools", "ask_before") if k in params}
+    fields = {k: params[k] for k in ("name", "role", "model", "provider", "tools", "ask_before", "accounts") if k in params}
     try:
         bot = bots.update_bot(str(params.get("id") or ""), **fields)
     except ValueError as e:

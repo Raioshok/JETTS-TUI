@@ -14,12 +14,15 @@ import { notifyError } from '@/store/notifications'
 import { useGatewayRequest } from '../gateway/hooks/use-gateway-request'
 import { PanelPill } from '../overlays/panel'
 
+import { BotAccounts } from './accounts'
+import { JobIdeas } from './jobs'
+import { LiveBrowser } from './live-browser'
 import { BotNotes } from './notes'
 import { BotRoutines } from './routines'
 import { BotSettings } from './settings'
 import { TeachButton } from './teach'
 
-const TABS = ['overview', 'notes', 'routines', 'settings'] as const
+const TABS = ['overview', 'accounts', 'notes', 'routines', 'settings'] as const
 
 type BotTab = (typeof TABS)[number]
 
@@ -31,19 +34,20 @@ export interface BotDetailData {
 
 interface BotDetailProps {
   bot: JettsBot
+  initialTab: BotTab
   markWorking: (id: string) => void
   onChanged: () => void
   onOpenChat: () => void
   profile: string
 }
 
-export function BotDetail({ bot, markWorking, onChanged, onOpenChat, profile }: BotDetailProps) {
+export function BotDetail({ bot, initialTab, markWorking, onChanged, onOpenChat, profile }: BotDetailProps) {
   const { t } = useI18n()
   const b = t.bots
   const d = t.botDesk
   const { requestGateway } = useGatewayRequest()
   const queryClient = useQueryClient()
-  const [tab, setTab] = useState<BotTab>('overview')
+  const [tab, setTab] = useState<BotTab>(initialTab)
   const [task, setTask] = useState('')
   const status = bot.status ?? 'idle'
   const scope = { id: bot.id, profile }
@@ -57,10 +61,10 @@ export function BotDetail({ bot, markWorking, onChanged, onOpenChat, profile }: 
   })
 
   const assign = useMutation({
-    mutationFn: () => requestGateway('bots.assign', { ...scope, task }),
+    mutationFn: (text: string) => requestGateway('bots.assign', { ...scope, task: text }),
     onError: error => notifyError(error, b.assignFailed),
-    onSuccess: () => {
-      setTask('')
+    onSuccess: (_, text) => {
+      setTask(current => (current === text ? '' : current))
       markWorking(bot.id)
       onChanged()
     }
@@ -103,7 +107,7 @@ export function BotDetail({ bot, markWorking, onChanged, onOpenChat, profile }: 
           event.preventDefault()
 
           if (task.trim() && !assign.isPending) {
-            assign.mutate()
+            assign.mutate(task)
           }
         }}
       >
@@ -120,6 +124,7 @@ export function BotDetail({ bot, markWorking, onChanged, onOpenChat, profile }: 
           rows={2}
           value={task}
         />
+        {!task && <JobIdeas accounts={bot.accounts ?? []} onPick={setTask} />}
         <div className="flex items-center justify-end gap-2">
           <p className="min-w-0 flex-1 text-xs text-(--ui-text-tertiary)">
             {status === 'idle' ? d.taskHint : d.queueHint}
@@ -134,6 +139,8 @@ export function BotDetail({ bot, markWorking, onChanged, onOpenChat, profile }: 
           </Button>
         </div>
       </form>
+
+      <LiveBrowser bot={bot} onChanged={onChanged} profile={profile} />
 
       <SegmentedControl onChange={setTab} options={TABS.map(id => ({ id, label: d.tabs[id] }))} value={tab} />
 
@@ -163,6 +170,9 @@ export function BotDetail({ bot, markWorking, onChanged, onOpenChat, profile }: 
             )}
           </section>
         </div>
+      )}
+      {tab === 'accounts' && (
+        <BotAccounts bot={bot} onChanged={onChanged} onTask={text => assign.mutate(text)} profile={profile} />
       )}
       {tab === 'notes' &&
         (detail.data ? (

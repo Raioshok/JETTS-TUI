@@ -52,6 +52,35 @@ sets the Bot's job and two limits that are enforced, not just suggested:
 
 Changes apply from the Bot's next conversation.
 
+## Accounts and the Bot's own browser
+
+Every Bot has its own browser (`~/.jettstui/bots/<id>/browser`), signed in only where you
+sign it in. On the Bots page open **Accounts**, pick the sites the Bot works with
+(YouTube, Instagram, X, LinkedIn, Patreon, Netflix, or any other address) and click
+**Sign in**. An ordinary Chrome window opens on your screen; sign in there and close it.
+The Bot can't use its browser while that window is open.
+
+```bash
+jettstui bot create "Channel" --role "Run my YouTube channel." --accounts youtube
+jettstui bot edit channel --accounts youtube,patreon,news.example.com
+jettstui bot sign-in channel youtube
+```
+
+- **Watch it work** — while a Bot browses, the Bots page shows the page it is on.
+  **Take over** stops the Bot and opens that page on your screen.
+- **It asks first** — before clicking a button that posts, sends, deletes, follows or
+  buys, the Bot waits for your OK. Purchases ask every time. The check reads the button's
+  label, so a button with an unclear label can slip through: keep payment methods off
+  accounts where that would matter.
+- **Official APIs** — **Set up API** has the Bot walk you through connecting one, which is
+  faster and more reliable than the browser: YouTube (`youtube-channel`), X (`xurl`),
+  Bluesky, Mastodon, Threads, Instagram, LinkedIn and DEV (`social-posting`).
+- **Site rules** — X, LinkedIn, Instagram, Facebook, Threads, TikTok and others restrict
+  automated browsing and may limit an account that does it. Prefer their API.
+- **Routines** — a scheduled run has nobody to ask, so it leaves you a draft instead.
+
+Removing a Bot deletes its browser and with it the sign-ins.
+
 ## Bots in messaging apps
 
 In Telegram, Discord and the other messaging platforms (on Slack: `/jettstui bot`), send `/bot` to see your
@@ -86,10 +115,8 @@ computer** (or `jettstui bot computer <vm>`). From then on:
   the Bot to continue. The sign-in stays on the Bots' computer for next time.
 - All Bots share the one computer, like coworkers sharing a machine.
 
-Without a VM, the built-in browser keeps the Bots' web sign-ins too: browsing from a
-Bot's chat uses one shared browser profile (`~/.jettstui/bots/.browser`) that is kept
-between sessions. If that browser is already open in another Bot's chat, the second
-one browses with a fresh, signed-out profile.
+Without a VM, web sign-ins live in each Bot's own browser (see
+[Accounts](#accounts-and-the-bots-own-browser)).
 
 WSL distros aren't offered: WSL shares your host's drives, so it isn't a separate
 computer. A Bot's chat that was already open learns the computer's name from its next

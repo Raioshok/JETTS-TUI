@@ -130,6 +130,9 @@ This catalog is a checked-in snapshot. Use the repository's `skills/` and `optio
 
 | Skill | Description | Path |
 |-------|-------------|------|
+| [`social-posting`](../user-guide/skills/bundled/social-media/social-media-social-posting.md) | Post to Bluesky, Mastodon, Threads, Instagram and more. | `social-media/social-posting` |
+| [`web-accounts`](../user-guide/skills/bundled/social-media/social-media-web-accounts.md) | Use signed-in websites and review paid subscriptions. | `social-media/web-accounts` |
+| [`youtube-channel`](../user-guide/skills/bundled/social-media/social-media-youtube-channel.md) | Manage your YouTube channel, comments and subscriptions. | `social-media/youtube-channel` |
 | [`xurl`](../user-guide/skills/bundled/social-media/social-media-xurl.md) | X/Twitter via xurl CLI: raw post search, posting, DM, media. | `social-media/xurl` |
 
 ## software-development

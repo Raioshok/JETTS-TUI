@@ -426,17 +426,17 @@ def _profile_in_use(profile_dir: Path) -> bool:
     return False
 
 
-def _bot_browser_profile() -> Optional[Path]:
-    """Jetts Bots share one persistent profile, so their web sign-ins last."""
+def _current_bot() -> Optional[str]:
+    """The Jetts Bot this browser is for; each has its own lasting profile."""
     try:
-        from agent.bots import bot_for_session, bots_dir
+        from agent.bots import bot_for_session
         from tools.approval import get_current_session_key
 
         key = get_current_session_key(default="")
-        if key and key != "default" and bot_for_session(key):
-            return bots_dir() / ".browser"
+        if key and key != "default":
+            return bot_for_session(key)
     except Exception as exc:
-        logger.debug("bot browser profile lookup failed: %s", exc)
+        logger.debug("bot browser lookup failed: %s", exc)
     return None
 
 
@@ -452,9 +452,14 @@ def launch_browser(*, session_name: str, headed: bool, no_sandbox: bool,
     if persistent_profile is not None:
         persistent_profile.mkdir(parents=True, exist_ok=True)
         if _profile_in_use(persistent_profile):
-            # shortcut: one Chrome per profile, so a second concurrent Bot browses
-            # signed-out; give each Bot its own profile if that becomes common.
-            logger.info("shared Bot browser profile is in use; using a throwaway profile")
+            from agent.bot_accounts import user_window_open
+
+            if user_window_open(persistent_profile):
+                raise CDPError("The user has this Bot's browser window open. Ask them to finish what they are "
+                               "doing there and close the window, then try again.")
+            # shortcut: one Chrome per profile, so a second task of the same Bot
+            # running at the same time browses signed-out.
+            logger.info("the Bot's browser profile is in use; using a throwaway profile")
             persistent_profile = None
     global _reaped_once
     if not _reaped_once:
@@ -780,6 +785,7 @@ class NativeSession:
     def __init__(self, name: str, *, cdp_url: Optional[str], headed: bool, no_sandbox: bool,
                  persistent_profile: Optional[Path] = None):
         self.name = name
+        self.bot: Optional[Path] = None  # folder of the Jetts Bot driving this page
         self.proc: Optional[subprocess.Popen] = None
         self.profile_dir: Optional[Path] = None
         self.owns_browser = not cdp_url
@@ -1213,8 +1219,16 @@ def _get_or_create(session_info: Dict[str, Any], *, headed: bool, no_sandbox: bo
         except Exception:
             pass
     cdp_url = session_info.get("cdp_url") or None
+    bot = _current_bot()
+    profile = folder = None
+    if bot:
+        from agent.bot_accounts import browser_profile
+
+        profile = browser_profile(bot)
+        folder = profile.parent
     sess = NativeSession(name, cdp_url=cdp_url, headed=headed, no_sandbox=no_sandbox,
-                         persistent_profile=None if cdp_url else _bot_browser_profile())
+                         persistent_profile=None if cdp_url else profile)
+    sess.bot = folder
     with _sessions_lock:
         existing = _sessions.get(name)
         if existing is not None and existing.alive():
@@ -1229,6 +1243,36 @@ def close_session(session_name: str) -> None:
         sess = _sessions.pop(session_name, None)
     if sess is not None:
         sess.close()
+
+
+def session_for_task(task_id: str) -> Optional[NativeSession]:
+    """The live page a task's browser tools act on, if this driver runs it."""
+    from tools import browser_tool
+
+    info = browser_tool._active_sessions.get(browser_tool._last_session_key(task_id or "default")) or {}
+    with _sessions_lock:
+        return _sessions.get(str(info.get("session_name") or ""))
+
+
+def close_bot_sessions(bot: Path) -> None:
+    with _sessions_lock:
+        names = [name for name, sess in _sessions.items() if sess.bot == bot]
+    for name in names:
+        close_session(name)
+
+
+def bot_view(bot: Path) -> Optional[Dict[str, Any]]:
+    """What the Bot's browser shows right now: ``url``, ``title`` and a JPEG data URL."""
+    with _sessions_lock:
+        sess = next((s for s in reversed(list(_sessions.values())) if s.bot == bot), None)
+    if sess is None or not sess.alive():
+        return None
+    try:
+        info = sess._page_info()
+        shot = sess.cdp("Page.captureScreenshot", {"format": "jpeg", "quality": 55, "optimizeForSpeed": True}, timeout=5)
+    except CDPError:  # mid-navigation, or it just closed
+        return None
+    return {"url": info.get("url") or "", "title": info.get("title") or "", "image": "data:image/jpeg;base64," + shot["data"]}
 
 
 def close_all() -> None:

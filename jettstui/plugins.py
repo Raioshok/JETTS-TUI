@@ -2273,7 +2273,7 @@ def resolve_pre_tool_block(
     try:
         from agent.bots import tool_policy
 
-        policy = tool_policy(session_id, tool_name)
+        policy = tool_policy(session_id, tool_name, args, task_id)
     except Exception:
         policy = None
     if policy and policy[0] == "block":
@@ -2282,7 +2282,7 @@ def resolve_pre_tool_block(
         try:
             from tools.approval import request_tool_approval
 
-            result = request_tool_approval(tool_name, policy[1], rule_key=f"bot:{session_id}:{tool_name}")
+            result = request_tool_approval(tool_name, policy[1], rule_key=f"bot:{session_id}:{policy[2]}")
         except Exception:
             return f"BLOCKED: approval gate failed for {tool_name}"
         if not result.get("approved"):

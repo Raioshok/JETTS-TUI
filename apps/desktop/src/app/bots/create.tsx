@@ -14,11 +14,12 @@ import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { useI18n } from '@/i18n'
-import type { JettsBot } from '@/store/bots'
+import { BOT_TEMPLATE_ACCOUNTS, type JettsBot } from '@/store/bots'
 import { notifyError } from '@/store/notifications'
 
 import { useGatewayRequest } from '../gateway/hooks/use-gateway-request'
 
+import { AccountPicker } from './account-picker'
 import { type BotModelChoice, BotModelField } from './model-field'
 
 interface CreateBotDialogProps {
@@ -36,10 +37,11 @@ export function CreateBotDialog({ onClose, onCreated, profile, templateId }: Cre
   const { requestGateway } = useGatewayRequest()
   const [name, setName] = useState(templates[templateId]?.name ?? '')
   const [role, setRole] = useState(templates[templateId]?.role ?? '')
+  const [accounts, setAccounts] = useState(BOT_TEMPLATE_ACCOUNTS[templateId] ?? [])
   const [model, setModel] = useState<BotModelChoice>({ model: '', provider: '' })
 
   const create = useMutation({
-    mutationFn: () => requestGateway<{ bot: JettsBot }>('bots.create', { profile, name, role, ...model }),
+    mutationFn: () => requestGateway<{ bot: JettsBot }>('bots.create', { profile, name, role, accounts, ...model }),
     onError: error => notifyError(error, b.createFailed),
     onSuccess: ({ bot }) => {
       onCreated(bot)
@@ -49,7 +51,7 @@ export function CreateBotDialog({ onClose, onCreated, profile, templateId }: Cre
 
   return (
     <Dialog onOpenChange={open => !open && onClose()} open>
-      <DialogContent>
+      <DialogContent className="max-h-[85vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{b.newBot}</DialogTitle>
           <DialogDescription>{b.createHint}</DialogDescription>
@@ -68,6 +70,7 @@ export function CreateBotDialog({ onClose, onCreated, profile, templateId }: Cre
                 onClick={() => {
                   setName(template.name)
                   setRole(template.role)
+                  setAccounts(BOT_TEMPLATE_ACCOUNTS[id] ?? [])
                 }}
                 size="xs"
                 type="button"
@@ -93,6 +96,10 @@ export function CreateBotDialog({ onClose, onCreated, profile, templateId }: Cre
               value={role}
             />
           </Field>
+          <section className="grid gap-2">
+            <h3 className="text-sm font-medium">{t.botDesk.accounts.pick}</h3>
+            <AccountPicker onChange={setAccounts} value={accounts} />
+          </section>
           <BotModelField onChange={setModel} value={model} />
           <DialogFooter>
             <Button disabled={!name.trim() || !role.trim() || create.isPending} type="submit">

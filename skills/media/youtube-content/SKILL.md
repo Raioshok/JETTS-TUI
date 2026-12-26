@@ -2,6 +2,9 @@
 name: youtube-content
 description: "YouTube transcripts to summaries, threads, blogs."
 platforms: [linux, macos, windows]
+metadata:
+  jettstui:
+    related_skills: [youtube-channel]
 ---
 
 # YouTube Content Tool
@@ -11,6 +14,8 @@ platforms: [linux, macos, windows]
 Use when the user shares a YouTube URL or video link, asks to summarize a video, requests a transcript, or wants to extract and reformat content from any YouTube video. Transforms transcripts into structured content (chapters, summaries, threads, blog posts).
 
 Extract transcripts from YouTube videos and convert them into useful formats.
+
+To run the user's own channel (uploads, comments, analytics, subscriptions) use `youtube-channel`. It pairs with this skill: turn a transcript into chapters or a description here, then apply it there with `update`.
 
 ## Setup
 

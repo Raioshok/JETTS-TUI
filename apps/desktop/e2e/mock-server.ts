@@ -14,6 +14,7 @@
  * prove the full boot → gateway → inference → renderer chain works.
  */
 
+import { randomUUID } from 'node:crypto'
 import fs from 'node:fs'
 import http from 'node:http'
 import type { ServerResponse } from 'node:http'
@@ -360,6 +361,36 @@ export const ORCHESTRATOR_STAGE_MARKERS = [
   '[Security & quality · verify]'
 ] as const
 
+// ─── Bot browser script ─────────────────────────────────────────────────
+//
+// `E2E_BOT_BROWSE <url>`: open the page, press its Post button, then wrap up.
+export const BOT_BROWSE_TRIGGER = 'E2E_BOT_BROWSE'
+export const BOT_BROWSE_DONE = 'Bot browsing finished.'
+
+function botBrowseTurn(messages: any[]): ScriptedTurn | null {
+  const start = messages.findLastIndex(
+    m => m?.role === 'user' && typeof m.content === 'string' && m.content.includes(BOT_BROWSE_TRIGGER)
+  )
+
+  if (start < 0) {
+    return null
+  }
+
+  const results = messages.slice(start).filter(m => m?.role === 'tool')
+  const url = String(messages[start].content).split(BOT_BROWSE_TRIGGER)[1].trim().split(/\s/)[0]
+
+  if (results.length === 0) {
+    return { text: '', toolCalls: [{ name: 'browser_navigate', args: { url } }] }
+  }
+
+  // The page's snapshot comes back with the navigation and names the button's ref.
+  const ref = /button \\*"Post\\*" \[ref=(e\d+)\]/.exec(String(results[0].content))?.[1]
+
+  return results.length === 1 && ref
+    ? { text: '', toolCalls: [{ name: 'browser_click', args: { ref: `@${ref}` } }] }
+    : { text: `${BOT_BROWSE_DONE} ${String(results.at(-1)?.content).slice(0, 300)}` }
+}
+
 function orchestratorTurn(messages: any[]): ScriptedTurn | null {
   const userTexts = messages
     .filter(m => m?.role === 'user' && typeof m.content === 'string')
@@ -575,7 +606,7 @@ export function startMockServer(options: MockServerOptions = {}): Promise<MockSe
           )
 
           const orchestrated =
-            orchestratorTurn(messages) ?? specTurn(messages, options) ?? (userText.includes(PET_STALL_TRIGGER) ? 'stall' : null)
+            botBrowseTurn(messages) ?? orchestratorTurn(messages) ?? specTurn(messages, options) ?? (userText.includes(PET_STALL_TRIGGER) ? 'stall' : null)
 
           if (orchestrated === 'stall') {
             // Never answer, but keep the stream alive (empty deltas) so the
@@ -888,7 +919,7 @@ function streamScriptedTurn(
         sseChunk(model, {
           tool_calls: turn.toolCalls!.map((tc, idx) => ({
             index: idx,
-            id: `call_e2e_${_scriptIndex}_${idx}`,
+            id: `call_e2e_${randomUUID()}`,
             type: 'function',
             function: { name: tc.name, arguments: JSON.stringify(tc.args) },
           })),
@@ -916,7 +947,7 @@ function streamScriptedTurn(
           sseChunk(model, {
             tool_calls: turn.toolCalls!.map((tc, idx) => ({
               index: idx,
-              id: `call_e2e_${_scriptIndex}_${idx}`,
+              id: `call_e2e_${randomUUID()}`,
               type: 'function',
               function: { name: tc.name, arguments: JSON.stringify(tc.args) },
             })),
@@ -958,7 +989,7 @@ function nonStreamingScriptedTurn(
 
   if (hasToolCalls) {
     message.tool_calls = turn.toolCalls!.map((tc, idx) => ({
-      id: `call_e2e_${_scriptIndex}_${idx}`,
+      id: `call_e2e_${randomUUID()}`,
       type: 'function',
       function: { name: tc.name, arguments: JSON.stringify(tc.args) },
     }))

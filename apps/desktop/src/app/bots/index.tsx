@@ -20,6 +20,7 @@ export function BotsView() {
   const b = t.bots
   const { bots, connected, markWorking, openBot, profile, refresh } = useBots()
   const [creating, setCreating] = useState<null | string>(null)
+  const [createdId, setCreatedId] = useState<null | string>(null)
   const [selectedId, setSelectedId] = useState<null | string>(null)
 
   useRefreshHotkey(() => void refresh())
@@ -68,6 +69,8 @@ export function BotsView() {
           <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-6 overflow-y-auto pb-8">
             <BotDetail
               bot={selected}
+              // A new Bot with accounts can do nothing before it is signed in.
+              initialTab={selected.id === createdId && selected.accounts?.length ? 'accounts' : 'overview'}
               key={`${profile}:${selected.id}`}
               markWorking={markWorking}
               onChanged={() => void refresh()}
@@ -85,6 +88,7 @@ export function BotsView() {
           onClose={() => setCreating(null)}
           onCreated={bot => {
             setSelectedId(bot.id)
+            setCreatedId(bot.id)
             void refresh()
           }}
           profile={profile}

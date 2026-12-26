@@ -19,6 +19,60 @@ export interface JettsBot {
   ask_before?: null | string[]
   /** Spend of the Bot's thread (USD) — all time and over the last 7 days. */
   usage?: { cost_usd: number; cost_usd_week: number; tokens: number }
+  /** Site ids and website hosts it works in (`SITES` in agent/bot_accounts.py). */
+  accounts?: null | string[]
+}
+
+export interface BotSite {
+  id: string
+  name: string
+  url: string
+}
+
+/** The host of a typed address, or '' while it isn't one yet. */
+export function websiteHost(address: string): string {
+  try {
+    const host = new URL(address.includes('//') ? address.trim() : `https://${address.trim()}`).hostname
+
+    return /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(host) && /[a-z]{2,}$/.test(host) ? host.replace(/^www\./, '') : ''
+  } catch {
+    return ''
+  }
+}
+
+const SOCIAL_SITES = new Set([
+  'bluesky',
+  'devto',
+  'facebook',
+  'instagram',
+  'linkedin',
+  'mastodon',
+  'pinterest',
+  'reddit',
+  'threads',
+  'tiktok',
+  'twitch',
+  'x'
+])
+
+const VIDEO_JOBS = ['videoComments', 'videoReview', 'videoFeed'] as const
+const SOCIAL_JOBS = ['mentions', 'weekPosts'] as const
+const WEB_JOBS = ['paidPlans', 'missed'] as const
+
+/** The ready-made tasks that make sense for these accounts. */
+export function botJobIds(accounts: readonly string[]) {
+  return [
+    ...(accounts.includes('youtube') ? VIDEO_JOBS : []),
+    ...(accounts.some(id => SOCIAL_SITES.has(id)) ? SOCIAL_JOBS : []),
+    ...(accounts.some(id => id !== 'youtube' && !SOCIAL_SITES.has(id)) ? WEB_JOBS : [])
+  ]
+}
+
+/** Accounts a template starts with; the rest start with none. */
+export const BOT_TEMPLATE_ACCOUNTS: Record<string, string[]> = {
+  social: ['instagram', 'x', 'bluesky'],
+  subscriptions: ['youtube', 'patreon', 'spotify', 'netflix'],
+  youtube: ['youtube']
 }
 
 /** "$1.20", or "<$0.01" for spend too small to round to a cent. */

@@ -4,6 +4,7 @@ A bot is a folder under ``$JETTSTUI_HOME/bots/<slug>/``:
 
 * ``bot.yaml`` — ``name``, ``role`` (its job), optional ``model`` / ``provider``,
   and ``session_id`` of its one ongoing conversation.
+* ``browser/`` — its own Chrome profile with its web sign-ins (:mod:`agent.bot_accounts`).
 * ``MEMORY.md`` — the bot's own notes. ``USER.md`` stays in the shared profile
   memories, so every bot knows the same user.
 
@@ -32,7 +33,7 @@ from jettstui_constants import get_jettstui_home
 _SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,31}$")
 _MAX_NAME = 60
 _MAX_ROLE = 2000
-_FIELDS = ("name", "role", "model", "provider", "session_id", "tools", "ask_before")
+_FIELDS = ("name", "role", "model", "provider", "session_id", "tools", "ask_before", "accounts")
 # Agent-level tools a Bot keeps even with a `tools` allowlist: its memory is the Bot.
 _ALWAYS_ALLOWED = frozenset({"memory", "todo", "clarify"})
 # session_id -> bot for agents made into bots in this process, including
@@ -101,7 +102,9 @@ def _clean_tool_list(value: Any) -> Optional[List[str]]:
 
 
 def create_bot(name: str, role: str, model: Optional[str] = None,
-               provider: Optional[str] = None) -> Dict[str, Any]:
+               provider: Optional[str] = None, accounts: Any = None) -> Dict[str, Any]:
+    from agent.bot_accounts import clean_accounts
+
     name = _clean_text(name, "name", _MAX_NAME)
     slug = slugify(name)
     if not _SLUG_RE.match(slug):
@@ -113,6 +116,7 @@ def create_bot(name: str, role: str, model: Optional[str] = None,
         "role": _clean_text(role, "role", _MAX_ROLE),
         "model": (model or "").strip() or None,
         "provider": (provider or "").strip() or None,
+        "accounts": clean_accounts(accounts),
     })
 
 
@@ -139,6 +143,10 @@ def update_bot(slug: str, **fields: Any) -> Dict[str, Any]:
     for key in ("tools", "ask_before"):
         if key in fields:
             fields[key] = _clean_tool_list(fields[key])
+    if "accounts" in fields:
+        from agent.bot_accounts import clean_accounts
+
+        fields["accounts"] = clean_accounts(fields["accounts"])
     if "name" in fields:
         fields["name"] = _clean_text(fields["name"], "name", _MAX_NAME)
     if "role" in fields:
@@ -147,10 +155,16 @@ def update_bot(slug: str, **fields: Any) -> Dict[str, Any]:
 
 
 def remove_bot(slug: str) -> Path:
-    """Archive the bot's folder (memory included) and return where it went."""
+    """Archive the bot's folder (memory included) and return where it went.
+
+    Its browser is deleted instead: an archive must not hold live sign-ins.
+    """
+    from agent.bot_accounts import forget_browser
+
     path = _bot_path(slug)
     if not (path / "bot.yaml").is_file():
         raise ValueError(f"no bot named {slug!r}")
+    forget_browser(slug)
     dest = bots_dir() / ".archive" / f"{slug}-{int(time.time())}"
     dest.parent.mkdir(parents=True, exist_ok=True)
     shutil.move(str(path), str(dest))
@@ -349,7 +363,9 @@ def bot_prompt(bot: Dict[str, Any], computer: Optional[str] = None) -> str:
             "them to do it on your computer (they open it from the Bots page with "
             "Open computer), and stop until they confirm."
         )
-    return prompt
+    from agent.bot_accounts import accounts_prompt
+
+    return prompt + accounts_prompt(bot)
 
 
 def apply_bot(agent: Any, slug: str) -> Dict[str, Any]:
@@ -394,8 +410,9 @@ def apply_bot(agent: Any, slug: str) -> Dict[str, Any]:
     return bot
 
 
-def tool_policy(session_id: Optional[str], tool_name: str) -> Optional[tuple]:
-    """``("block", why)`` / ``("ask", why)`` for a Bot's tool call, else None.
+def tool_policy(session_id: Optional[str], tool_name: str, args: Optional[Dict[str, Any]] = None,
+                task_id: str = "") -> Optional[tuple]:
+    """``("block", why)`` / ``("ask", why, approval key)`` for a Bot's tool call, else None.
 
     Runs on every tool call, so it only considers Bots applied in this process
     and remembers which sessions aren't a Bot's; a compression continuation is
@@ -417,7 +434,15 @@ def tool_policy(session_id: Optional[str], tool_name: str) -> Optional[tuple]:
     if allowed and tool_name not in set(allowed) | _ALWAYS_ALLOWED:
         return ("block", f"{bot['name']} isn't allowed to use {tool_name}. Its tools: {', '.join(allowed)}.")
     if tool_name in (bot.get("ask_before") or []):
-        return ("ask", f"{bot['name']} wants to use {tool_name}, which needs your OK for this Bot.")
+        return ("ask", f"{bot['name']} wants to use {tool_name}, which needs your OK for this Bot.", tool_name)
+    from agent.bot_accounts import web_action_needs_ok
+
+    try:
+        action = web_action_needs_ok(bot, tool_name, args or {}, task_id)
+    except Exception as exc:  # a check that breaks must ask, not wave the action through
+        action = (f"use {tool_name}, which could not be checked ({exc})", "web:unchecked")
+    if action:
+        return ("ask", f"{bot['name']} wants to {action[0]}.", action[1])
     return None
 
 

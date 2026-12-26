@@ -130,7 +130,7 @@ def test_cli_create_list_remove(capsys):
     def run(**kw):
         return bots_command(argparse.Namespace(**kw))
 
-    assert run(bot_action="create", name="Scout", role="Find talent", model=None, provider=None) == 0
+    assert run(bot_action="create", name="Scout", role="Find talent", model=None, provider=None, accounts=None) == 0
     assert run(bot_action="list", json=False) == 0
     assert "scout" in capsys.readouterr().out
     assert run(bot_action="remove", bot="scout") == 0

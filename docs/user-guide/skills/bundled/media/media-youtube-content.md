@@ -1,12 +1,12 @@
 ---
-title: "Youtube Content — YouTube transcripts to summaries, threads, blogs"
-sidebar_label: "Youtube Content"
+title: "YouTube Content — YouTube transcripts to summaries, threads, blogs"
+sidebar_label: "YouTube Content"
 description: "YouTube transcripts to summaries, threads, blogs"
 ---
 
 <!-- Generated from its SKILL.md source; edit the skill, not this copy. -->
 
-# Youtube Content
+# YouTube Content
 
 YouTube transcripts to summaries, threads, blogs.
 
@@ -31,6 +31,8 @@ The following is the complete skill definition that JettsTUI loads when this ski
 Use when the user shares a YouTube URL or video link, asks to summarize a video, requests a transcript, or wants to extract and reformat content from any YouTube video. Transforms transcripts into structured content (chapters, summaries, threads, blog posts).
 
 Extract transcripts from YouTube videos and convert them into useful formats.
+
+To run the user's own channel (uploads, comments, analytics, subscriptions) use `youtube-channel`. It pairs with this skill: turn a transcript into chapters or a description here, then apply it there with `update`.
 
 ## Setup
 

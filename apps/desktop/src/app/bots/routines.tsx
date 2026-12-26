@@ -14,6 +14,8 @@ import { askConfirm } from '@/store/confirm'
 import { notify, notifyError } from '@/store/notifications'
 import type { CronJob } from '@/types/jettstui'
 
+import { JobIdeas } from './jobs'
+
 const SCHEDULES = {
   hourly: '0 * * * *',
   daily: '0 9 * * *',
@@ -74,7 +76,10 @@ export function BotRoutines({ bot, profile }: { bot: JettsBot; profile: string }
 
   return (
     <div className="grid gap-4">
-      <p className="max-w-prose text-sm text-(--ui-text-secondary)">{d.routinesHint}</p>
+      <p className="max-w-prose text-sm text-(--ui-text-secondary)">
+        {d.routinesHint}
+        {bot.accounts?.length ? ` ${d.routinesDraft}` : ''}
+      </p>
       {jobs.error && <p className="text-xs text-destructive">{errorText(jobs.error)}</p>}
       {routines && routines.length > 0 && (
         <ul className="grid divide-y divide-(--ui-stroke-tertiary)">
@@ -98,6 +103,7 @@ export function BotRoutines({ bot, profile }: { bot: JettsBot; profile: string }
             value={prompt}
           />
         </Field>
+        {!prompt && <JobIdeas accounts={bot.accounts ?? []} onPick={setPrompt} />}
         <div className="flex flex-wrap items-center gap-2">
           <Select onValueChange={value => setSchedule(value as Schedule)} value={schedule}>
             <SelectTrigger aria-label={d.routineWhen} className="w-52">

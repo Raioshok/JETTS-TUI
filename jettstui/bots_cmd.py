@@ -29,6 +29,7 @@ def build_parser(parent_subparsers: argparse._SubParsersAction) -> argparse.Argu
     p_create.add_argument("--role", required=True, help="The bot's job, in plain words")
     p_create.add_argument("--model", default=None, help="Model for this bot (default: profile model)")
     p_create.add_argument("--provider", default=None)
+    p_create.add_argument("--accounts", help="Accounts it works in, e.g. 'youtube, x, patreon.com'")
 
     p_list = sub.add_parser("list", aliases=["ls"], help="List bots")
     p_list.add_argument("--json", action="store_true")
@@ -46,6 +47,12 @@ def build_parser(parent_subparsers: argparse._SubParsersAction) -> argparse.Argu
     p_edit.add_argument("--ask-before", dest="ask_before",
                         help="Tools that always need your OK for this bot (comma-separated); '' = none")
 
+    p_edit.add_argument("--accounts", help="Accounts it works in (comma-separated); '' = none")
+
+    p_in = sub.add_parser("sign-in", help="Open the bot's own browser so you can sign in to an account")
+    p_in.add_argument("bot", help="Bot id")
+    p_in.add_argument("account", help="One of its accounts, or a website")
+
     p_pc = sub.add_parser("computer", help="Show or set the VM the Bots use as their own computer")
     p_pc.add_argument("vm", nargs="?", help="VM/VPS name (see `jettstui computer-use vm list`)")
     p_pc.add_argument("--clear", action="store_true", help="Bots go back to having no computer")
@@ -58,7 +65,8 @@ def bots_command(args: argparse.Namespace) -> int:
     action = getattr(args, "bot_action", None)
     try:
         if action == "create":
-            bot = bots.create_bot(args.name, args.role, model=args.model, provider=args.provider)
+            bot = bots.create_bot(args.name, args.role, model=args.model, provider=args.provider,
+                                  accounts=args.accounts)
             print(f"Created bot '{bot['name']}' (id: {bot['id']}). Open it from the Bots tab in the desktop app.")
             return 0
         if action in ("list", "ls"):
@@ -78,11 +86,16 @@ def bots_command(args: argparse.Namespace) -> int:
             print(json.dumps(bot, indent=2))
             return 0
         if action == "edit":
-            fields = {k: getattr(args, k) for k in ("role", "tools", "ask_before") if getattr(args, k) is not None}
+            fields = {k: getattr(args, k) for k in ("role", "tools", "ask_before", "accounts") if getattr(args, k) is not None}
             if not fields:
-                raise ValueError("nothing to change; pass --role, --tools or --ask-before")
+                raise ValueError("nothing to change; pass --role, --tools, --ask-before or --accounts")
             bot = bots.update_bot(args.bot, **fields)
             print(f"Updated {bot['name']}: tools={bot.get('tools') or 'all'}, ask before={bot.get('ask_before') or 'nothing extra'}")
+            return 0
+        if action == "sign-in":
+            from agent.bot_accounts import open_browser
+
+            print(f"Opened {open_browser(args.bot, args.account)} in the bot's browser. Sign in, then close the window.")
             return 0
         if action == "computer":
             if args.clear or args.vm:
@@ -97,5 +110,5 @@ def bots_command(args: argparse.Namespace) -> int:
     except ValueError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
-    print("usage: jettstui bot {create,list,show,edit,remove,computer}", file=sys.stderr)
+    print("usage: jettstui bot {create,list,show,edit,sign-in,remove,computer}", file=sys.stderr)
     return 1

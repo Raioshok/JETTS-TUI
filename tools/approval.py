@@ -603,7 +603,22 @@ def _sudo_stdin_block_result(description: str) -> dict:
 # Dangerous command patterns
 # =========================================================================
 
+# Speaking in public as the user is their call: smart approval, which judges
+# whether a command is dangerous, never answers for these.
+_USER_ONLY_DESCRIPTIONS = frozenset({
+    "delete from a social account", "publish to a social account", "act on your X account"})
+
 DANGEROUS_PATTERNS = [
+    # Social skills act in public as the user, so every change asks. Their
+    # scripts take the verb first, which keeps post text from matching.
+    # First in the list, so another match in the same command cannot hide them.
+    (r'\b(?:youtube_channel|social)\.py["\']?\s+["\']?(?:delete|unsubscribe)\b', "delete from a social account"),
+    (r'\b(?:youtube_channel|social)\.py["\']?\s+["\']?'
+     r'(?:post|reply|upload|update|thumbnail|moderate|subscribe|playlist-add)\b', "publish to a social account"),
+    (r'\bxurl(?:\.exe)?\s+(?:-[\w-]+(?:[=\s]\S+)?\s+)*?'
+     r'(?:post|reply|quote|delete|like|unlike|repost|unrepost|follow|unfollow|block|unblock|mute|unmute|dm)\b',
+     "act on your X account"),
+    (r'\bxurl(?:\.exe)?\s[^;|&\n]*?(?:\s-X\s*["\']?(?:post|put|patch|delete)|\s-d\b|\s--data\b)', "act on your X account"),
     (r'\brm\s+(-[^\s]*\s+)*/', "delete in root path"),
     (r'\brm\s+-[^\s]*r', "recursive delete"),
     (r'\brm\s+--recursive\b', "recursive delete (long flag)"),
@@ -3540,7 +3555,7 @@ def check_all_command_guards(command: str, env_type: str,
     # Inspired by OpenAI Codex's Smart Approvals guardian subagent
     # (openai/codex#13860).
     smart_denied_for_owner = False
-    if approval_mode == "smart":
+    if approval_mode == "smart" and not any(desc in _USER_ONLY_DESCRIPTIONS for _, desc, _ in warnings):
         combined_desc_for_llm = "; ".join(desc for _, desc, _ in warnings)
         observer_payload = _prepare_smart_approval_observer(
             command=command,

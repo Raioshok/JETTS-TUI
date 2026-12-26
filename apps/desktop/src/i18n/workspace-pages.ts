@@ -44,11 +44,80 @@ const en = {
   },
   botDesk: {
     access: { allow: 'Allowed', ask: 'Ask me first', custom: 'Custom', off: 'Off' },
+    accounts: {
+      add: 'Add accounts',
+      addSite: 'Add',
+      apiHint: 'Faster and more reliable than the browser. The Bot walks you through it.',
+      apiReady: 'API connected',
+      apiSetup: 'Set up API',
+      apiTask: (site: string, skill: string) =>
+        `Help me connect the official API for ${site} with the ${skill} skill. Check what is set up, then tell me the exact steps I have to do myself. Never ask me for a key or password in this chat.`,
+      hint: (name: string) =>
+        `${name} has its own browser and is signed in only where you sign it in. It asks you before it posts, sends, deletes or pays.`,
+      open: 'Open',
+      openFailed: 'Could not open its browser',
+      pick: 'Which accounts will it use?',
+      removeHint: (name: string, site: string) =>
+        `${name} stops working there. To sign it out as well, open the site first and sign out.`,
+      removeTitle: (site: string) =>
+        `Remove ${site}?`,
+      signIn: 'Sign in',
+      signedIn: 'Signed in',
+      signedOut: 'Not signed in',
+      strict: 'Restricts automated browsing, so keep the work light',
+      unknown: 'Open it to check the sign-in',
+      website: 'Another website',
+      websitePlaceholder: 'Another website, like example.com',
+      windowOpen: 'Its browser is open on your screen. Sign in there, then close that window so the Bot can use it.'
+    },
     addNote: 'Add note',
     addRoutine: 'Add routine',
     blank: 'Start blank',
     firstBot: 'Bots do ongoing work for you. Start with one of these and change anything you like.',
+    jobIdeas: 'Ideas for tasks',
+    jobs: {
+      videoComments: {
+        label: 'Answer new comments',
+        prompt:
+          'Find comments on my YouTube channel that have no answer yet. Draft a reply for each one worth answering and show me all drafts. Post them only after my OK. List spam separately.'
+      },
+      videoReview: {
+        label: 'Review my videos',
+        prompt:
+          'Compare my last 10 YouTube videos by views, watch time and subscribers gained. Tell me what worked, what did not, and two ideas for the next video.'
+      },
+      videoFeed: {
+        label: 'New from my subscriptions',
+        prompt:
+          'List new videos from the YouTube channels I follow in the last 7 days, grouped by topic. Pick the five most worth watching and say why.'
+      },
+      mentions: {
+        label: 'Answer mentions',
+        prompt:
+          'Check my social accounts for new mentions, replies and comments. Draft an answer for each one worth answering and show me all drafts before you post any.'
+      },
+      weekPosts: {
+        label: 'Plan a week of posts',
+        prompt:
+          'Look at what did well on my social accounts lately and draft five posts for the coming week, adapted to each network. Show me the drafts. Do not post anything.'
+      },
+      paidPlans: {
+        label: 'What am I paying for?',
+        prompt:
+          'Go through my accounts and list every paid subscription or membership with price, how often it is charged and the next charge. Give me the monthly total and what looks unused. Do not cancel anything.'
+      },
+      missed: {
+        label: 'What did I miss?',
+        prompt:
+          'Check my accounts for what is new since last week and give me a short summary with links.'
+      }
+    },
     latest: 'Latest reports',
+    live: {
+      alt: (name: string, page: string) => `${name} is looking at ${page}`,
+      takeOver: 'Take over',
+      takeOverHint: 'Stops the Bot and opens this page on your screen'
+    },
     model: 'Model',
     modelDefault: 'Same as new chats',
     modelHint: 'Applies when the Bot starts a new conversation.',
@@ -70,15 +139,29 @@ const en = {
     routineStarted: 'Routine started',
     routineWhat: 'What should it do each time?',
     routineWhen: 'When',
+    routinesDraft:
+      'When a scheduled run wants to post, send or pay, nobody is there to say yes, so it leaves you a draft.',
     routinesHint: 'Work it does on a schedule. Each run starts fresh with the job and notes above.',
     saved: 'Bot saved',
     schedules: { daily: 'Every day at 9:00', hourly: 'Every hour', weekdays: 'Weekdays at 9:00', weekly: 'Mondays at 9:00' },
     stop: 'Stop',
     stopFailed: 'Could not stop the Bot',
-    tabs: { notes: 'Notes', overview: 'Overview', routines: 'Routines', settings: 'Settings' },
+    tabs: { accounts: 'Accounts', notes: 'Notes', overview: 'Overview', routines: 'Routines', settings: 'Settings' },
     taskHint: 'Runs in the background. You will hear when it is done or needs you.',
     taskPlaceholder: (name: string) => `What should ${name} do next?`,
     templates: {
+      youtube: {
+        name: 'YouTube manager',
+        role: 'Run my YouTube channel: prepare titles, descriptions and uploads, answer comments in my voice, and report how videos do. Show me everything before it goes public.'
+      },
+      social: {
+        name: 'Social media manager',
+        role: 'Look after my social accounts: draft posts for each network, watch mentions and comments, and tell me what works. Show me every post and reply before it goes out.'
+      },
+      subscriptions: {
+        name: 'Subscriptions keeper',
+        role: 'Keep an eye on what I follow and pay for: sum up new videos and posts, and track what my memberships and subscriptions cost. Never buy, change or cancel anything yourself.'
+      },
       researcher: {
         name: 'Researcher',
         role: 'Research questions on the web. Compare several sources, link every claim, and finish with a short answer and what is still uncertain.'
@@ -253,11 +336,80 @@ const pt: WorkspacePageStrings = {
   },
   botDesk: {
     access: { allow: 'Permitido', ask: 'Perguntar antes', custom: 'Personalizado', off: 'Desligado' },
+    accounts: {
+      add: 'Adicionar contas',
+      addSite: 'Adicionar',
+      apiHint: 'Mais rápido e confiável que o navegador. O Bot guia você.',
+      apiReady: 'API conectada',
+      apiSetup: 'Configurar API',
+      apiTask: (site: string, skill: string) =>
+        `Me ajude a conectar a API oficial de ${site} com a skill ${skill}. Veja o que já está configurado e me diga os passos exatos que eu mesmo preciso fazer. Nunca me peça chave ou senha neste chat.`,
+      hint: (name: string) =>
+        `${name} tem um navegador próprio e só entra onde você fizer o login. Ele pergunta antes de publicar, enviar, excluir ou pagar.`,
+      open: 'Abrir',
+      openFailed: 'Não foi possível abrir o navegador dele',
+      pick: 'Quais contas ele vai usar?',
+      removeHint: (name: string, site: string) =>
+        `${name} para de trabalhar ali. Para também sair da conta, abra o site antes e saia.`,
+      removeTitle: (site: string) =>
+        `Remover ${site}?`,
+      signIn: 'Entrar',
+      signedIn: 'Conectado',
+      signedOut: 'Não conectado',
+      strict: 'Restringe navegação automática, então use com moderação',
+      unknown: 'Abra para conferir o login',
+      website: 'Outro site',
+      websitePlaceholder: 'Outro site, como exemplo.com',
+      windowOpen: 'O navegador dele está aberto na sua tela. Entre na conta ali e feche a janela para o Bot poder usar.'
+    },
     addNote: 'Adicionar nota',
     addRoutine: 'Adicionar rotina',
     blank: 'Começar do zero',
     firstBot: 'Bots cuidam de trabalho contínuo para você. Comece por um destes e mude o que quiser.',
+    jobIdeas: 'Ideias de tarefas',
+    jobs: {
+      videoComments: {
+        label: 'Responder comentários',
+        prompt:
+          'Encontre comentários no meu canal do YouTube ainda sem resposta. Escreva um rascunho para cada um que vale responder e me mostre todos. Publique só depois do meu OK. Liste spam à parte.'
+      },
+      videoReview: {
+        label: 'Analisar meus vídeos',
+        prompt:
+          'Compare meus últimos 10 vídeos do YouTube por visualizações, tempo assistido e inscritos ganhos. Diga o que funcionou, o que não funcionou e duas ideias para o próximo vídeo.'
+      },
+      videoFeed: {
+        label: 'Novidades das inscrições',
+        prompt:
+          'Liste vídeos novos dos canais do YouTube que sigo nos últimos 7 dias, agrupados por assunto. Escolha os cinco que mais valem a pena e diga por quê.'
+      },
+      mentions: {
+        label: 'Responder menções',
+        prompt:
+          'Veja novas menções, respostas e comentários nas minhas redes sociais. Escreva um rascunho para cada um que vale responder e me mostre todos antes de publicar.'
+      },
+      weekPosts: {
+        label: 'Planejar posts da semana',
+        prompt:
+          'Veja o que foi bem nas minhas redes ultimamente e escreva cinco posts para a próxima semana, adaptados a cada rede. Me mostre os rascunhos. Não publique nada.'
+      },
+      paidPlans: {
+        label: 'O que estou pagando?',
+        prompt:
+          'Passe pelas minhas contas e liste cada assinatura paga com preço, frequência e próxima cobrança. Dê o total mensal e o que parece sem uso. Não cancele nada.'
+      },
+      missed: {
+        label: 'O que eu perdi?',
+        prompt:
+          'Veja o que há de novo nas minhas contas desde a semana passada e me dê um resumo curto com links.'
+      }
+    },
     latest: 'Últimos relatos',
+    live: {
+      alt: (name: string, page: string) => `${name} está vendo ${page}`,
+      takeOver: 'Assumir',
+      takeOverHint: 'Para o Bot e abre esta página na sua tela'
+    },
     model: 'Modelo',
     modelDefault: 'O mesmo dos novos chats',
     modelHint: 'Vale quando o Bot inicia uma nova conversa.',
@@ -279,15 +431,29 @@ const pt: WorkspacePageStrings = {
     routineStarted: 'Rotina iniciada',
     routineWhat: 'O que ele deve fazer a cada vez?',
     routineWhen: 'Quando',
+    routinesDraft:
+      'Quando uma execução agendada quer publicar, enviar ou pagar, não há ninguém para autorizar, então ela deixa um rascunho para você.',
     routinesHint: 'Trabalho que ele faz em horários marcados. Cada execução começa do zero, com a função e as notas dele.',
     saved: 'Bot salvo',
     schedules: { daily: 'Todo dia às 9:00', hourly: 'A cada hora', weekdays: 'Dias úteis às 9:00', weekly: 'Segundas às 9:00' },
     stop: 'Parar',
     stopFailed: 'Não foi possível parar o Bot',
-    tabs: { notes: 'Notas', overview: 'Visão geral', routines: 'Rotinas', settings: 'Configurações' },
+    tabs: { accounts: 'Contas', notes: 'Notas', overview: 'Visão geral', routines: 'Rotinas', settings: 'Configurações' },
     taskHint: 'Roda em segundo plano. Você é avisado quando terminar ou precisar de você.',
     taskPlaceholder: (name: string) => `O que ${name} deve fazer agora?`,
     templates: {
+      youtube: {
+        name: 'Gerente de YouTube',
+        role: 'Cuide do meu canal do YouTube: prepare títulos, descrições e envios, responda comentários na minha voz e relate como os vídeos vão. Me mostre tudo antes de ficar público.'
+      },
+      social: {
+        name: 'Gerente de redes sociais',
+        role: 'Cuide das minhas redes sociais: escreva posts para cada rede, acompanhe menções e comentários e diga o que funciona. Me mostre cada post e resposta antes de sair.'
+      },
+      subscriptions: {
+        name: 'Cuidador de assinaturas',
+        role: 'Acompanhe o que sigo e pago: resuma vídeos e posts novos e controle quanto custam minhas assinaturas. Nunca compre, altere ou cancele nada por conta própria.'
+      },
       researcher: {
         name: 'Pesquisador',
         role: 'Pesquise perguntas na web. Compare várias fontes, coloque link em cada afirmação e termine com uma resposta curta e o que ainda é incerto.'
@@ -461,11 +627,80 @@ const ja: WorkspacePageStrings = {
   },
   botDesk: {
     access: { allow: '許可', ask: '先に確認', custom: 'カスタム', off: 'オフ' },
+    accounts: {
+      add: 'アカウントを追加',
+      addSite: '追加',
+      apiHint: 'ブラウザより速く確実です。手順はボットが案内します。',
+      apiReady: 'API 接続済み',
+      apiSetup: 'API を設定',
+      apiTask: (site: string, skill: string) =>
+        `${skill} スキルを使って ${site} の公式 API を接続するのを手伝って。設定済みのものを確認し、私が自分で行う手順を正確に教えて。このチャットでキーやパスワードを尋ねないで。`,
+      hint: (name: string) =>
+        `${name} は専用のブラウザを持ち、あなたがログインしたサイトだけを使います。投稿、送信、削除、支払いの前には必ず確認します。`,
+      open: '開く',
+      openFailed: 'ブラウザを開けませんでした',
+      pick: 'どのアカウントを使いますか？',
+      removeHint: (name: string, site: string) =>
+        `${name} はそこで作業しなくなります。ログアウトもするには、先にサイトを開いてログアウトしてください。`,
+      removeTitle: (site: string) =>
+        `${site} を外しますか？`,
+      signIn: 'ログイン',
+      signedIn: 'ログイン済み',
+      signedOut: '未ログイン',
+      strict: '自動操作を制限しているサイトなので、控えめに使ってください',
+      unknown: '開いてログイン状態を確認してください',
+      website: 'ほかのサイト',
+      websitePlaceholder: 'ほかのサイト（例: example.com）',
+      windowOpen: 'ボットのブラウザが画面に開いています。ログインしてからウィンドウを閉じると、ボットが使えるようになります。'
+    },
     addNote: 'メモを追加',
     addRoutine: 'ルーティンを追加',
     blank: '空白から始める',
     firstBot: 'ボットは継続的な仕事を任せられる相手です。どれかから始めて、自由に変更できます。',
+    jobIdeas: 'タスクの例',
+    jobs: {
+      videoComments: {
+        label: '新しいコメントに返信',
+        prompt:
+          '私の YouTube チャンネルでまだ返信していないコメントを探し、返信する価値のあるものに下書きを書いてすべて見せて。投稿は私の OK の後だけ。スパムは別に一覧にして。'
+      },
+      videoReview: {
+        label: '動画を振り返る',
+        prompt:
+          '直近 10 本の YouTube 動画を視聴回数、総再生時間、登録者の増加で比べ、良かった点、悪かった点、次の動画の案を 2 つ教えて。'
+      },
+      videoFeed: {
+        label: '登録チャンネルの新着',
+        prompt:
+          '登録している YouTube チャンネルの過去 7 日間の新着動画をテーマ別にまとめ、特に見る価値のある 5 本を理由つきで選んで。'
+      },
+      mentions: {
+        label: 'メンションに返信',
+        prompt:
+          'SNS の新しいメンション、返信、コメントを確認し、返信する価値のあるものに下書きを書いて。投稿する前にすべて見せて。'
+      },
+      weekPosts: {
+        label: '1 週間分の投稿を計画',
+        prompt:
+          '最近 SNS で反応が良かったものを調べ、来週の投稿を 5 件、各サービスに合わせて下書きして見せて。投稿はしないで。'
+      },
+      paidPlans: {
+        label: '何に払っている？',
+        prompt:
+          '私のアカウントを確認し、有料の定期購入をすべて、料金、頻度、次の請求日とともに一覧にして。月額の合計と使っていなさそうなものも教えて。解約はしないで。'
+      },
+      missed: {
+        label: '見逃したものは？',
+        prompt:
+          '先週以降の新着をアカウントごとに確認し、リンクつきで短くまとめて。'
+      }
+    },
     latest: '最新の報告',
+    live: {
+      alt: (name: string, page: string) => `${name} は ${page} を見ています`,
+      takeOver: '引き継ぐ',
+      takeOverHint: 'ボットを止めて、このページを画面に開きます'
+    },
     model: 'モデル',
     modelDefault: '新しいチャットと同じ',
     modelHint: 'ボットが新しい会話を始めるときに適用されます。',
@@ -487,15 +722,29 @@ const ja: WorkspacePageStrings = {
     routineStarted: 'ルーティンを開始しました',
     routineWhat: '毎回何をしますか？',
     routineWhen: '実行時刻',
+    routinesDraft:
+      '予定実行中に投稿、送信、支払いが必要になっても承認する人がいないため、下書きを残します。',
     routinesHint: '決まった時刻に行う仕事です。毎回、役割とメモだけを持って新しく始まります。',
     saved: 'ボットを保存しました',
     schedules: { daily: '毎日 9:00', hourly: '毎時', weekdays: '平日 9:00', weekly: '毎週月曜 9:00' },
     stop: '停止',
     stopFailed: 'ボットを停止できませんでした',
-    tabs: { notes: 'メモ', overview: '概要', routines: 'ルーティン', settings: '設定' },
+    tabs: { accounts: 'アカウント', notes: 'メモ', overview: '概要', routines: 'ルーティン', settings: '設定' },
     taskHint: 'バックグラウンドで実行され、完了時や確認が必要なときに通知します。',
     taskPlaceholder: (name: string) => `${name} に次に何を頼みますか？`,
     templates: {
+      youtube: {
+        name: 'YouTube 担当',
+        role: '私の YouTube チャンネルを運営して。タイトル、説明、アップロードを準備し、私の口調でコメントに返信し、動画の成績を報告して。公開前にすべて見せて。'
+      },
+      social: {
+        name: 'SNS 担当',
+        role: '私の SNS を管理して。各サービス向けの投稿を下書きし、メンションとコメントを見守り、何が効果的か教えて。投稿と返信は必ず出す前に見せて。'
+      },
+      subscriptions: {
+        name: 'サブスク管理',
+        role: 'フォロー中のものと支払い中のものを見守って。新しい動画や投稿をまとめ、定期購入の費用を把握して。購入、変更、解約は自分でしないで。'
+      },
       researcher: {
         name: 'リサーチャー',
         role: 'Web で調査する。複数の情報源を比べ、すべての主張にリンクを付け、短い答えとまだ不確かな点で締めくくる。'
@@ -663,11 +912,80 @@ const zh: WorkspacePageStrings = {
   },
   botDesk: {
     access: { allow: '允许', ask: '先询问我', custom: '自定义', off: '关闭' },
+    accounts: {
+      add: '添加账号',
+      addSite: '添加',
+      apiHint: '比浏览器更快更可靠。Bot 会一步步带你完成。',
+      apiReady: 'API 已连接',
+      apiSetup: '设置 API',
+      apiTask: (site: string, skill: string) =>
+        `帮我用 ${skill} 技能连接 ${site} 的官方 API。先检查已经设置了什么，再告诉我需要自己完成的具体步骤。不要在这个对话里向我索要密钥或密码。`,
+      hint: (name: string) =>
+        `${name} 有自己的浏览器，只在你登录过的网站上保持登录。发布、发送、删除或付款之前都会先问你。`,
+      open: '打开',
+      openFailed: '无法打开它的浏览器',
+      pick: '它会使用哪些账号？',
+      removeHint: (name: string, site: string) =>
+        `${name} 将不再在那里工作。如果还要退出登录，请先打开网站并退出。`,
+      removeTitle: (site: string) =>
+        `移除 ${site}？`,
+      signIn: '登录',
+      signedIn: '已登录',
+      signedOut: '未登录',
+      strict: '该网站限制自动浏览，请适度使用',
+      unknown: '打开网站以确认登录状态',
+      website: '其他网站',
+      websitePlaceholder: '其他网站，例如 example.com',
+      windowOpen: '它的浏览器已在你的屏幕上打开。请在那里登录，然后关闭窗口，Bot 才能使用。'
+    },
     addNote: '添加笔记',
     addRoutine: '添加例行任务',
     blank: '从空白开始',
     firstBot: 'Bot 为你处理持续性的工作。从下面选一个开始，任何内容都可以修改。',
+    jobIdeas: '任务建议',
+    jobs: {
+      videoComments: {
+        label: '回复新评论',
+        prompt:
+          '找出我 YouTube 频道上还没有回复的评论，为值得回复的逐条起草回复并全部给我看。得到我的同意后才发布。垃圾评论单独列出。'
+      },
+      videoReview: {
+        label: '回顾我的视频',
+        prompt:
+          '按观看次数、观看时长和新增订阅者比较我最近 10 个 YouTube 视频。告诉我哪些有效、哪些无效，并给出两个下期视频的点子。'
+      },
+      videoFeed: {
+        label: '订阅频道新内容',
+        prompt:
+          '列出我关注的 YouTube 频道最近 7 天的新视频，按主题分组。选出最值得看的五个并说明原因。'
+      },
+      mentions: {
+        label: '回复提及',
+        prompt:
+          '查看我社交账号上的新提及、回复和评论，为值得回复的逐条起草回复，发布前全部给我看。'
+      },
+      weekPosts: {
+        label: '规划一周的帖子',
+        prompt:
+          '看看我的社交账号最近哪些内容表现好，为下周起草五条帖子并适配每个平台。把草稿给我看，不要发布。'
+      },
+      paidPlans: {
+        label: '我在为什么付费？',
+        prompt:
+          '检查我的账号，列出每个付费订阅或会员的价格、扣费周期和下次扣费时间。给出每月总额和看起来没在用的项目。不要取消任何东西。'
+      },
+      missed: {
+        label: '我错过了什么？',
+        prompt:
+          '查看我的账号自上周以来的新内容，给我一份带链接的简短总结。'
+      }
+    },
     latest: '最新汇报',
+    live: {
+      alt: (name: string, page: string) => `${name} 正在查看 ${page}`,
+      takeOver: '接管',
+      takeOverHint: '停止 Bot 并在你的屏幕上打开此页面'
+    },
     model: '模型',
     modelDefault: '与新聊天相同',
     modelHint: '在 Bot 开始新对话时生效。',
@@ -689,15 +1007,29 @@ const zh: WorkspacePageStrings = {
     routineStarted: '例行任务已开始',
     routineWhat: '每次要做什么？',
     routineWhen: '时间',
+    routinesDraft:
+      '定时运行需要发布、发送或付款时没有人能批准，因此它会给你留下草稿。',
     routinesHint: '按计划执行的工作。每次运行都只带着职责和笔记重新开始。',
     saved: 'Bot 已保存',
     schedules: { daily: '每天 9:00', hourly: '每小时', weekdays: '工作日 9:00', weekly: '每周一 9:00' },
     stop: '停止',
     stopFailed: '无法停止 Bot',
-    tabs: { notes: '笔记', overview: '概览', routines: '例行任务', settings: '设置' },
+    tabs: { accounts: '账号', notes: '笔记', overview: '概览', routines: '例行任务', settings: '设置' },
     taskHint: '在后台运行，完成或需要你时会通知你。',
     taskPlaceholder: (name: string) => `接下来让 ${name} 做什么？`,
     templates: {
+      youtube: {
+        name: 'YouTube 经理',
+        role: '运营我的 YouTube 频道：准备标题、简介和上传，用我的口吻回复评论，并汇报视频表现。公开之前全部给我看。'
+      },
+      social: {
+        name: '社交媒体经理',
+        role: '打理我的社交账号：为每个平台起草帖子，关注提及和评论，并告诉我什么有效。每条帖子和回复发出前都要给我看。'
+      },
+      subscriptions: {
+        name: '订阅管家',
+        role: '留意我关注和付费的内容：总结新视频和新帖子，并跟踪会员和订阅的费用。绝不要自行购买、更改或取消。'
+      },
       researcher: {
         name: '研究员',
         role: '在网上调研问题。比较多个来源，为每个结论附上链接，最后给出简短答案和仍不确定之处。'
@@ -864,11 +1196,80 @@ const zhHant: WorkspacePageStrings = {
   },
   botDesk: {
     access: { allow: '允許', ask: '先詢問我', custom: '自訂', off: '關閉' },
+    accounts: {
+      add: '新增帳號',
+      addSite: '新增',
+      apiHint: '比瀏覽器更快更可靠。Bot 會一步步帶你完成。',
+      apiReady: 'API 已連接',
+      apiSetup: '設定 API',
+      apiTask: (site: string, skill: string) =>
+        `幫我用 ${skill} 技能連接 ${site} 的官方 API。先檢查已經設定了什麼，再告訴我需要自己完成的具體步驟。不要在這個對話裡向我索取金鑰或密碼。`,
+      hint: (name: string) =>
+        `${name} 有自己的瀏覽器，只在你登入過的網站上保持登入。發佈、傳送、刪除或付款之前都會先問你。`,
+      open: '開啟',
+      openFailed: '無法開啟它的瀏覽器',
+      pick: '它會使用哪些帳號？',
+      removeHint: (name: string, site: string) =>
+        `${name} 將不再在那裡工作。如果也要登出，請先開啟網站並登出。`,
+      removeTitle: (site: string) =>
+        `移除 ${site}？`,
+      signIn: '登入',
+      signedIn: '已登入',
+      signedOut: '未登入',
+      strict: '該網站限制自動瀏覽，請適度使用',
+      unknown: '開啟網站以確認登入狀態',
+      website: '其他網站',
+      websitePlaceholder: '其他網站，例如 example.com',
+      windowOpen: '它的瀏覽器已在你的螢幕上開啟。請在那裡登入，然後關閉視窗，Bot 才能使用。'
+    },
     addNote: '新增筆記',
     addRoutine: '新增例行任務',
     blank: '從空白開始',
     firstBot: 'Bot 為你處理持續性的工作。從下面選一個開始，任何內容都可以修改。',
+    jobIdeas: '任務建議',
+    jobs: {
+      videoComments: {
+        label: '回覆新留言',
+        prompt:
+          '找出我 YouTube 頻道上還沒有回覆的留言，為值得回覆的逐則起草回覆並全部給我看。得到我的同意後才發佈。垃圾留言另外列出。'
+      },
+      videoReview: {
+        label: '回顧我的影片',
+        prompt:
+          '依觀看次數、觀看時間和新增訂閱者比較我最近 10 部 YouTube 影片。告訴我哪些有效、哪些無效，並給出兩個下一部影片的點子。'
+      },
+      videoFeed: {
+        label: '訂閱頻道新內容',
+        prompt:
+          '列出我追蹤的 YouTube 頻道最近 7 天的新影片，依主題分組。選出最值得看的五部並說明原因。'
+      },
+      mentions: {
+        label: '回覆提及',
+        prompt:
+          '查看我社群帳號上的新提及、回覆和留言，為值得回覆的逐則起草回覆，發佈前全部給我看。'
+      },
+      weekPosts: {
+        label: '規劃一週的貼文',
+        prompt:
+          '看看我的社群帳號最近哪些內容表現好，為下週起草五則貼文並配合每個平台。把草稿給我看，不要發佈。'
+      },
+      paidPlans: {
+        label: '我在為什麼付費？',
+        prompt:
+          '檢查我的帳號，列出每個付費訂閱或會員的價格、扣款週期和下次扣款時間。給出每月總額和看起來沒在用的項目。不要取消任何東西。'
+      },
+      missed: {
+        label: '我錯過了什麼？',
+        prompt:
+          '查看我的帳號自上週以來的新內容，給我一份附連結的簡短摘要。'
+      }
+    },
     latest: '最新回報',
+    live: {
+      alt: (name: string, page: string) => `${name} 正在查看 ${page}`,
+      takeOver: '接手',
+      takeOverHint: '停止 Bot 並在你的螢幕上開啟此頁面'
+    },
     model: '模型',
     modelDefault: '與新聊天相同',
     modelHint: '在 Bot 開始新對話時生效。',
@@ -890,15 +1291,29 @@ const zhHant: WorkspacePageStrings = {
     routineStarted: '例行任務已開始',
     routineWhat: '每次要做什麼？',
     routineWhen: '時間',
+    routinesDraft:
+      '排程執行需要發佈、傳送或付款時沒有人能核准，因此它會給你留下草稿。',
     routinesHint: '依排程執行的工作。每次執行都只帶著職責和筆記重新開始。',
     saved: 'Bot 已儲存',
     schedules: { daily: '每天 9:00', hourly: '每小時', weekdays: '工作日 9:00', weekly: '每週一 9:00' },
     stop: '停止',
     stopFailed: '無法停止 Bot',
-    tabs: { notes: '筆記', overview: '概覽', routines: '例行任務', settings: '設定' },
+    tabs: { accounts: '帳號', notes: '筆記', overview: '概覽', routines: '例行任務', settings: '設定' },
     taskHint: '在背景執行，完成或需要你時會通知你。',
     taskPlaceholder: (name: string) => `接下來讓 ${name} 做什麼？`,
     templates: {
+      youtube: {
+        name: 'YouTube 經理',
+        role: '經營我的 YouTube 頻道：準備標題、說明和上傳，用我的口吻回覆留言，並回報影片表現。公開之前全部給我看。'
+      },
+      social: {
+        name: '社群媒體經理',
+        role: '打理我的社群帳號：為每個平台起草貼文，關注提及和留言，並告訴我什麼有效。每則貼文和回覆發出前都要給我看。'
+      },
+      subscriptions: {
+        name: '訂閱管家',
+        role: '留意我追蹤和付費的內容：摘要新影片和新貼文，並追蹤會員和訂閱的費用。絕不要自行購買、變更或取消。'
+      },
       researcher: {
         name: '研究員',
         role: '在網路上調查問題。比較多個來源，為每個結論附上連結，最後給出簡短答案和仍不確定之處。'
@@ -1065,11 +1480,80 @@ const ar: WorkspacePageStrings = {
   },
   botDesk: {
     access: { allow: 'مسموح', ask: 'اسألني أولًا', custom: 'مخصص', off: 'متوقف' },
+    accounts: {
+      add: 'إضافة حسابات',
+      addSite: 'إضافة',
+      apiHint: 'أسرع وأكثر موثوقية من المتصفح. سيرشدك البوت خطوة بخطوة.',
+      apiReady: 'واجهة API متصلة',
+      apiSetup: 'إعداد API',
+      apiTask: (site: string, skill: string) =>
+        `ساعدني في ربط واجهة API الرسمية لـ ${site} باستخدام مهارة ${skill}. تحقق مما تم إعداده، ثم أخبرني بالخطوات الدقيقة التي عليّ تنفيذها بنفسي. لا تطلب مني مفتاحًا أو كلمة مرور في هذه المحادثة.`,
+      hint: (name: string) =>
+        `لدى ${name} متصفح خاص به، ولا يكون مسجلًا إلا حيث تسجل له الدخول. يسألك قبل أن ينشر أو يرسل أو يحذف أو يدفع.`,
+      open: 'فتح',
+      openFailed: 'تعذر فتح متصفحه',
+      pick: 'ما الحسابات التي سيستخدمها؟',
+      removeHint: (name: string, site: string) =>
+        `سيتوقف ${name} عن العمل هناك. لتسجيل خروجه أيضًا، افتح الموقع أولًا وسجّل الخروج.`,
+      removeTitle: (site: string) =>
+        `إزالة ${site}؟`,
+      signIn: 'تسجيل الدخول',
+      signedIn: 'تم تسجيل الدخول',
+      signedOut: 'لم يتم تسجيل الدخول',
+      strict: 'يقيّد التصفح الآلي، فاجعل العمل خفيفًا',
+      unknown: 'افتحه للتحقق من تسجيل الدخول',
+      website: 'موقع آخر',
+      websitePlaceholder: 'موقع آخر، مثل example.com',
+      windowOpen: 'متصفحه مفتوح على شاشتك. سجّل الدخول هناك ثم أغلق النافذة ليتمكن البوت من استخدامه.'
+    },
     addNote: 'إضافة ملاحظة',
     addRoutine: 'إضافة مهمة دورية',
     blank: 'ابدأ من الصفر',
     firstBot: 'تتولى البوتات أعمالك المستمرة. ابدأ بواحد من هؤلاء وغيّر ما تشاء.',
+    jobIdeas: 'أفكار للمهام',
+    jobs: {
+      videoComments: {
+        label: 'الرد على التعليقات الجديدة',
+        prompt:
+          'ابحث عن التعليقات التي لم يُرد عليها في قناتي على YouTube. اكتب مسودة رد لكل تعليق يستحق الرد واعرضها كلها عليّ. لا تنشرها إلا بعد موافقتي. اذكر الرسائل المزعجة على حدة.'
+      },
+      videoReview: {
+        label: 'مراجعة فيديوهاتي',
+        prompt:
+          'قارن آخر 10 فيديوهات لي على YouTube من حيث المشاهدات ووقت المشاهدة والمشتركين الجدد. أخبرني بما نجح وما لم ينجح، وبفكرتين للفيديو القادم.'
+      },
+      videoFeed: {
+        label: 'جديد اشتراكاتي',
+        prompt:
+          'اعرض الفيديوهات الجديدة من قنوات YouTube التي أتابعها خلال آخر 7 أيام مجمعة حسب الموضوع. اختر الخمسة الأجدر بالمشاهدة واذكر السبب.'
+      },
+      mentions: {
+        label: 'الرد على الإشارات',
+        prompt:
+          'تحقق من الإشارات والردود والتعليقات الجديدة في حساباتي الاجتماعية. اكتب مسودة لكل ما يستحق الرد واعرضها كلها عليّ قبل النشر.'
+      },
+      weekPosts: {
+        label: 'تخطيط منشورات الأسبوع',
+        prompt:
+          'انظر إلى ما حقق نتائج جيدة في حساباتي مؤخرًا واكتب خمسة منشورات للأسبوع القادم مناسبة لكل شبكة. اعرض عليّ المسودات ولا تنشر شيئًا.'
+      },
+      paidPlans: {
+        label: 'ما الذي أدفع مقابله؟',
+        prompt:
+          'راجع حساباتي واذكر كل اشتراك أو عضوية مدفوعة مع السعر وتكرار الدفع وموعد الخصم التالي. أعطني المجموع الشهري وما يبدو غير مستخدم. لا تلغِ شيئًا.'
+      },
+      missed: {
+        label: 'ما الذي فاتني؟',
+        prompt:
+          'تحقق من الجديد في حساباتي منذ الأسبوع الماضي وأعطني ملخصًا قصيرًا مع الروابط.'
+      }
+    },
     latest: 'أحدث التقارير',
+    live: {
+      alt: (name: string, page: string) => `${name} يتصفح ${page}`,
+      takeOver: 'تولَّ الأمر',
+      takeOverHint: 'يوقف البوت ويفتح هذه الصفحة على شاشتك'
+    },
     model: 'النموذج',
     modelDefault: 'كما في المحادثات الجديدة',
     modelHint: 'يسري عندما يبدأ البوت محادثة جديدة.',
@@ -1091,15 +1575,29 @@ const ar: WorkspacePageStrings = {
     routineStarted: 'بدأت المهمة الدورية',
     routineWhat: 'ماذا يفعل في كل مرة؟',
     routineWhen: 'الموعد',
+    routinesDraft:
+      'عندما تحتاج مهمة مجدولة إلى النشر أو الإرسال أو الدفع فلا أحد موجود للموافقة، لذلك تترك لك مسودة.',
     routinesHint: 'عمل ينفذه وفق جدول. يبدأ كل تشغيل من جديد بوظيفته وملاحظاته.',
     saved: 'حُفظ البوت',
     schedules: { daily: 'كل يوم 9:00', hourly: 'كل ساعة', weekdays: 'أيام العمل 9:00', weekly: 'كل اثنين 9:00' },
     stop: 'إيقاف',
     stopFailed: 'تعذّر إيقاف البوت',
-    tabs: { notes: 'ملاحظات', overview: 'نظرة عامة', routines: 'المهام الدورية', settings: 'الإعدادات' },
+    tabs: { accounts: 'الحسابات', notes: 'ملاحظات', overview: 'نظرة عامة', routines: 'المهام الدورية', settings: 'الإعدادات' },
     taskHint: 'يعمل في الخلفية، وستُبلَّغ عند انتهائه أو حاجته إليك.',
     taskPlaceholder: (name: string) => `ما المهمة التالية لـ ${name}؟`,
     templates: {
+      youtube: {
+        name: 'مدير YouTube',
+        role: 'أدر قناتي على YouTube: جهّز العناوين والأوصاف والرفع، ورد على التعليقات بأسلوبي، وأبلغني بأداء الفيديوهات. اعرض عليّ كل شيء قبل أن يصبح عامًا.'
+      },
+      social: {
+        name: 'مدير التواصل الاجتماعي',
+        role: 'اعتنِ بحساباتي الاجتماعية: اكتب مسودات لكل شبكة، وتابع الإشارات والتعليقات، وأخبرني بما ينجح. اعرض عليّ كل منشور ورد قبل نشره.'
+      },
+      subscriptions: {
+        name: 'متابع الاشتراكات',
+        role: 'تابع ما أتابعه وما أدفع مقابله: لخّص الفيديوهات والمنشورات الجديدة وتتبع تكلفة اشتراكاتي. لا تشترِ أو تغيّر أو تلغِ أي شيء بنفسك.'
+      },
       researcher: {
         name: 'باحث',
         role: 'ابحث عن الأسئلة في الويب. قارن عدة مصادر، وأرفق رابطًا لكل معلومة، واختم بإجابة قصيرة وما يزال غير مؤكد.'
