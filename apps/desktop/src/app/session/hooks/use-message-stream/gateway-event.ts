@@ -893,6 +893,7 @@ export function useGatewayEventHandler(deps: GatewayEventDeps) {
         // surfaces once the user focuses that chat.
         const command = typeof payload?.command === 'string' ? payload.command : ''
         const description = typeof payload?.description === 'string' ? payload.description : 'dangerous command'
+        const notificationId = crypto.randomUUID()
 
         setApprovalRequest({
           // false only when a tirith warning forbids it; backend omits the field otherwise.
@@ -902,6 +903,7 @@ export function useGatewayEventHandler(deps: GatewayEventDeps) {
             : undefined,
           command,
           description,
+          notificationId,
           sessionId: sessionId ?? null,
           smartDenied: payload?.smart_denied === true
         })
@@ -912,10 +914,11 @@ export function useGatewayEventHandler(deps: GatewayEventDeps) {
 
         dispatchNativeNotification({
           actions: [
-            { id: 'approve', text: translateNow('notifications.native.approveAction') },
-            { id: 'reject', text: translateNow('notifications.native.rejectAction') }
+            { id: `approve:${notificationId}`, text: translateNow('notifications.native.approveAction') },
+            { id: `reject:${notificationId}`, text: translateNow('notifications.native.rejectAction') }
           ],
-          body: command || description,
+          // A tool's approval has only a rule label as its command; the description says what it does.
+          body: [description, command].filter(Boolean).join('\n'),
           kind: 'approval',
           sessionId,
           title: translateNow('notifications.native.approvalTitle')

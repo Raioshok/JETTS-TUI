@@ -5,7 +5,7 @@ import { persistString, storedString } from '@/lib/storage'
 
 import { $gateway } from './gateway'
 import { withinNativeNotifyBaseline } from './notify-baseline'
-import { clearApprovalRequest } from './prompts'
+import { clearApprovalRequest, sessionApprovalRequest } from './prompts'
 import { $activeSessionId } from './session'
 
 // Native OS notifications (Electron `Notification`), separate from the in-app
@@ -198,11 +198,13 @@ export async function answerApproval(sessionId: null | string, choice: 'deny' | 
 }
 
 // Resolve a pending approval from a notification button, mirroring the in-app
-// Run/Reject bar. Keyed by session id — a background approval has no local guard.
+// Run/Reject bar. Notifications outlive what they asked about, so the button must
+// belong to the request still waiting: an old Approve never answers a newer one.
 export async function respondToApprovalAction(sessionId: null | string, actionId: string): Promise<void> {
-  const choice = actionId === 'approve' ? 'once' : actionId === 'reject' ? 'deny' : null
+  const [action, notificationId] = actionId.split(':')
+  const choice = action === 'approve' ? 'once' : action === 'reject' ? 'deny' : null
 
-  if (!choice) {
+  if (!choice || !notificationId || sessionApprovalRequest(sessionId).get()?.notificationId !== notificationId) {
     return
   }
 

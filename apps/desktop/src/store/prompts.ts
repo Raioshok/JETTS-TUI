@@ -76,6 +76,8 @@ export interface ApprovalRequest extends KeyedPrompt {
   choices?: string[]
   command: string
   description: string
+  /** Ties a desktop notification's buttons to this request, not to a later one. */
+  notificationId?: string
   smartDenied?: boolean
 }
 

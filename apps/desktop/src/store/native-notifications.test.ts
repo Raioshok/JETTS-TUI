@@ -210,17 +210,28 @@ describe('respondToApprovalAction', () => {
 
   it('approves via approval.respond {choice: "once"} and clears the prompt', async () => {
     setActiveSessionId('bg')
-    setApprovalRequest({ command: 'rm -rf /', description: 'dangerous', sessionId: 'bg' })
+    setApprovalRequest({ command: 'rm -rf /', description: 'dangerous', notificationId: 'n1', sessionId: 'bg' })
 
-    await respondToApprovalAction('bg', 'approve')
+    await respondToApprovalAction('bg', 'approve:n1')
 
     expect(request).toHaveBeenCalledWith('approval.respond', { choice: 'once', session_id: 'bg' })
     expect($approvalRequest.get()).toBeNull()
   })
 
   it('rejects via approval.respond {choice: "deny"}', async () => {
-    await respondToApprovalAction('bg', 'reject')
+    setApprovalRequest({ command: 'rm -rf /', description: 'dangerous', notificationId: 'n1', sessionId: 'bg' })
+    await respondToApprovalAction('bg', 'reject:n1')
     expect(request).toHaveBeenCalledWith('approval.respond', { choice: 'deny', session_id: 'bg' })
+  })
+
+  it('never answers a newer request from an old notification', async () => {
+    setActiveSessionId('bg')
+    setApprovalRequest({ command: '', description: 'pay', notificationId: 'n2', sessionId: 'bg' })
+
+    await respondToApprovalAction('bg', 'approve:n1')
+
+    expect(request).not.toHaveBeenCalled()
+    expect($approvalRequest.get()?.description).toBe('pay')
   })
 
   it('ignores unknown action ids', async () => {
@@ -230,7 +241,8 @@ describe('respondToApprovalAction', () => {
 
   it('no-ops without a gateway', async () => {
     $gateway.set(null)
-    await respondToApprovalAction('bg', 'approve')
+    setApprovalRequest({ command: '', description: 'x', notificationId: 'n1', sessionId: 'bg' })
+    await respondToApprovalAction('bg', 'approve:n1')
     expect(request).not.toHaveBeenCalled()
   })
 })
