@@ -11504,6 +11504,10 @@ class GatewayRunner(GatewayAuthorizationMixin, GatewayKanbanWatchersMixin, Gatew
             if _cmd_def_inner and _cmd_def_inner.name == "kanban":
                 return await self._handle_kanban_command(event)
 
+            # The first-time tip shown mid-run tells users to send /busy.
+            if _cmd_def_inner and _cmd_def_inner.name == "busy":
+                return await self._handle_busy_command(event)
+
             # /goal is safe mid-run for status/pause/clear/wait (inspection
             # and control-plane only — doesn't interrupt the running turn).
             # Setting a new goal text mid-run is rejected with the same
@@ -11897,6 +11901,21 @@ class GatewayRunner(GatewayAuthorizationMixin, GatewayKanbanWatchersMixin, Gatew
         if canonical == "platform":
             return await self._handle_platform_command(event)
 
+        if canonical == "permissions":
+            return await self._handle_permissions_command(event)
+
+        if canonical == "review":
+            return await self._handle_review_command(event)
+
+        if canonical == "doctor":
+            return await self._handle_doctor_command(event)
+
+        if canonical == "curator":
+            return await self._handle_curator_command(event)
+
+        if canonical == "busy":
+            return await self._handle_busy_command(event)
+
         if canonical == "restart":
             return await self._handle_restart_command(event)
         
@@ -12038,7 +12057,8 @@ class GatewayRunner(GatewayAuthorizationMixin, GatewayKanbanWatchersMixin, Gatew
                 try:
                     _undo_n = max(1, int(_undo_raw.split()[0]))
                 except (ValueError, IndexError):
-                    _undo_n = 1
+                    # Not a number: nothing to confirm, the handler explains.
+                    return await self._handle_undo_command(event)
             _undo_detail = (
                 "This removes the last user/assistant exchange from history."
                 if _undo_n == 1

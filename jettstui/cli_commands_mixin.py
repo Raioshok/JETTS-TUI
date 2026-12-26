@@ -2889,112 +2889,19 @@ class CLICommandsMixin:
 
     def _handle_review_command(self, cmd_original: str) -> None:
         """Read-only working-tree review summary with exact next-step prompt."""
-        import shlex
-        import subprocess
+        from jettstui.session_checks import review_output
 
-        try:
-            args = shlex.split(cmd_original)[1:]
-        except ValueError:
-            args = cmd_original.split()[1:]
-        mode = (args[0].lower() if args else "unstaged")
-        cwd = os.getenv("TERMINAL_CWD", os.getcwd())
-
-        commands: list[list[str]]
-        label: str
-        if mode in {"staged", "--staged", "cached", "--cached"}:
-            label = "staged changes"
-            commands = [["git", "diff", "--cached", "--stat"], ["git", "diff", "--cached", "--name-only"]]
-        elif mode in {"all", "--all", "head"}:
-            label = "all changes vs HEAD"
-            commands = [["git", "diff", "HEAD", "--stat"], ["git", "diff", "HEAD", "--name-only"]]
-        elif mode == "base" and len(args) >= 2:
-            base = args[1]
-            label = f"changes vs {base}"
-            commands = [["git", "diff", f"{base}...HEAD", "--stat"], ["git", "diff", f"{base}...HEAD", "--name-only"]]
-        elif mode == "commit" and len(args) >= 2:
-            sha = args[1]
-            label = f"commit {sha}"
-            commands = [["git", "show", "--stat", "--oneline", "--no-renames", sha], ["git", "show", "--name-only", "--format=", sha]]
-        elif mode in {"unstaged", "working", "--unstaged"}:
-            label = "unstaged changes"
-            commands = [["git", "diff", "--stat"], ["git", "diff", "--name-only"]]
-        else:
-            self._console_print("Usage: /review [unstaged|staged|all|base <branch>|commit <sha>]")
-            return
-
-        try:
-            stat = subprocess.run(
-                commands[0], cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=20
-            )
-            names = subprocess.run(
-                commands[1], cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=20
-            )
-        except Exception as exc:
-            self._console_print(f"Review unavailable: {exc}")
-            return
-        if stat.returncode != 0:
-            from tools.working_diff import git_failure_line
-
-            self._console_print(git_failure_line(stat.stderr))
-            return
-        files = [line.strip() for line in (names.stdout or "").splitlines() if line.strip()]
-        if not (stat.stdout or "").strip() and not files:
-            self._console_print(f"No {label}.")
-            return
-        shown = "\n".join(f"  - {f}" for f in files[:30])
-        extra = f"\n  ... and {len(files) - 30} more" if len(files) > 30 else ""
-        prompt = (
-            f"Review the {label}. Inspect the changed files and report prioritized bugs, "
-            "security issues, regressions, missing tests, and UX risks. Do not edit files."
-        )
-        self._console_print(
-            "\n".join(
-                [
-                    f"Review target: {label}",
-                    "",
-                    (stat.stdout or "").rstrip(),
-                    "",
-                    "Changed files:",
-                    shown or "  (none listed)",
-                    extra,
-                    "",
-                    "To run a deeper model review, send:",
-                    prompt,
-                ]
-            )
-        )
+        self._console_print(review_output(cmd_original.partition(" ")[2], os.getenv("TERMINAL_CWD", os.getcwd())))
 
     def _handle_doctor_command(self, cmd_original: str) -> None:
         """Quick in-session setup health check."""
-        import shutil
-        import sys
-        from pathlib import Path
+        from jettstui.session_checks import doctor_output
 
-        arg = (cmd_original.split(None, 1)[1].strip().lower() if len(cmd_original.split(None, 1)) > 1 else "quick")
-        cfg = getattr(self, "config", {}) if isinstance(getattr(self, "config", {}), dict) else {}
-        provider = str(getattr(self, "provider", "") or ((cfg.get("model") or {}).get("provider") if isinstance(cfg.get("model"), dict) else "") or "unknown")
-        model = str(getattr(self, "model", "") or ((cfg.get("model") or {}).get("name") if isinstance(cfg.get("model"), dict) else "") or "unknown")
-        from jettstui_constants import get_jettstui_home
-
-        env_path = get_jettstui_home() / ".env"
-        checks = [
-            ("Python", sys.version.split()[0]),
-            ("Git", "found" if shutil.which("git") else "missing"),
-            ("Node", "found" if shutil.which("node") else "missing"),
-            ("JettsTUI home", display_jettstui_home()),
-            ("Config provider", provider),
-            ("Config model", model),
-            (".env", "found" if env_path.exists() else "missing"),
-        ]
-        lines = ["Doctor: quick runtime check", ""]
-        for name, value in checks:
-            glyph = "✓" if value not in {"missing", "unknown"} else "⚠"
-            lines.append(f"  {glyph} {name:<16} {value}")
-        if arg == "full":
-            lines.extend(["", "For the full diagnostic suite, run: jettstui doctor"])
-        else:
-            lines.extend(["", "Use /doctor full for the external full-suite command hint."])
-        self._console_print("\n".join(lines))
+        cfg = getattr(self, "config", None)
+        model_cfg = cfg.get("model") if isinstance(cfg, dict) and isinstance(cfg.get("model"), dict) else {}
+        provider = getattr(self, "provider", "") or model_cfg.get("provider") or ""
+        model = getattr(self, "model", "") or model_cfg.get("default") or ""
+        self._console_print(doctor_output(str(provider), str(model), cmd_original.partition(" ")[2]))
 
     def _handle_spec_command(self, cmd_original: str) -> None:
         """Create and advance a three-file, approval-gated feature spec."""

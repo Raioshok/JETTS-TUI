@@ -453,6 +453,101 @@ class GatewaySlashCommandsMixin:
             f"Slash commands you can run: {runnable_str}"
         )
 
+    async def _handle_curator_command(self, event: MessageEvent) -> str:
+        """Handle /curator — the ``jettstui curator`` verbs that never ask a question."""
+        import contextlib
+        import io
+        from jettstui.commands import resolve_command
+        from jettstui.curator import cli_main
+
+        try:
+            tokens = shlex.split(event.get_command_args()) or ["status"]
+        except ValueError as exc:
+            return f"Could not read that command: {exc}"
+        verbs = (*resolve_command("curator").subcommands, "archive")
+        # The other verbs prompt on stdin, which nobody can answer from chat.
+        if tokens[0] not in verbs:
+            return f"Usage: `/curator [{'|'.join(verbs)}]`"
+        if tokens[0] == "run":
+            tokens.append("--background")
+
+        def _run() -> str:
+            buf = io.StringIO()
+            with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+                try:
+                    cli_main(tokens)
+                except SystemExit:
+                    pass  # argparse exits on bad arguments; its message is in buf
+            return buf.getvalue().strip()
+
+        output = await asyncio.to_thread(_run)
+        return f"```\n{output[:3500]}\n```" if output else "Done."
+
+    async def _handle_review_command(self, event: MessageEvent) -> str:
+        """Handle /review — summarise git changes; no model call."""
+        from jettstui.session_checks import review_output
+
+        cwd = os.getenv("TERMINAL_CWD", str(Path.home()))
+        output = await asyncio.to_thread(review_output, event.get_command_args(), cwd)
+        return f"```\n{output}\n```"
+
+    async def _handle_doctor_command(self, event: MessageEvent) -> str:
+        """Handle /doctor — quick setup check."""
+        from gateway.run import _load_gateway_config, _resolve_gateway_model
+        from jettstui.session_checks import doctor_output
+
+        cfg = _load_gateway_config()
+        model_cfg = cfg.get("model") if isinstance(cfg.get("model"), dict) else {}
+        override = self._session_model_overrides.get(self._session_key_for_source(event.source)) or {}
+        provider = override.get("provider") or model_cfg.get("provider") or ""
+        model = override.get("model") or _resolve_gateway_model(cfg) or ""
+        return f"```\n{doctor_output(str(provider), str(model), event.get_command_args())}\n```"
+
+    async def _handle_permissions_command(self, event: MessageEvent) -> str:
+        """Handle /permissions — what the agent may do in this chat."""
+        from tools.approval import _get_approval_mode, is_session_yolo_enabled
+
+        yolo = is_session_yolo_enabled(self._session_key_for_source(event.source))
+        return "\n".join([
+            "**Permissions**",
+            f"Approvals: {_get_approval_mode()}",
+            f"YOLO in this chat: {'on' if yolo else 'off'}",
+            f"Workspace: `{os.getenv('TERMINAL_CWD', str(Path.home()))}`",
+            "",
+            "Change them with `/approvals manual|smart|off` and `/yolo`.",
+        ])
+
+    async def _handle_busy_command(self, event: MessageEvent) -> str:
+        """Handle /busy — what a new message does while the agent is working."""
+        from gateway.run import _jettstui_home, _load_gateway_config
+
+        behavior = {
+            "queue": "new messages wait for the next turn",
+            "steer": "new messages join the current run after its next tool call",
+            "interrupt": "new messages redirect the current run",
+        }
+        arg = event.get_command_args().strip().lower()
+        if arg in {"", "status"}:
+            mode = self._busy_input_mode
+            return f"Busy mode: **{mode}** — {behavior[mode]}.\nUsage: `/busy [queue|steer|interrupt|status]`"
+        if arg not in behavior:
+            return "Usage: `/busy [queue|steer|interrupt|status]`"
+        try:
+            user_config = _load_gateway_config()
+            if not isinstance(user_config.get("display"), dict):
+                user_config["display"] = {}
+            user_config["display"]["busy_input_mode"] = arg
+            # An old explicit busy_text_mode would keep overriding the choice made here.
+            user_config["display"].pop("busy_text_mode", None)
+            atomic_config_write(_jettstui_home / "config.yaml", user_config)
+        except Exception as e:
+            return t("gateway.config_save_failed", error=e)
+        self._busy_input_mode = arg
+        self._busy_text_mode = "queue" if arg == "queue" else "interrupt"
+        for adapter in self.adapters.values():
+            adapter._busy_text_mode = self._busy_text_mode
+        return f"✓ Busy mode: **{arg}** — {behavior[arg]}. Saved."
+
     async def _handle_kanban_command(self, event: MessageEvent) -> str:
         """Handle /kanban — delegate to the shared kanban CLI.
 
@@ -1461,11 +1556,7 @@ class GatewaySlashCommandsMixin:
             ``/platform pause whatsapp`` — stop the reconnect watcher hammering whatsapp
             ``/platform resume whatsapp`` — re-queue a paused platform for retry
         """
-        text = (getattr(event, "content", "") or "").strip()
-        # Strip the leading "/platform" (or "/PLATFORM") token if present
-        parts = text.split(maxsplit=2)
-        if parts and parts[0].lower().lstrip("/").startswith("platform"):
-            parts = parts[1:]
+        parts = event.get_command_args().split(maxsplit=1)
         action = (parts[0] if parts else "list").lower()
         target = parts[1].lower() if len(parts) > 1 else ""
 
@@ -1776,6 +1867,9 @@ class GatewaySlashCommandsMixin:
         explicit_provider = parsed_flags.explicit_provider
         is_global_flag = parsed_flags.is_global
         force_refresh = parsed_flags.force_refresh
+        if raw_args.lower() in {"update", "--update", "-u"}:
+            # Advertised form of --refresh, not a model called "update".
+            model_input, force_refresh = "", True
         is_session = parsed_flags.is_session
         one_turn = parsed_flags.is_once
         if is_global_flag and one_turn:
@@ -3027,6 +3121,8 @@ class GatewaySlashCommandsMixin:
                         lines.append(t("gateway.voice.status_member", name=m['display_name'], status=status))
                     return "\n".join(lines)
             return t("gateway.voice.status_mode", label=labels.get(mode, mode))
+        elif args:
+            return "Usage: `/voice [on|off|tts|channel|leave|status]`"
         else:
             # Toggle: off → on, on/all → off
             current = self._voice_mode.get(voice_key, "off")
@@ -3797,15 +3893,7 @@ class GatewaySlashCommandsMixin:
         platform_key = _platform_config_key(event.source.platform)
 
         # --- parse argument -------------------------------------------------
-        arg = ""
-        try:
-            text = (getattr(event, "message", None) or "").strip()
-            if text.startswith("/"):
-                parts = text.split(None, 1)
-                if len(parts) > 1:
-                    arg = parts[1].strip().lower()
-        except Exception:
-            arg = ""
+        arg = event.get_command_args().strip().lower()
 
         # --- load config ----------------------------------------------------
         try:
@@ -4927,7 +5015,7 @@ class GatewaySlashCommandsMixin:
                     days = int(parts[i])
                     i += 1
                 else:
-                    i += 1
+                    return t("gateway.insights.invalid_days", value=parts[i])
 
         try:
             from jettstui_state import SessionDB
@@ -5269,6 +5357,8 @@ class GatewaySlashCommandsMixin:
     async def _handle_debug_command(self, event: MessageEvent) -> str:
         """Handle /debug — upload debug report (summary only) and return paste URLs.
 
+        ``/debug local`` saves the report on the host instead and uploads nothing.
+
         Gateway uploads ONLY the summary report (system info + log tails),
         NOT full log files, to protect conversation privacy.  Users who need
         full log uploads should use ``jettstui debug share`` from the CLI.
@@ -5281,6 +5371,23 @@ class GatewaySlashCommandsMixin:
         )
 
         loop = asyncio.get_running_loop()
+        arg = event.get_command_args().strip().lower()
+        if arg and arg != "local":
+            return "Usage: `/debug [local]`"
+
+        def _collect_and_save():
+            from datetime import datetime
+            from jettstui_constants import display_jettstui_home, get_jettstui_home
+
+            report = collect_debug_report(log_lines=200, dump_text=_capture_dump())
+            name = f"debug-report-{datetime.now():%Y%m%d-%H%M%S}.txt"
+            logs = get_jettstui_home() / "logs"
+            logs.mkdir(parents=True, exist_ok=True)
+            (logs / name).write_text(report, encoding="utf-8")
+            return f"Debug report saved on the host, nothing was uploaded:\n`{display_jettstui_home()}/logs/{name}`"
+
+        if arg:
+            return await loop.run_in_executor(None, _collect_and_save)
 
         # Run blocking I/O (dump capture, log reads, uploads) in a thread.
         def _collect_and_upload():

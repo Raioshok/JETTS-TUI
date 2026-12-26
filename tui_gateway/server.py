@@ -17804,94 +17804,14 @@ def _format_live_permissions_output(session: dict) -> str:
 
 
 def _format_live_doctor_output(session: dict, arg: str) -> str:
-    import shutil
+    from jettstui.session_checks import doctor_output
 
     cfg = _load_cfg()
     model_cfg = cfg.get("model") if isinstance(cfg.get("model"), dict) else {}
     agent = session.get("agent") if session else None
-    provider = getattr(agent, "provider", None) or model_cfg.get("provider") or "unknown"
-    model = getattr(agent, "model", None) or model_cfg.get("name") or model_cfg.get("model") or "unknown"
-    env_path = Path(get_jettstui_home()) / ".env"
-    checks = [
-        ("Python", sys.version.split()[0]),
-        ("Git", "found" if shutil.which("git") else "missing"),
-        ("Node", "found" if shutil.which("node") else "missing"),
-        ("JettsTUI home", str(get_jettstui_home())),
-        ("Provider", str(provider)),
-        ("Model", str(model)),
-        (".env", "found" if env_path.exists() else "missing"),
-    ]
-    lines = ["Doctor: quick runtime check", ""]
-    for name, value in checks:
-        glyph = "✓" if value not in {"missing", "unknown"} else "⚠"
-        lines.append(f"  {glyph} {name:<16} {value}")
-    if arg.strip().lower() == "full":
-        lines.extend(["", "For the full diagnostic suite, run: jettstui doctor"])
-    else:
-        lines.extend(["", "Use /doctor full for the external full-suite command hint."])
-    return "\n".join(lines)
-
-
-def _format_live_review_output(arg: str, cwd: str | None = None) -> str:
-    parts = arg.split()
-    mode = parts[0].lower() if parts else "unstaged"
-    if mode in {"staged", "--staged", "cached", "--cached"}:
-        label = "staged changes"
-        commands = [["git", "diff", "--cached", "--stat"], ["git", "diff", "--cached", "--name-only"]]
-    elif mode in {"all", "--all", "head"}:
-        label = "all changes vs HEAD"
-        commands = [["git", "diff", "HEAD", "--stat"], ["git", "diff", "HEAD", "--name-only"]]
-    elif mode == "base" and len(parts) >= 2:
-        base = parts[1]
-        label = f"changes vs {base}"
-        commands = [["git", "diff", f"{base}...HEAD", "--stat"], ["git", "diff", f"{base}...HEAD", "--name-only"]]
-    elif mode == "commit" and len(parts) >= 2:
-        sha = parts[1]
-        label = f"commit {sha}"
-        commands = [["git", "show", "--stat", "--oneline", "--no-renames", sha], ["git", "show", "--name-only", "--format=", sha]]
-    elif mode in {"unstaged", "working", "--unstaged"}:
-        label = "unstaged changes"
-        commands = [["git", "diff", "--stat"], ["git", "diff", "--name-only"]]
-    else:
-        return "Usage: /review [unstaged|staged|all|base <branch>|commit <sha>]"
-    try:
-        stat = subprocess.run(
-            commands[0], cwd=cwd or os.getcwd(), stdin=subprocess.DEVNULL,
-            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=20,
-        )
-        names = subprocess.run(
-            commands[1], cwd=cwd or os.getcwd(), stdin=subprocess.DEVNULL,
-            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=20,
-        )
-    except Exception as exc:
-        return f"Review unavailable: {exc}"
-    if stat.returncode != 0:
-        from tools.working_diff import git_failure_line
-
-        return git_failure_line(stat.stderr)
-    files = [line.strip() for line in (names.stdout or "").splitlines() if line.strip()]
-    if not (stat.stdout or "").strip() and not files:
-        return f"No {label}."
-    shown = "\n".join(f"  - {f}" for f in files[:30])
-    extra = f"\n  ... and {len(files) - 30} more" if len(files) > 30 else ""
-    prompt = (
-        f"Review the {label}. Inspect the changed files and report prioritized bugs, "
-        "security issues, regressions, missing tests, and UX risks. Do not edit files."
-    )
-    return "\n".join(
-        [
-            f"Review target: {label}",
-            "",
-            (stat.stdout or "").rstrip(),
-            "",
-            "Changed files:",
-            shown or "  (none listed)",
-            extra,
-            "",
-            "To run a deeper model review, send:",
-            prompt,
-        ]
-    )
+    provider = getattr(agent, "provider", None) or model_cfg.get("provider") or ""
+    model = getattr(agent, "model", None) or model_cfg.get("default") or model_cfg.get("model") or ""
+    return doctor_output(str(provider), str(model), arg)
 
 
 def _live_slash_command_output(sid: str, session: Optional[dict], name: str, arg: str) -> Optional[str]:
@@ -17985,7 +17905,9 @@ def _live_slash_command_output(sid: str, session: Optional[dict], name: str, arg
     if name == "doctor":
         return _format_live_doctor_output(session or {}, arg)
     if name == "review":
-        return _format_live_review_output(arg, (session or {}).get("cwd"))
+        from jettstui.session_checks import review_output
+
+        return review_output(arg, (session or {}).get("cwd") or os.getcwd())
     if name == "context":
         if session is None:
             return "Conversation is empty (no messages yet)."

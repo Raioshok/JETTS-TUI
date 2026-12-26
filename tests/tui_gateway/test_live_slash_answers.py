@@ -123,4 +123,11 @@ def test_moa_waits_for_a_new_chats_agent_and_switches_for_one_turn_only(chat, mo
 
 def test_review_outside_a_repository_is_one_readable_line(tmp_path, monkeypatch):
     monkeypatch.setenv("GIT_CEILING_DIRECTORIES", str(tmp_path.parent))
-    assert server._format_live_review_output("", str(tmp_path)) == "Not a git repository."
+    from jettstui.session_checks import REVIEW_USAGE, review_output
+
+    assert review_output("", str(tmp_path)) == "Not a git repository."
+    # git would treat this as an option and overwrite the file
+    victim = tmp_path / "keep.txt"
+    victim.write_text("keep", encoding="utf-8")
+    assert review_output(f"commit --output={victim}", str(tmp_path)) == REVIEW_USAGE
+    assert victim.read_text(encoding="utf-8") == "keep"

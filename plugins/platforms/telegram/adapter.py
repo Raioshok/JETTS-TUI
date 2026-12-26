@@ -7505,6 +7505,14 @@ class TelegramAdapter(BasePlatformAdapter):
             text,
         )
 
+        # 6b) Same for _text_, only when it stands alone, so snake_case,
+        #     __init__ and paths like /_next_/ keep their underscores.
+        text = re.sub(
+            r'(?<![^\s(\[{"\'])_(?=\S)([^_\n]+)(?<=\S)_(?=[.,;:!?)\]}"\']*(?:\s|$))',
+            lambda m: _ph(f'_{_escape_mdv2(m.group(1))}_'),
+            text,
+        )
+
         # 7) Convert strikethrough: ~~text~~ → ~text~ (MarkdownV2)
         text = re.sub(
             r'~~(.+?)~~',

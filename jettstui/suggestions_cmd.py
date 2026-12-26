@@ -109,7 +109,7 @@ def handle_suggestions_command(
         )
         return (
             f"Scheduled '{name}'"
-            + (f" ({sched})" if sched else "")
+            + (f" (`{sched}`)" if sched else "")
             + f". {manage}"
         )
 

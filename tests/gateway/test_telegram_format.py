@@ -106,6 +106,16 @@ class TestFormatMessageBasic:
         assert "\\." in result
         assert "\\!" in result
 
+    @pytest.mark.parametrize("text, expected", [
+        ("_(session only)_", "_\\(session only\\)_"),
+        ("say _hi_.", "say _hi_\\."),
+        ("snake_case_name", "snake\\_case\\_name"),
+        ("__init__ _a.py b_c", "\\_\\_init\\_\\_ \\_a\\.py b\\_c"),
+        ("x.com/_next_/a", "x\\.com/\\_next\\_/a"),
+    ])
+    def test_underscore_italic_only_when_standalone(self, adapter, text, expected):
+        assert adapter.format_message(text) == expected
+
     def test_plain_text_no_markdown(self, adapter):
         result = adapter.format_message("Hello world")
         assert result == "Hello world"

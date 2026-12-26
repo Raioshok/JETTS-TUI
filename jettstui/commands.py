@@ -198,8 +198,8 @@ COMMAND_REGISTRY: list[CommandDef] = [
                subcommands=("kaomoji", "emoji", "unicode", "ascii")),
     CommandDef("voice", "Toggle voice mode", "Configuration",
                args_hint="[on|off|tts|status]", subcommands=("on", "off", "tts", "status")),
-    CommandDef("busy", "Control what Enter does while JettsTUI is working", "Configuration",
-               cli_only=True, args_hint="[queue|steer|interrupt|status]",
+    CommandDef("busy", "Control what a new message does while JettsTUI is working", "Configuration",
+               args_hint="[queue|steer|interrupt|status]",
                subcommands=("queue", "steer", "interrupt", "status")),
 
     # Tools & Skills
@@ -1249,7 +1249,7 @@ _SLACK_VIA_JETTSTUI_ONLY = frozenset(
         # catch-all without consuming Slack's capped native command slots.
         "insights", "platform", "usage",
         # Picked once per chat, so /jettstui bot is enough on Slack.
-        "bot",
+        "bot", "busy",
     }
 )
 
