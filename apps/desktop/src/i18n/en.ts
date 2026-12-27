@@ -49,6 +49,8 @@ export const en: Translations = {
   },
 
   fileMenu: {
+    newFile: 'New file',
+    newFolder: 'New folder',
     revealFinder: 'Reveal in Finder',
     revealExplorer: 'Reveal in File Explorer',
     revealFileManager: 'Open Containing Folder',

@@ -35,6 +35,11 @@ def _make_run_side_effect(branch="main", verify_ok=True, commit_count="0"):
     return side_effect
 
 
+@pytest.fixture(autouse=True)
+def _no_app_build(monkeypatch):
+    monkeypatch.setattr("jettstui.main._build_app_ui", lambda **_kw: None)
+
+
 @pytest.fixture
 def mock_args():
     return SimpleNamespace()

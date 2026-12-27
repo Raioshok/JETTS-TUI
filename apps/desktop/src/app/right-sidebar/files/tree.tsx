@@ -6,6 +6,7 @@ import { TreeSkeleton } from '@/components/chat/skeletons'
 import { Codicon } from '@/components/ui/codicon'
 import { useResizeObserver } from '@/hooks/use-resize-observer'
 import { cn } from '@/lib/utils'
+import { $phone } from '@/phone/store'
 import { $repoChangeByPath, type RepoChangeKind } from '@/store/coding-status'
 import { $renamingPath, beginInlineRename } from '@/store/file-actions'
 import { $revealInTreeRequest } from '@/store/layout'
@@ -17,6 +18,8 @@ import type { TreeNode } from './use-project-tree'
 
 const ROW_HEIGHT = 22
 const INDENT = 10
+const PHONE_ROW_HEIGHT = 44
+const PHONE_INDENT = 16
 /** Fixed base inset (`px-6.5`) layered on top of arborist's depth indent. */
 const TREE_ROW_INSET = '17px'
 
@@ -56,6 +59,7 @@ export function ProjectTree({
   openState
 }: ProjectTreeProps) {
   const containerRef = useRef<HTMLDivElement | null>(null)
+  const phone = useStore($phone)
   const treeRef = useRef<TreeApi<TreeNode> | null>(null)
   const [size, setSize] = useState({ height: 0, width: 0 })
   const changeByPath = useStore($repoChangeByPath)
@@ -185,7 +189,7 @@ export function ProjectTree({
           disableEdit
           dndManager={getFileTreeDndManager()}
           height={size.height}
-          indent={INDENT}
+          indent={phone ? PHONE_INDENT : INDENT}
           initialOpenState={openState}
           key={`${cwd}:${collapseNonce}`}
           onActivate={handleActivate}
@@ -194,7 +198,7 @@ export function ProjectTree({
           padding={0}
           ref={treeRef}
           renderRow={ProjectTreeRowContainer}
-          rowHeight={ROW_HEIGHT}
+          rowHeight={phone ? PHONE_ROW_HEIGHT : ROW_HEIGHT}
           width={size.width}
         >
           {props => (
@@ -260,6 +264,7 @@ function ProjectTreeRow({
   relativeTo?: null | string
 }) {
   const renamingPath = useStore($renamingPath)
+  const phone = useStore($phone)
 
   if (!node.data) {
     return <div style={style} />
@@ -275,11 +280,12 @@ function ProjectTreeRow({
       aria-expanded={isFolder ? node.isOpen : undefined}
       aria-selected={node.isSelected}
       className={cn(
-        'group/row row-hover flex h-full select-none items-center gap-1 border border-transparent px-3 text-xs font-normal leading-(--file-tree-row-height) text-(--ui-text-secondary) hover:text-foreground',
+        'group/row row-hover flex h-full select-none items-center gap-1 border border-transparent px-3 text-xs font-normal leading-(--file-tree-row-height) phone:text-[0.875rem] text-(--ui-text-secondary) hover:text-foreground',
         node.isSelected && 'bg-(--ui-row-active-background) text-foreground',
         isPlaceholder && 'pointer-events-none italic text-muted-foreground/70'
       )}
-      draggable={!isPlaceholder && !editing}
+      // On a phone a long press opens the menu, so it must not start a drag.
+      draggable={!phone && !isPlaceholder && !editing}
       onClick={event => {
         event.stopPropagation()
 
@@ -300,6 +306,10 @@ function ProjectTreeRow({
           node.toggle()
         } else {
           node.select()
+
+          if (phone) {
+            onPreviewFile?.(node.data.id)
+          }
         }
       }}
       onDoubleClick={event => {

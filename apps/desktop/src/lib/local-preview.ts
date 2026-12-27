@@ -60,6 +60,7 @@ function joinPath(base: string, rel: string) {
 
 function pathToFileUrl(path: string) {
   const encoded = path
+    .replace(/\\/g, '/')
     .split('/')
     .map(part => encodeURIComponent(part))
     .join('/')
@@ -86,7 +87,7 @@ export function localPreviewTarget(rawTarget: string, cwd?: string | null): Prev
     } catch {
       path = raw.replace(/^file:\/\//i, '')
     }
-  } else if (!raw.startsWith('/') && cwd) {
+  } else if (!/^(\/|\\\\|[a-z]:[\\/])/i.test(raw) && cwd) {
     path = joinPath(cwd, raw)
   }
 

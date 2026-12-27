@@ -692,6 +692,8 @@ export function treeSideOfPane(paneId: string): TreeSide | null {
  * open its side, unhide it, and bring it to the front of its group.
  */
 export function revealTreePane(paneId: string) {
+  $revealedPane.set({ id: paneId })
+
   // Reveal beats a Close: un-dismiss and let adoption put the pane back.
   if ($dismissedPanes.get().has(paneId)) {
     setDismissed(paneId, false)
@@ -758,6 +760,9 @@ const narrowQuery = typeof window !== 'undefined' ? window.matchMedia?.(SIDEBAR_
 export const $narrowViewport = atom(Boolean(narrowQuery?.matches))
 
 narrowQuery?.addEventListener('change', event => $narrowViewport.set(event.matches))
+
+/** The last pane the app asked to show, for layouts that draw no tree. */
+export const $revealedPane = atom<{ id: string } | null>(null)
 
 /** The titlebar flip toggle (⌘\): mirror the whole layout left↔right. */
 export function mirrorLayoutTree() {

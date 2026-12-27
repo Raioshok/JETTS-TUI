@@ -212,6 +212,7 @@ class TestUnifiedDashboardRouting:
         monkeypatch.delenv("JETTSTUI_WEB_DIST", raising=False)
         monkeypatch.setattr(main_mod, "_sync_bundled_skills_quietly", lambda: None)
         monkeypatch.setattr(main_mod, "_build_web_ui", lambda *_a, **_k: True)
+        monkeypatch.setattr(main_mod, "_build_app_ui", lambda **_k: None)
         monkeypatch.setitem(sys.modules, "fastapi", types.SimpleNamespace())
         monkeypatch.setitem(sys.modules, "uvicorn", types.SimpleNamespace())
         monkeypatch.setitem(

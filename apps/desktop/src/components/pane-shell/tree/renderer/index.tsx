@@ -52,26 +52,6 @@ export function LayoutTreeRoot({ children }: { children?: ReactNode }) {
     <div className="relative flex min-h-0 min-w-0 flex-1">
       {/* ZonesOverlay::GetAnimationAlpha ramp: clamp(t / 200ms, 0.001, 1). */}
       <style>{`@keyframes jettstui-zone-fade { from { opacity: 0.001 } to { opacity: 1 } }`}</style>
-      {/* THE SEAM INVARIANT: boundaries are drawn by the tree (one sash
-          hairline per seam) — content mounted in a zone must not paint its
-          own edge chrome. App components (asides, the shadcn sidebar) carry
-          edge borders + inset highlights for the OLD shell's geometry; this
-          neutralizes all of them at the zone boundary, for every current and
-          future pane, instead of per-pane class surgery. */}
-      <style>{`
-        [data-tree-group] :is(aside, [data-slot=sidebar]) {
-          border-left-width: 0;
-          border-right-width: 0;
-          box-shadow: none;
-        }
-        /* Old-shell titlebar BANDS (chat's session header et al size to
-           --titlebar-height, which is 0 inside zones): a zero-height band is
-           non-functional but still paints its border-b — a stray hairline
-           doubling the zone's top seam. Remove the band entirely. */
-        [data-tree-group] header[class*="h-(--titlebar-height)"] {
-          display: none;
-        }
-      `}</style>
       <TreeNode node={tree} root rootRow={tree.type === 'split' && tree.orientation === 'row'} />
       <NarrowOverlays />
       {/* Non-tiling panes: fixed cards above the tree, outside every zone. */}

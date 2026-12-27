@@ -45,8 +45,8 @@ export function BrainNotes({ files, profile }: { files: BrainFile[]; profile: st
   const path = picked ?? files.find(file => file.path === HOME_NOTE)?.path ?? files[0]?.path
 
   return (
-    <div className="flex min-h-0 flex-1 gap-6">
-      <nav aria-label={c.tabNotes} className="flex w-60 shrink-0 flex-col gap-2">
+    <div className="flex min-h-0 flex-1 gap-6 phone:flex-col phone:gap-3">
+      <nav aria-label={c.tabNotes} className="flex w-60 shrink-0 flex-col gap-2 phone:h-2/5 phone:w-full">
         <SearchField onChange={setQuery} placeholder={c.search} value={query} />
         <div className="min-h-0 flex-1 overflow-y-auto pb-6">
           {query.trim() ? (

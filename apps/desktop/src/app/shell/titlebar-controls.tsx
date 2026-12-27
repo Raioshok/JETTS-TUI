@@ -7,6 +7,7 @@ import { Codicon } from '@/components/ui/codicon'
 import { Tip, TipKeybindLabel } from '@/components/ui/tooltip'
 import { useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'
+import { $phone } from '@/phone/store'
 import { openCommandPalette } from '@/store/command-palette'
 import { $fileBrowserOpen, $sidebarOpen, toggleFileBrowserOpen, toggleSidebarOpen } from '@/store/layout'
 import { $flowPanelOpen } from '@/store/orchestrator-flow'
@@ -75,6 +76,7 @@ export function TitlebarControls({ leftTools = [], tools = [] }: TitlebarControl
   const terminalOpen = useStore($terminalTakeover)
   const flowOpen = useStore($flowPanelOpen)
   const detailsOpen = useStore($sessionDetailsVisible)
+  const phone = useStore($phone)
   const onChat = appViewForPath(location.pathname) === 'chat'
   const hasProject = Boolean(useStore($currentCwd).trim())
 
@@ -161,7 +163,8 @@ export function TitlebarControls({ leftTools = [], tools = [] }: TitlebarControl
   // visually own the window. These control clusters are `fixed` at a higher
   // z-index than the overlay card, so they'd otherwise bleed over it — hide them
   // and let the overlay's own chrome (close button, drag region) take over.
-  if (isOverlayView(appViewForPath(location.pathname))) {
+  // The phone layout has its own bars.
+  if (phone || isOverlayView(appViewForPath(location.pathname))) {
     return null
   }
 

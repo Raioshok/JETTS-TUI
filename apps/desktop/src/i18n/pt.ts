@@ -49,6 +49,8 @@ export const pt = defineLocale({
   },
 
   fileMenu: {
+    newFile: 'Novo arquivo',
+    newFolder: 'Nova pasta',
     revealFinder: 'Mostrar no Finder',
     revealExplorer: 'Mostrar no Explorador de Arquivos',
     revealFileManager: 'Abrir pasta que contém',

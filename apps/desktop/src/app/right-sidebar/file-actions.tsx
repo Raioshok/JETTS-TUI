@@ -19,6 +19,7 @@ import {
   cancelInlineRename,
   closeFileActionDialog,
   copyFilePath,
+  createFileEntry,
   executeFileDelete,
   executeFileRename,
   type FileActionTarget,
@@ -56,8 +57,7 @@ interface FileEntryContextMenuProps {
 export function FileEntryContextMenu({ children, isDirectory, name, path, relativeTo }: FileEntryContextMenuProps) {
   const { t } = useI18n()
   const m = t.fileMenu
-  // Reveal / rename / delete need the local filesystem; hide them on a remote
-  // backend (copy-path still works everywhere).
+  // Revealing needs the local file manager; the rest works on any backend.
   const localFs = !isDesktopFsRemoteMode()
   const target: FileActionTarget = { isDirectory, name, path }
   const revealLabel = pickRevealLabel(m.revealFinder, m.revealExplorer, m.revealFileManager)
@@ -80,15 +80,17 @@ export function FileEntryContextMenu({ children, isDirectory, name, path, relati
             {m.copyRelativePath}
           </ContextMenuItem>
         )}
-        {localFs && (
+        <ContextMenuSeparator />
+        {isDirectory && (
           <>
-            <ContextMenuSeparator />
-            <ContextMenuItem onSelect={() => beginInlineRename(path)}>{m.rename}</ContextMenuItem>
-            <ContextMenuItem onSelect={() => requestFileDelete(target)} variant="destructive">
-              {m.delete}
-            </ContextMenuItem>
+            <ContextMenuItem onSelect={() => void createFileEntry(path, 'file')}>{m.newFile}</ContextMenuItem>
+            <ContextMenuItem onSelect={() => void createFileEntry(path, 'folder')}>{m.newFolder}</ContextMenuItem>
           </>
         )}
+        <ContextMenuItem onSelect={() => beginInlineRename(path)}>{m.rename}</ContextMenuItem>
+        <ContextMenuItem onSelect={() => requestFileDelete(target)} variant="destructive">
+          {m.delete}
+        </ContextMenuItem>
       </ContextMenuContent>
     </ContextMenu>
   )

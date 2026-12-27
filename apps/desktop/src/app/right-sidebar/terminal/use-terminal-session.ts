@@ -8,6 +8,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 
 import { triggerHaptic } from '@/lib/haptics'
+import { $phone } from '@/phone/store'
+import { connectTerminalKeys, withStickyKeys } from '@/phone/terminal-keys'
 import { $previewTarget } from '@/store/preview'
 import { useTheme } from '@/themes/context'
 
@@ -479,6 +481,20 @@ export function useTerminalSession({
     return () => window.removeEventListener('keydown', onKeyDown, { capture: true })
   }, [addSelectionToChat, readSelection])
 
+  useEffect(
+    () =>
+      active
+        ? connectTerminalKeys(sequence => {
+            const id = sessionIdRef.current
+
+            if (id) {
+              void window.jettstuiDesktop?.terminal?.write(id, withStickyKeys(sequence))
+            }
+          })
+        : undefined,
+    [active]
+  )
+
   // eslint-disable-next-line no-restricted-syntax -- legitimate non-atom ref write (see eslint rule comment)
   useEffect(() => {
     const host = hostRef.current
@@ -504,7 +520,7 @@ export function useTerminalSession({
       convertEol: true,
       cursorBlink: true,
       fontFamily: "'JetBrains Mono', 'Cascadia Code', 'SF Mono', Menlo, Consolas, monospace",
-      fontSize: 11,
+      fontSize: $phone.get() ? 13 : 11,
       // VS Code's terminal renders 'normal'/'bold' (400/700); we were using Medium
       // (500) as the base, which reads a touch heavy at this size.
       fontWeight: 'normal',
@@ -782,7 +798,7 @@ export function useTerminalSession({
       const id = sessionIdRef.current
 
       if (id) {
-        void terminalApi.write(id, data)
+        void terminalApi.write(id, withStickyKeys(data))
       }
     })
 

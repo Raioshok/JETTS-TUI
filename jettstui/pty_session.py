@@ -170,6 +170,11 @@ class PtySessionRegistry:
         if s is not None:
             s.detach(ws)
 
+    async def close(self, key: str) -> None:
+        session = self._sessions.pop(key, None)
+        if session is not None:
+            await session.close()
+
     async def reap_idle(self, now: Optional[float] = None) -> None:
         now = time.monotonic() if now is None else now
         doomed = [

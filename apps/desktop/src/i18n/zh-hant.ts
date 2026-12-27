@@ -49,6 +49,8 @@ export const zhHant = defineLocale({
   },
 
   fileMenu: {
+    newFile: '新增檔案',
+    newFolder: '新增資料夾',
     revealFinder: '在 Finder 中顯示',
     revealExplorer: '在檔案總管中顯示',
     revealFileManager: '開啟所在資料夾',

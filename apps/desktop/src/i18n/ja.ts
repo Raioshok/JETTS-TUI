@@ -49,6 +49,8 @@ export const ja = defineLocale({
   },
 
   fileMenu: {
+    newFile: '新しいファイル',
+    newFolder: '新しいフォルダー',
     revealFinder: 'Finder で表示',
     revealExplorer: 'エクスプローラーで表示',
     revealFileManager: '格納フォルダーを開く',

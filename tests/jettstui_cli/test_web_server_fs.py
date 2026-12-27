@@ -186,3 +186,39 @@ def test_fs_endpoints_require_auth(tmp_path):
     assert list_response.status_code == 401
     assert read_response.status_code == 401
     assert default_response.status_code == 401
+
+
+def test_folder_can_be_made_renamed_and_trashed(client, tmp_path):
+    def create(kind):
+        return Path(client.post("/api/fs/create", json={"parent": str(tmp_path), "kind": kind}).json()["path"])
+
+    folder = create("folder")
+    assert folder.is_dir() and create("folder") != folder
+    assert create("file").read_text() == ""
+    (folder / "a.txt").write_text("keep me")
+
+    renamed = client.post("/api/fs/rename", json={"path": str(folder), "newName": "next"})
+    assert renamed.json()["path"] == str(tmp_path / "next")
+
+    trashed = client.post("/api/fs/trash", json={"path": str(tmp_path / "next")}).json()["path"]
+    assert not (tmp_path / "next").exists()
+    assert (Path(trashed) / "a.txt").read_text() == "keep me"
+
+
+@pytest.mark.parametrize("name", ["", "..", "a/b", "a\\b", "taken.txt"])
+def test_rename_refuses_to_leave_the_folder_or_replace_a_file(client, tmp_path, name):
+    (tmp_path / "mine.txt").write_text("mine")
+    (tmp_path / "taken.txt").write_text("taken")
+    response = client.post("/api/fs/rename", json={"path": str(tmp_path / "mine.txt"), "newName": name})
+    assert response.status_code in {400, 409}
+    assert (tmp_path / "mine.txt").read_text() == "mine"
+    assert (tmp_path / "taken.txt").read_text() == "taken"
+
+
+def test_jettstui_cannot_trash_its_own_home(client):
+    from jettstui_constants import get_jettstui_home
+
+    home = get_jettstui_home()
+    home.mkdir(parents=True, exist_ok=True)
+    assert client.post("/api/fs/trash", json={"path": str(home)}).status_code == 400
+    assert home.is_dir()

@@ -9920,6 +9920,7 @@ class TestServeIndexMissingIndex:
                 "<html><head></head><body>SPA</body></html>", encoding="utf-8"
             )
         monkeypatch.setattr(ws, "WEB_DIST", dist)
+        monkeypatch.setattr(ws, "APP_DIST", tmp_path / "app_dist")
         monkeypatch.delenv("JETTSTUI_SERVE_HEADLESS", raising=False)
         spa_app = FastAPI()
         ws.mount_spa(spa_app)

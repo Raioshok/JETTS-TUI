@@ -10,6 +10,7 @@ import { useDelayedTrue } from '@/hooks/use-delayed-true'
 import { useI18n } from '@/i18n'
 import { normalizeOrLocalPreviewTarget } from '@/lib/local-preview'
 import { cn } from '@/lib/utils'
+import { createFileEntry } from '@/store/file-actions'
 import { $panesFlipped } from '@/store/layout'
 import { notifyError } from '@/store/notifications'
 import { openPreview } from '@/store/preview'
@@ -153,6 +154,23 @@ function FilesystemTab({
         <div className="flex min-w-0 flex-1">
           <SidebarPanelLabel>{cwdName}</SidebarPanelLabel>
         </div>
+        {(['file', 'folder'] as const).map(kind => {
+          const label = kind === 'file' ? t.fileMenu.newFile : t.fileMenu.newFolder
+
+          return (
+            <Tip key={kind} label={label}>
+              <Button
+                aria-label={label}
+                className={HEADER_ACTION_LABEL_REVEAL}
+                onClick={() => void createFileEntry(cwd, kind)}
+                size="icon-xs"
+                variant="ghost"
+              >
+                <Codicon name={kind === 'file' ? 'new-file' : 'new-folder'} size="0.8125rem" />
+              </Button>
+            </Tip>
+          )
+        })}
         <Tip label={r.refreshTree}>
           <Button
             aria-label={r.refreshTree}

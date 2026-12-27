@@ -132,8 +132,12 @@ export async function revealDesktopPath(path: string): Promise<void> {
   await bridge().revealPath?.(path)
 }
 
-// Rename a file/folder in place; returns the new absolute path. Local only.
+// Rename a file/folder in place; returns the new absolute path.
 export async function renameDesktopPath(path: string, newName: string): Promise<string> {
+  if (isDesktopFsRemoteMode()) {
+    return (await remoteFsApi<{ path: string }>('/api/fs/rename', { newName, path })).path
+  }
+
   const desktop = bridge()
 
   if (!desktop.renamePath) {
@@ -145,8 +149,14 @@ export async function renameDesktopPath(path: string, newName: string): Promise<
   return result.path
 }
 
-// Move a file/folder to the OS trash (recoverable). Local only.
+// Move a file/folder to the trash (recoverable): the OS one, or the backend's own.
 export async function trashDesktopPath(path: string): Promise<void> {
+  if (isDesktopFsRemoteMode()) {
+    await remoteFsApi('/api/fs/trash', { path })
+
+    return
+  }
+
   const desktop = bridge()
 
   if (!desktop.trashPath) {

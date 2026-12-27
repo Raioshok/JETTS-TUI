@@ -700,3 +700,36 @@ class TestBuildRecoversFromMissingToolchain:
 
         assert result is True
         assert mock_install.call_count == 1
+
+
+def test_app_build_runs_once_per_source_change(tmp_path, monkeypatch):
+    import subprocess
+
+    import jettstui.main as main
+
+    app = tmp_path / "apps" / "desktop"
+    app.mkdir(parents=True)
+    (app / "package.json").write_text("{}")
+    (tmp_path / "node_modules" / "@assistant-ui" / "react").mkdir(parents=True)
+    dist = tmp_path / "jettstui" / "app_dist"
+    runs = []
+
+    def build(cmd, **_kw):
+        runs.append(cmd)
+        dist.mkdir(parents=True, exist_ok=True)
+        (dist / "index.html").write_text("app")
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+
+    monkeypatch.setattr(main, "PROJECT_ROOT", tmp_path)
+    monkeypatch.setattr(main, "_resolve_node_runtime_npm", lambda: "npm")
+    monkeypatch.setattr(main, "_is_termux_startup_environment", lambda: False)
+    monkeypatch.setattr(main, "_run_with_idle_timeout", build)
+
+    main._build_app_ui(only_refresh=True)
+    assert runs == []
+    main._build_app_ui()
+    main._build_app_ui()
+    assert len(runs) == 1
+    (app / "index.html").write_text("changed")
+    main._build_app_ui(only_refresh=True)
+    assert len(runs) == 2

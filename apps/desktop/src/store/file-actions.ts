@@ -78,6 +78,22 @@ export function toRelativePath(path: string, relativeTo: string): string {
 
 // ── Dialog-confirmed mutations (called by FileActionDialogs) ──────────────────
 
+/** Make an empty file or folder in `parent`, then let the person name it in place. */
+export async function createFileEntry(parent: string, kind: 'file' | 'folder'): Promise<void> {
+  try {
+    const { path } = await window.jettstuiDesktop.api<{ path: string }>({
+      body: { kind, parent },
+      method: 'POST',
+      path: '/api/fs/create'
+    })
+
+    notifyWorkspaceChanged()
+    beginInlineRename(path)
+  } catch (error) {
+    notifyError(error, translateNow('errors.genericFailure'))
+  }
+}
+
 export async function executeFileRename(path: string, newName: string): Promise<void> {
   await renameDesktopPath(path, newName)
   notifyWorkspaceChanged()

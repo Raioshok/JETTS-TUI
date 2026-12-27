@@ -15,6 +15,11 @@ import types
 import pytest
 
 
+@pytest.fixture(autouse=True)
+def _no_app_build(monkeypatch):
+    monkeypatch.setattr("jettstui.main._build_app_ui", lambda **_kw: None)
+
+
 @pytest.fixture()
 def main_mod():
     import jettstui.main as main

@@ -212,3 +212,4 @@ build/
 
 # Runtime marker written by the lazy-backend refresh (see jettstui/main.py)
 .lazy-refresh-incomplete
+jettstui/app_dist/

@@ -24,6 +24,7 @@
 /* Sidebar sections: tall viewports give each its own scroller; compact ones
    (this variant) flatten everything into one shared scroll. See ChatSidebar. */
 @custom-variant compact (@media (max-height: 768px));
+@custom-variant phone (&:is(:root[data-phone] *));
 
 @font-face {
   font-family: 'Collapse';
@@ -2708,4 +2709,82 @@ code {
 :root[data-jettstui-theme='clay'] [data-slot='statusbar'] {
   border-top-color: transparent;
   background: var(--clay-page);
+}
+
+/* Zones draw their own boundaries, so what is mounted in one paints no edge
+   chrome of its own. The zero-height titlebar bands would still show their
+   bottom border, so they go too. */
+[data-tree-group] :is(aside, [data-slot='sidebar']) {
+  border-left-width: 0;
+  border-right-width: 0;
+  box-shadow: none;
+}
+
+[data-tree-group] header[class*='h-(--titlebar-height)'] {
+  display: none;
+}
+
+/* ── Phone layout ─────────────────────────────────────────────────────────── */
+
+:root[data-phone] {
+  font-size: 18px;
+  -webkit-text-size-adjust: none;
+  overscroll-behavior: none;
+}
+
+:root[data-phone] .phone-frame {
+  height: 100dvh;
+  padding-top: env(safe-area-inset-top);
+  padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+}
+
+:root[data-phone] .phone-nav {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+:root[data-phone] .phone-menu {
+  padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom);
+}
+
+/* Below 16px iOS zooms the page when a field gets focus. */
+:root[data-phone] :is(input, textarea, select, [contenteditable='true']) {
+  font-size: max(16px, 1em);
+}
+
+:root[data-phone] [data-slot='button'][data-size^='icon'] {
+  min-width: 2.25rem;
+  min-height: 2.25rem;
+}
+
+/* A finger cannot hover: show what would only appear under a mouse. */
+@media (hover: none) {
+  [class*='opacity-0'][class*='hover'][class*='opacity-100'] {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  /* The always-shown undo button must not cover the message. */
+  .composer-human-message:has(~ [class*='opacity-0']) {
+    padding-right: 2.5rem;
+  }
+}
+
+.phone-view-enter {
+  animation: phone-view-enter 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes phone-view-enter {
+  from {
+    opacity: 0;
+    transform: translateY(0.5rem);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .phone-view-enter,
+  .phone-menu,
+  .phone-menu + * {
+    animation: none;
+    transition: none;
+  }
 }

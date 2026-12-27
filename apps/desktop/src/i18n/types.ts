@@ -96,6 +96,8 @@ export interface Translations extends WorkspacePageStrings {
   }
 
   fileMenu: {
+    newFile: string
+    newFolder: string
     revealFinder: string
     revealExplorer: string
     revealFileManager: string

@@ -1,5 +1,7 @@
 import '@fontsource-variable/inter'
 import './styles.css'
+// First: in a browser this provides the bridge the modules below look for.
+import './web/bridge'
 // Side-effect: reports in-flight turns to the main process for the quit guard.
 import './store/active-work'
 // Side-effect: applies the persisted window translucency on load.

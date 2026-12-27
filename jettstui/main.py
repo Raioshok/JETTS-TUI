@@ -5696,6 +5696,44 @@ def _do_build_web_ui(web_dir: Path, *, fatal: bool = False) -> bool:
     return True
 
 
+def _build_app_ui(*, only_refresh: bool = False) -> None:
+    """Build the full app for the browser (``/app/``) when its source changed.
+
+    Never fatal: without it the server falls back to the classic dashboard.
+    ``only_refresh`` updates an existing build and never makes a first one.
+    """
+    app_dir = PROJECT_ROOT / "apps" / "desktop"
+    dist = PROJECT_ROOT / "jettstui" / "app_dist"
+    stamp = dist / ".source-hash"
+    if not (app_dir / "package.json").exists() or _is_termux_startup_environment():
+        return
+    if only_refresh and not (dist / "index.html").exists():
+        return
+    source_hash = _compute_web_ui_content_hash(PROJECT_ROOT, app_dir)
+    if stamp.is_file() and stamp.read_text(encoding="utf-8") == source_hash:
+        return
+
+    npm = _resolve_node_runtime_npm()
+    if not npm:
+        return
+    from jettstui_constants import with_jettstui_node_path
+
+    env = {**with_jettstui_node_path(), "CI": "1"}
+    print("Building the web app...")
+    if not (PROJECT_ROOT / "node_modules" / "@assistant-ui" / "react").is_dir():
+        # Not `npm ci`: that would wipe the dashboard's packages. No scripts:
+        # the browser build needs neither Electron nor native modules.
+        _run_with_idle_timeout(
+            [npm, "install", "--workspace", "apps/desktop", "--include=dev", "--ignore-scripts", "--no-save"],
+            cwd=PROJECT_ROOT,
+            env=env,
+        )
+    if _run_with_idle_timeout([npm, "run", "build:web"], cwd=app_dir, env=env).returncode:
+        print("The web app could not be built; the last working version stays in use.")
+        return
+    stamp.write_text(source_hash, encoding="utf-8")
+
+
 def _desktop_dist_exists(desktop_dir: Path) -> bool:
     """Return True when a local desktop renderer build is present."""
     return (desktop_dir / "dist" / "index.html").exists()
@@ -8058,6 +8096,7 @@ def _update_via_zip(args):
 
     node_failures = _update_node_dependencies()
     _build_web_ui(PROJECT_ROOT / "web")
+    _build_app_ui(only_refresh=True)
 
     # Sync skills
     try:
@@ -12785,6 +12824,7 @@ def _cmd_update_impl(args, gateway_mode: bool):
 
         node_failures = _update_node_dependencies()
         _build_web_ui(PROJECT_ROOT / "web")
+        _build_app_ui(only_refresh=True)
 
         # Rebuild the desktop app if the source tree changed since the last
         # build.  ``jettstui desktop --build-only`` uses the content-hash stamp
@@ -15222,6 +15262,7 @@ def cmd_dashboard(args):
     elif "JETTSTUI_WEB_DIST" not in os.environ and not getattr(args, "skip_build", False):
         if not _build_web_ui(PROJECT_ROOT / "web", fatal=True):
             sys.exit(1)
+        _build_app_ui()
     elif getattr(args, "skip_build", False):
         # --build-mode skip trusts the caller to have pre-built the web UI.
         # Verify the dist actually exists; otherwise the server will start

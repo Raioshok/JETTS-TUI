@@ -113,7 +113,7 @@ export function RunsPanel() {
         />
         <div className="flex flex-wrap items-center gap-3 border-t border-(--ui-stroke-tertiary) pt-3">
           <ProjectPicker chatCwd={chatCwd} onChange={path => $orchestratorWorkspace.set(path)} value={cwd} />
-          <p className="min-w-0 flex-1 text-[0.7rem] leading-4 text-(--ui-text-tertiary)">
+          <p className="min-w-0 flex-1 text-[0.7rem] leading-4 phone:order-last phone:basis-full text-(--ui-text-tertiary)">
             {anyRunning ? o.oneAtATime : o.runsHere}
           </p>
           <Button disabled={!canRun} onClick={() => void start()} size="sm">

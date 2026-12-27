@@ -43,6 +43,8 @@ import { sessionTitle as storedSessionTitle } from '@/lib/chat-runtime'
 import { LayoutDashboard, PanelBottom, Users } from '@/lib/icons'
 import { type KeybindContribution, KEYBINDS_AREA } from '@/lib/keybinds/actions'
 import { Codecs, persistentAtom } from '@/lib/persisted'
+import { PhoneShell } from '@/phone/phone-shell'
+import { $phone } from '@/phone/store'
 import { pruneComposerPopoutZones } from '@/store/composer-popout'
 import {
   $fileBrowserOpen,
@@ -729,6 +731,7 @@ export function ContribController() {
   const sidebarOpen = useStore($sidebarOpen)
   const statusbarVisible = useStore($statusbarVisible)
   const dragGaps = titlebarDragGaps(useStore($titlebarClusters))
+  const phone = useStore($phone)
 
   return (
     <SidebarProvider
@@ -739,61 +742,67 @@ export function ContribController() {
     >
       <ContribWiring>
         <div
-          className="flex h-screen min-h-0 w-screen flex-col bg-(--ui-bg-chrome) text-(--ui-text-primary)"
+          className="phone-frame flex h-screen min-h-0 w-screen flex-col bg-(--ui-bg-chrome) text-(--ui-text-primary)"
           style={{ '--titlebar-height': '0px' } as CSSProperties}
         >
-          {/* Title bar: fixed chrome outside the grid, composable via slots.
-              Layout contract (no contribution can break it):
-                - a full-bar DRAG BASE underneath (pointer-events-none, like
-                  AppShell's drag strips) — everywhere without content drags
-                  the window;
-                - each slot region is width-fit, no-drag, pointer-events-auto,
-                  so every contribution is clickable by construction;
-                - LEFT/RIGHT slots align to the MAIN PANE's geometry via the
-                  tree-published --workspace-left/right vars (pure CSS, no rect
-                  threading), clamped to clear the REAL TitlebarControls
-                  clusters (fixed, z-70); center is truly window-centered. */}
-          <div
-            className="relative flex h-[34px] shrink-0 items-center bg-(--ui-sidebar-surface-background) text-xs"
-            data-slot="titlebar"
-          >
-            {/* Drag strips: the measured gaps between the fixed control
-                clusters, never overlapping them — Electron's no-drag carve-out
-                of fixed/transformed elements is unreliable, so a strip under a
-                cluster kills its clicks. In-flow slot content still carves via
-                its own no-drag wrapper. */}
-            {dragGaps.map(gap => (
+          {phone ? (
+            <PhoneShell />
+          ) : (
+            <>
+              {/* Title bar: fixed chrome outside the grid, composable via slots.
+                  Layout contract (no contribution can break it):
+                    - a full-bar DRAG BASE underneath (pointer-events-none, like
+                      AppShell's drag strips) — everywhere without content drags
+                      the window;
+                    - each slot region is width-fit, no-drag, pointer-events-auto,
+                      so every contribution is clickable by construction;
+                    - LEFT/RIGHT slots align to the MAIN PANE's geometry via the
+                      tree-published --workspace-left/right vars (pure CSS, no rect
+                      threading), clamped to clear the REAL TitlebarControls
+                      clusters (fixed, z-70); center is truly window-centered. */}
               <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-y-0 [-webkit-app-region:drag]"
-                key={gap.left}
-                style={
-                  gap.right === null ? { left: gap.left, right: 0 } : { left: gap.left, width: gap.right - gap.left }
-                }
-              />
-            ))}
-            <TitlebarSlot
-              area="titleBar.left"
-              className="pointer-events-auto absolute z-10 flex w-max items-center gap-2 [-webkit-app-region:no-drag]"
-              style={{
-                left: 'max(calc(var(--workspace-left, 0px) + 0.5rem), calc(var(--titlebar-controls-left, 14px) + 4 * (var(--titlebar-control-size, 1.25rem) + 0.25rem) + 0.75rem))'
-              }}
-            />
-            <TitlebarSlot
-              area="titleBar.center"
-              className="pointer-events-auto absolute left-1/2 top-1/2 z-10 flex w-max -translate-x-1/2 -translate-y-1/2 items-center gap-2 [-webkit-app-region:no-drag]"
-            />
-            <TitlebarSlot
-              area="titleBar.right"
-              className="pointer-events-auto absolute z-10 flex w-max items-center gap-2 [-webkit-app-region:no-drag]"
-              style={{
-                right:
-                  'max(calc(var(--workspace-right, 0px) + 0.5rem), calc(var(--titlebar-tools-right, 0.75rem) + var(--titlebar-tools-width, 0px) + 0.5rem))'
-              }}
-            />
-          </div>
+                className="relative flex h-[34px] shrink-0 items-center bg-(--ui-sidebar-surface-background) text-xs"
+                data-slot="titlebar"
+              >
+                {/* Drag strips: the measured gaps between the fixed control
+                    clusters, never overlapping them — Electron's no-drag carve-out
+                    of fixed/transformed elements is unreliable, so a strip under a
+                    cluster kills its clicks. In-flow slot content still carves via
+                    its own no-drag wrapper. */}
+                {dragGaps.map(gap => (
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-y-0 [-webkit-app-region:drag]"
+                    key={gap.left}
+                    style={
+                      gap.right === null ? { left: gap.left, right: 0 } : { left: gap.left, width: gap.right - gap.left }
+                    }
+                  />
+                ))}
+                <TitlebarSlot
+                  area="titleBar.left"
+                  className="pointer-events-auto absolute z-10 flex w-max items-center gap-2 [-webkit-app-region:no-drag]"
+                  style={{
+                    left: 'max(calc(var(--workspace-left, 0px) + 0.5rem), calc(var(--titlebar-controls-left, 14px) + 4 * (var(--titlebar-control-size, 1.25rem) + 0.25rem) + 0.75rem))'
+                  }}
+                />
+                <TitlebarSlot
+                  area="titleBar.center"
+                  className="pointer-events-auto absolute left-1/2 top-1/2 z-10 flex w-max -translate-x-1/2 -translate-y-1/2 items-center gap-2 [-webkit-app-region:no-drag]"
+                />
+                <TitlebarSlot
+                  area="titleBar.right"
+                  className="pointer-events-auto absolute z-10 flex w-max items-center gap-2 [-webkit-app-region:no-drag]"
+                  style={{
+                    right:
+                      'max(calc(var(--workspace-right, 0px) + 0.5rem), calc(var(--titlebar-tools-right, 0.75rem) + var(--titlebar-tools-width, 0px) + 0.5rem))'
+                  }}
+                />
+              </div>
 
-          <LayoutTreeRoot />
+              <LayoutTreeRoot />
+            </>
+          )}
 
           {/* "Close running tab?" — the busy/input-blocked tile close gate. */}
           <SessionTileCloseConfirm />
@@ -804,7 +813,7 @@ export function ContribController() {
               statusBar.left/right contributions merged in. Unmounted — not
               just hidden — while toggled off, so its 15s status poll and the
               per-turn readouts stop with it. */}
-          {statusbarVisible && <WiredPane part="statusbar" />}
+          {statusbarVisible && !phone && <WiredPane part="statusbar" />}
         </div>
       </ContribWiring>
     </SidebarProvider>

@@ -107,7 +107,7 @@ try:
         WebSocket, WebSocketDisconnect,
     )
     from fastapi.middleware.cors import CORSMiddleware
-    from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
+    from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
     from fastapi.staticfiles import StaticFiles
     from pydantic import BaseModel, SecretStr, field_validator
     from starlette.concurrency import run_in_threadpool
@@ -123,7 +123,7 @@ except ImportError:
             WebSocket, WebSocketDisconnect,
         )
         from fastapi.middleware.cors import CORSMiddleware
-        from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
+        from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
         from fastapi.staticfiles import StaticFiles
         from pydantic import BaseModel, SecretStr, field_validator
         from starlette.concurrency import run_in_threadpool
@@ -134,6 +134,8 @@ except ImportError:
         )
 
 WEB_DIST = Path(os.environ["JETTSTUI_WEB_DIST"]) if "JETTSTUI_WEB_DIST" in os.environ else Path(__file__).parent / "web_dist"
+# The desktop app's interface built for a browser, served at /app/.
+APP_DIST = Path(__file__).parent / "app_dist"
 _log = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
@@ -2732,6 +2734,82 @@ async def fs_write_text(payload: FsWriteText):
         raise HTTPException(status_code=500, detail=f"Could not write file: {exc}")
 
     return {"ok": True, "path": str(target), "byteSize": len(text.encode("utf-8"))}
+
+
+class FsPath(BaseModel):
+    path: str
+
+
+class FsCreate(BaseModel):
+    parent: str
+    kind: Literal["file", "folder"]
+
+
+class FsRename(BaseModel):
+    path: str
+    newName: str
+
+
+def _fs_existing(raw_path: str) -> Path:
+    # Resolve the folder only: acting on a link must touch the link, not its target.
+    raw = Path(str(raw_path or "").strip()).expanduser()
+    target = _fs_path(str(raw.parent)) / raw.name
+    if not raw.name or target == target.parent:
+        raise HTTPException(status_code=400, detail="Invalid path")
+    if not os.path.lexists(target):
+        raise HTTPException(status_code=404, detail="Path not found")
+    return target
+
+
+@app.post("/api/fs/create")
+async def fs_create(payload: FsCreate):
+    """Make an empty, freely named file or folder for the person to rename."""
+    parent = _fs_path(payload.parent)
+    base = "new-file.txt" if payload.kind == "file" else "new-folder"
+    for attempt in range(1, 1000):
+        stem, suffix = os.path.splitext(base)
+        target = parent / (base if attempt == 1 else f"{stem}-{attempt}{suffix}")
+        try:
+            target.touch(exist_ok=False) if payload.kind == "file" else target.mkdir()
+            return {"path": str(target)}
+        except FileExistsError:
+            continue
+        except OSError as exc:
+            raise HTTPException(status_code=400, detail=exc.strerror or "Could not create it here")
+    raise HTTPException(status_code=409, detail="Too many unnamed items in this folder")
+
+
+@app.post("/api/fs/rename")
+async def fs_rename(payload: FsRename):
+    source = _fs_existing(payload.path)
+    name = payload.newName.strip()
+    if not name or name in {".", ".."} or any(char in name for char in "/\\\0"):
+        raise HTTPException(status_code=400, detail="Invalid name")
+    target = source.with_name(name)
+    # On a case-insensitive disk "Readme" and "README" are the same file.
+    if os.path.lexists(target) and not os.path.samefile(source, target):
+        raise HTTPException(status_code=409, detail=f'"{name}" already exists')
+    try:
+        source.rename(target)
+    except OSError as exc:
+        raise HTTPException(status_code=400, detail=exc.strerror or "Rename failed")
+    return {"path": str(target)}
+
+
+@app.post("/api/fs/trash")
+async def fs_trash(payload: FsPath):
+    """Move a file or folder into JettsTUI's own trash folder, so it can be put back."""
+    source = _fs_existing(payload.path)
+    trash = get_jettstui_home() / "trash"
+    if trash.resolve().is_relative_to(source):
+        raise HTTPException(status_code=400, detail="This folder holds JettsTUI itself")
+    trash.mkdir(parents=True, exist_ok=True)
+    target = trash / f"{time.strftime('%Y%m%d-%H%M%S')}-{secrets.token_hex(2)}-{source.name}"
+    try:
+        await asyncio.to_thread(shutil.move, str(source), str(target))
+    except OSError as exc:
+        raise HTTPException(status_code=400, detail=exc.strerror or "Delete failed")
+    return {"path": str(target)}
 
 
 @app.get("/api/fs/read-data-url")
@@ -17534,6 +17612,7 @@ else:
             pass
 
 _RESIZE_RE = re.compile(rb"\x1b\[RESIZE:(\d+);(\d+)\]")
+_PTY_CLOSE = b"\x1b[CLOSE]"  # the tab was closed, so end the process too
 _PTY_READ_CHUNK_TIMEOUT = 0.2
 
 # Keep-alive PTY sessions: a terminal connecting with ``?attach=<token>`` is
@@ -18759,6 +18838,53 @@ async def console_ws(ws: WebSocket) -> None:
                 pass
 
 
+async def _attached_pump(ws: "WebSocket", session) -> None:
+    """Connect a socket to a keep-alive PTY until either side goes away."""
+    await session.attach(ws)
+
+    # --- writer loop: WebSocket → PTY master ----------------------------
+    # No reader task here: the session's drain task (spawned once per PTY,
+    # inside the registry) forwards PTY output to whichever socket is
+    # attached and rings-buffers it while detached.  On child EOF the drain
+    # closes the attached socket with 4410, which unparks ``ws.receive()``
+    # below — same half-open-socket protection the legacy pump has (#54028).
+    try:
+        while True:
+            try:
+                msg = await ws.receive()
+            except RuntimeError:
+                # ws.receive() after the socket is already disconnected
+                # (e.g. closed by the drain task on process exit).
+                break
+            if msg.get("type") == "websocket.disconnect":
+                break
+            raw = msg.get("bytes")
+            if raw is None:
+                text = msg.get("text")
+                raw = text.encode("utf-8") if isinstance(text, str) else b""
+            if not raw:
+                continue
+
+            # Resize escape is consumed locally, never written to the PTY.
+            match = _RESIZE_RE.match(raw)
+            if match and match.end() == len(raw):
+                session.bridge.resize(cols=int(match.group(1)), rows=int(match.group(2)))
+                continue
+
+            if raw == _PTY_CLOSE:
+                await PTY_REGISTRY.close(session.key)
+                await ws.close(code=4410)
+                break
+
+            session.bridge.write(raw)
+    except WebSocketDisconnect:
+        pass
+    finally:
+        # Detach only — the PTY keeps running for a reattach; the registry
+        # reaper closes it after the TTL (or immediately on process exit).
+        session.detach(ws)
+
+
 @app.websocket("/api/pty")
 async def pty_ws(ws: WebSocket) -> None:
     peer = ws.client.host if ws.client else "?"
@@ -18895,44 +19021,54 @@ async def pty_ws(ws: WebSocket) -> None:
         await ws.close(code=1011)
         return
 
-    await session.attach(ws)
+    await _attached_pump(ws, session)
 
-    # --- writer loop: WebSocket → PTY master ----------------------------
-    # No reader task here: the session's drain task (spawned once per PTY,
-    # inside the registry) forwards PTY output to whichever socket is
-    # attached and rings-buffers it while detached.  On child EOF the drain
-    # closes the attached socket with 4410, which unparks ``ws.receive()``
-    # below — same half-open-socket protection the legacy pump has (#54028).
+
+@app.websocket("/api/terminal")
+async def terminal_ws(ws: WebSocket) -> None:
+    """A plain shell for the app's terminal tab. ``attach`` names the shell, so
+    a dropped phone connection comes back to the same one."""
+    if not _ws_auth_ok(ws):
+        await ws.close(code=4401)
+        return
+    if not _ws_request_is_allowed(ws):
+        await ws.close(code=4403)
+        return
+    token = (ws.query_params.get("attach") or "").strip()
+    if not token or len(token) > 100:
+        await ws.close(code=4400, reason="attach is required")
+        return
+    await ws.accept()
+
+    cwd = _fs_default_cwd()
+    if ws.query_params.get("cwd"):
+        try:
+            wanted = _fs_path(ws.query_params["cwd"])
+            cwd = str(wanted) if wanted.is_dir() else cwd
+        except HTTPException:
+            pass
+
+    def _spawn():
+        if not _PTY_BRIDGE_AVAILABLE:
+            raise PtyUnavailableError("no pseudo-terminal support on this system")
+        return PtyBridge.spawn(_login_shell_argv(), cwd=cwd, env=os.environ.copy())
+
     try:
-        while True:
-            try:
-                msg = await ws.receive()
-            except RuntimeError:
-                # ws.receive() after the socket is already disconnected
-                # (e.g. closed by the drain task on process exit).
-                break
-            if msg.get("type") == "websocket.disconnect":
-                break
-            raw = msg.get("bytes")
-            if raw is None:
-                text = msg.get("text")
-                raw = text.encode("utf-8") if isinstance(text, str) else b""
-            if not raw:
-                continue
+        session, _created = await PTY_REGISTRY.attach_or_spawn(f"shell\0{token}", spawn=_spawn)
+    except (PtyUnavailableError, OSError, RegistryFull) as exc:
+        await ws.send_text(f"\r\n\x1b[31mTerminal unavailable: {exc or 'too many open terminals'}\x1b[0m\r\n")
+        await ws.close(code=1011)
+        return
+    await _attached_pump(ws, session)
 
-            # Resize escape is consumed locally, never written to the PTY.
-            match = _RESIZE_RE.match(raw)
-            if match and match.end() == len(raw):
-                session.bridge.resize(cols=int(match.group(1)), rows=int(match.group(2)))
-                continue
 
-            session.bridge.write(raw)
-    except WebSocketDisconnect:
-        pass
-    finally:
-        # Detach only — the PTY keeps running for a reattach; the registry
-        # reaper closes it after the TTL (or immediately on process exit).
-        PTY_REGISTRY.detach(attach_token, ws)
+def _login_shell_argv() -> list[str]:
+    if sys.platform == "win32":
+        return [shutil.which("pwsh") or shutil.which("powershell") or "cmd.exe"]
+    shell = os.environ.get("SHELL") or ""
+    if not os.access(shell, os.X_OK):
+        shell = shutil.which("bash") or "/bin/sh"
+    return [shell, "-l"]
 
 
 # ---------------------------------------------------------------------------
@@ -19166,7 +19302,7 @@ def mount_spa(application: FastAPI):
 
     _index_path = WEB_DIST / "index.html"
 
-    def _serve_index(prefix: str = ""):
+    def _serve_index(prefix: str = "", _index_path: Path = _index_path):
         """Return index.html with the session token + base-path injected.
 
         ``prefix`` is the normalised ``X-Forwarded-Prefix`` (e.g. ``/jettstui``)
@@ -19258,6 +19394,26 @@ def mount_spa(application: FastAPI):
         return Response(content=css, media_type="text/css")
 
     application.mount("/assets", StaticFiles(directory=WEB_DIST / "assets"), name="assets")
+
+    @application.get("/")
+    async def serve_root(request: Request):
+        prefix = _normalise_prefix(request.headers.get("x-forwarded-prefix"))
+        if not (APP_DIST / "index.html").is_file() or "classic" in request.query_params:
+            return _serve_index(prefix)
+        query = f"?{request.url.query}" if request.url.query else ""
+        return RedirectResponse(f"{prefix}/app/{query}", status_code=302)
+
+    @application.get("/app/{full_path:path}")
+    async def serve_app(full_path: str, request: Request):
+        root = APP_DIST.resolve()
+        file_path = (root / full_path).resolve()
+        if full_path not in ("", "index.html") and file_path.is_relative_to(root) and file_path.is_file():
+            # Hashed names never change content; the rest is revalidated.
+            cache = "public, max-age=31536000, immutable" if full_path.startswith("assets/") else "no-cache"
+            return FileResponse(file_path, headers={"Cache-Control": cache})
+        if full_path not in ("", "index.html") or not (root / "index.html").is_file():
+            return JSONResponse({"detail": "Not found"}, status_code=404)
+        return _serve_index(_normalise_prefix(request.headers.get("x-forwarded-prefix")), root / "index.html")
 
     @application.get("/{full_path:path}")
     async def serve_spa(full_path: str, request: Request):

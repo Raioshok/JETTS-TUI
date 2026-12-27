@@ -43,6 +43,8 @@ export const ar = defineLocale({
     off: 'معطل'
   },
   fileMenu: {
+    newFile: 'ملف جديد',
+    newFolder: 'مجلد جديد',
     revealFinder: 'إظهار في Finder',
     revealExplorer: 'إظهار في File Explorer',
     revealFileManager: 'فتح المجلد الحاوي',

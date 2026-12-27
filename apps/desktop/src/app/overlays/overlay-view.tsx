@@ -71,7 +71,8 @@ export function OverlayView({
         // since the card top already sits below them, the left needs no extra
         // inset — keeping all sides equal so the card is ~full-width at any size.
         'p-[calc(var(--titlebar-height)+0.375rem)]',
-        'sm:p-[calc(var(--titlebar-height)+0.5rem)]'
+        'sm:p-[calc(var(--titlebar-height)+0.5rem)]',
+        'phone:p-0 phone:pt-[env(safe-area-inset-top)]'
       )}
       // Every OverlayView-based overlay (settings, command-center, agents, cron,
       // profiles, star map, …) covers the chat while the composer stays mounted
@@ -95,7 +96,7 @@ export function OverlayView({
     >
       <div
         className={cn(
-          'relative flex h-full min-h-0 flex-col overflow-hidden rounded-xl border border-(--stroke-float) bg-(--ui-chat-surface-background) shadow-float',
+          'relative flex h-full min-h-0 flex-col overflow-hidden rounded-xl border border-(--stroke-float) bg-(--ui-chat-surface-background) shadow-float phone:rounded-none phone:border-0',
           rootClassName
         )}
       >

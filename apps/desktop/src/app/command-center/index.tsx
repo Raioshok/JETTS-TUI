@@ -243,7 +243,7 @@ function OperationsView() {
             )}
           </div>
 
-          <div className="flex min-h-0 flex-col pt-2">
+          <div className="flex min-h-0 min-w-0 flex-col pt-2">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
               <span className="text-[0.625rem] font-medium uppercase tracking-[0.08em] text-(--ui-text-tertiary)">
                 {cc.recentLogs}
