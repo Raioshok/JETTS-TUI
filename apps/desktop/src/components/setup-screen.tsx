@@ -77,7 +77,7 @@ export function SetupScreen({
           ) : null}
           <div className="mt-6 pb-6">{children}</div>
           {footer ? (
-            <div className="sticky bottom-0 mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-2 bg-(--ui-chat-surface-background) pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:mt-0 sm:pb-10 phone:flex-col-reverse phone:items-stretch phone:[&_button]:m-0 phone:[&_button]:h-11">
+            <div className="sticky bottom-0 -mx-3 mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-2 bg-(--ui-chat-surface-background) px-3 pt-3 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:mt-0 sm:pb-10 phone:flex-col-reverse phone:items-stretch phone:[&_button]:m-0 phone:[&_button]:h-11">
               {footer}
             </div>
           ) : null}

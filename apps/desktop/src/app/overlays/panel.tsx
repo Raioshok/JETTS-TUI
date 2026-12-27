@@ -29,7 +29,7 @@ import { PageHeader } from '../page-header'
 export function Panel({ children, className }: { children: ReactNode; className?: string }) {
   return (
     <section className="flex h-full min-w-0 flex-col overflow-hidden bg-(--ui-chat-surface-background)">
-      <div className={cn('mx-auto flex min-h-0 w-full flex-1 flex-col pb-4 pt-6', PAGE_MAX_W, PAGE_INSET_X, className)}>
+      <div className={cn('mx-auto flex min-h-0 w-full flex-1 flex-col pb-4 pt-6 phone:pt-1', PAGE_MAX_W, PAGE_INSET_X, className)}>
         {children}
       </div>
     </section>

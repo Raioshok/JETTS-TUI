@@ -2756,6 +2756,25 @@ code {
   min-height: 2.25rem;
 }
 
+/* Rows sized for a finger, without the keyboard shortcuts nobody can press. */
+:root[data-phone]
+  :is(
+    [data-slot='dropdown-menu-item'],
+    [data-slot='dropdown-menu-checkbox-item'],
+    [data-slot='dropdown-menu-radio-item'],
+    [data-slot='dropdown-menu-sub-trigger'],
+    [data-slot='context-menu-item'],
+    [data-slot='select-item'],
+    [data-slot='command-item'],
+    .phone-menu [data-nav]
+  ) {
+  min-height: 2.25rem;
+}
+
+:root[data-phone] [data-slot='kbd-group'] {
+  display: none;
+}
+
 /* A finger cannot hover: show what would only appear under a mouse. */
 @media (hover: none) {
   [class*='opacity-0'][class*='hover'][class*='opacity-100'] {

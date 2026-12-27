@@ -17,7 +17,7 @@ export const HUD_POSITION =
 // (app-shell.tsx), which wins hit-testing over DOM regardless of z-index — so
 // without it the top of the surface (the search input) swallows clicks.
 export const HUD_SURFACE =
-  'rounded-xl border border-(--stroke-float) bg-(--ui-chat-bubble-background) shadow-float [-webkit-app-region:no-drag]'
+  'rounded-xl border border-(--stroke-float) bg-(--ui-bg-elevated) shadow-float [-webkit-app-region:no-drag]'
 
 // One row/text size for both HUDs (compact — two notches under `text-sm`).
 export const HUD_TEXT = 'text-xs'

@@ -39,8 +39,10 @@ const RETIRED_SKINS = new Set(['default', 'gold'])
 
 export type ThemeMode = 'light' | 'dark' | 'system'
 
-/** Mode used when nothing is persisted — light, since the default Clay skin is light-first. */
-export const DEFAULT_MODE: ThemeMode = 'light'
+/** Mode used when nothing is persisted — light, since the default Clay skin is light-first.
+ *  The Android app follows the phone, like its setup screen. */
+export const DEFAULT_MODE: ThemeMode =
+  typeof document !== 'undefined' && document.documentElement.dataset.shell === 'android' ? 'system' : 'light'
 
 const INJECTED_FONT_URLS = new Set<string>()
 

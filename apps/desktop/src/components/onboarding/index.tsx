@@ -553,7 +553,7 @@ export function ApiKeyForm({
         </Button>
       ) : null}
 
-      <div className="grid max-h-[36dvh] gap-2 overflow-y-auto p-1 sm:grid-cols-2">
+      <div className="grid max-h-[36dvh] phone:max-h-[26dvh] gap-2 overflow-y-auto p-1 sm:grid-cols-2">
         {options.map(o => (
           <button
             className={cn(

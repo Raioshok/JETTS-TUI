@@ -14,6 +14,7 @@ import { useContributions } from '@/contrib/react/use-contributions'
 import { useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'
 import { openCommandPalette } from '@/store/command-palette'
+import { $activeSessionId } from '@/store/session'
 import { toggleSessionDetails } from '@/store/session-details'
 
 import { $phoneMenuOpen, $phoneView, showPhoneView, watchPhoneReveals } from './store'
@@ -30,6 +31,7 @@ export function PhoneShell() {
   const wanted = useStore($phoneView)
   const menuOpen = useStore($phoneMenuOpen)
   const keyboardOpen = useKeyboardOpen()
+  const hasSession = Boolean(useStore($activeSessionId))
   // A closed chat tab or preview has no pane left to show.
   const view = panes.some(pane => pane.id === wanted) ? wanted : 'workspace'
   const tab = TAB_OF[view] ?? 'chat'
@@ -72,7 +74,7 @@ export function PhoneShell() {
         <BarButton icon="search" label={t.titlebar.search} onClick={openCommandPalette} />
         {tab === 'chat' && appView === 'chat' && (
           <>
-            <BarButton icon="info" label={t.titlebar.details} onClick={toggleSessionDetails} />
+            {hasSession && <BarButton icon="info" label={t.titlebar.details} onClick={toggleSessionDetails} />}
             <BarButton icon="add" label={t.sidebar.nav['new-session']} onClick={startNewSession} />
           </>
         )}
