@@ -36,11 +36,7 @@ mv /opt/jettstui.new /opt/jettstui
 [ -x /opt/uv/bin/uv ] || { python3 -m venv /opt/uv && /opt/uv/bin/pip install --quiet 'uv==0.14.0'; }
 export UV_PYTHON=/usr/bin/python3 UV_PROJECT_ENVIRONMENT=/opt/jettstui-venv UV_NO_PROGRESS=1
 cd /opt/jettstui
-if ! /opt/uv/bin/uv sync --extra all --locked --no-dev; then
-    # A package without a ready-made build for phones has to be compiled.
-    apt-get install -y --no-install-recommends build-essential python3-dev libffi-dev
-    /opt/uv/bin/uv sync --extra all --locked --no-dev
-fi
+/opt/uv/bin/uv sync --extra all --locked --no-dev
 
 cat > /usr/local/bin/jettstui <<'SH'
 #!/bin/sh

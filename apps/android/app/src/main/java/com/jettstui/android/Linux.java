@@ -27,12 +27,14 @@ final class Linux {
     private final File proc;
     private final File shared;
     private final File scratch;
+    private final File links;
     private final String lib;
 
     Linux(Context context) {
         this.context = context;
         lib = context.getApplicationInfo().nativeLibraryDir;
         root = new File(context.getFilesDir(), "linux");
+        links = new File(root, ".l2s");
         proc = new File(context.getFilesDir(), "proc");
         shared = new File(context.getCacheDir(), "shm");
         scratch = new File(context.getCacheDir(), "proot");
@@ -48,12 +50,15 @@ final class Linux {
             "LD_LIBRARY_PATH=" + lib,
             "PROOT_LOADER=" + lib + "/libproot-loader.so",
             "PROOT_TMP_DIR=" + scratch,
+            // Stand-ins for hard links live here, so renaming a folder does not break them.
+            "PROOT_L2S_DIR=" + links,
             "PATH=/system/bin"
         };
     }
 
     /** Everything after the proot program to run {@code command} inside Linux. */
     List<String> arguments(String cwd, List<String> variables, List<String> command) {
+        links.mkdir();
         List<String> all = new ArrayList<>(Arrays.asList(
             "--kill-on-exit", "--link2symlink", "--sysvipc", "-L", "-0",
             "--kernel-release=6.6.0-jettstui",
