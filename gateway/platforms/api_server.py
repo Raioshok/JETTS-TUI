@@ -6475,6 +6475,7 @@ class APIServerAdapter(BasePlatformAdapter):
                 approval_session_key,
                 choice,
                 resolve_all=resolve_all,
+                request_id=str(body.get("request_id") or "") or None,
             )
         except Exception as exc:
             logger.exception("[api_server] approval resolution failed for run %s", run_id)

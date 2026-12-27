@@ -22219,6 +22219,7 @@ class GatewayRunner(GatewayAuthorizationMixin, GatewayKanbanWatchersMixin, Gatew
             # The callback bridges sync→async to send the approval request
             # to the user immediately.
             from tools.approval import (
+                approval_target,
                 register_gateway_notify,
                 reset_current_session_key,
                 set_current_session_key,
@@ -22262,7 +22263,9 @@ class GatewayRunner(GatewayAuthorizationMixin, GatewayKanbanWatchersMixin, Gatew
                             _status_adapter.send_exec_approval(
                                 chat_id=_status_chat_id,
                                 command=cmd,
-                                session_key=_approval_session_key,
+                                session_key=approval_target(
+                                    _approval_session_key, approval_data.get("request_id")
+                                ),
                                 description=desc,
                                 metadata=_status_thread_metadata,
                                 allow_permanent=approval_data.get("allow_permanent", True),

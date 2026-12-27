@@ -2108,6 +2108,10 @@ class MatrixAdapter(BasePlatformAdapter):
             requester_user_id=requester_user_id,
             expires_at=time.monotonic() + max(self._approval_timeout_seconds, 0),
         )
+        for event_id, waiting in list(self._approval_prompts_by_event.items()):
+            if self._matrix_prompt_expired(waiting):
+                self._approval_prompts_by_event.pop(event_id, None)
+                self._approval_prompt_by_session.pop(waiting.session_key, None)
         old_event = self._approval_prompt_by_session.get(session_key)
         if old_event:
             self._approval_prompts_by_event.pop(old_event, None)
@@ -3422,6 +3426,8 @@ class MatrixAdapter(BasePlatformAdapter):
                         )
                         # Redact bot's seed reactions, leaving only the user's
                         await self._redact_bot_approval_reactions(room_id, prompt)
+                    else:
+                        await self._expire_matrix_approval_prompt(room_id, reacts_to, prompt)
                 except Exception as exc:
                     logger.error("Failed to resolve gateway approval from Matrix reaction: %s", exc)
                 return

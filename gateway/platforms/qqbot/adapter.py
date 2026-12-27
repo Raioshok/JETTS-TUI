@@ -1146,7 +1146,10 @@ class QQAdapter(BasePlatformAdapter):
                     self._log_tag, decision, session_key,
                 )
                 return
-            if not self._is_authorized_interaction_for_session(event, session_key):
+            from tools.approval import split_approval_target
+            if not self._is_authorized_interaction_for_session(
+                event, split_approval_target(session_key)[0]
+            ):
                 logger.warning(
                     "[%s] Rejected unauthorized approval click for session %s "
                     "(operator=%s)",

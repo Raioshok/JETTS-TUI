@@ -467,6 +467,24 @@ class TestRunEvents:
                 }
 
     @pytest.mark.asyncio
+    async def test_approval_request_id_picks_the_command(self, adapter):
+        app = _create_runs_app(adapter)
+        run_id = "run_two_waiting"
+        adapter._run_statuses[run_id] = {"status": "waiting_for_approval"}
+        adapter._run_approval_sessions[run_id] = run_id
+        first, second = (approval_mod._ApprovalEntry({"request_id": r}) for r in ("a", "b"))
+        approval_mod._gateway_queues[run_id] = [first, second]
+
+        async with TestClient(TestServer(app)) as cli:
+            resp = await cli.post(
+                f"/v1/runs/{run_id}/approval", json={"choice": "once", "request_id": "b"}
+            )
+
+        assert resp.status == 200
+        assert (first.result, second.result) == (None, "once")
+        approval_mod._gateway_queues.pop(run_id, None)
+
+    @pytest.mark.asyncio
     async def test_approval_string_false_does_not_resolve_all(self, adapter):
         """Quoted false must not fan out approval resolution across the queue."""
         app = _create_runs_app(adapter)
@@ -485,7 +503,7 @@ class TestRunEvents:
         mock_resolve.assert_called_once_with(
             "session-123",
             "once",
-            resolve_all=False,
+            resolve_all=False, request_id=None,
         )
 
     @pytest.mark.asyncio

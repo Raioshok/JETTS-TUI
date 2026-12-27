@@ -2211,6 +2211,24 @@ def unregister_gateway_notify(session_key: str) -> None:
         entry.event.set()
 
 
+_APPROVAL_TARGET_RE = re.compile(r"^(.*)#req-([0-9a-f]+)$", re.DOTALL)
+
+
+def approval_target(session_key: str, request_id: Optional[str]) -> str:
+    """Address one waiting request, for adapters that keep a single string per button.
+
+    ``resolve_gateway_approval`` and ``has_blocking_approval`` accept the result
+    wherever they accept a session key.
+    """
+    return f"{session_key}#req-{request_id}" if request_id else session_key
+
+
+def split_approval_target(target: str) -> tuple[str, Optional[str]]:
+    """Return ``(session_key, request_id)``; a plain session key has no request."""
+    match = _APPROVAL_TARGET_RE.match(target or "")
+    return (match.group(1), match.group(2)) if match else (target, None)
+
+
 def resolve_gateway_approval(session_key: str, choice: str,
                              resolve_all: bool = False,
                              reason: Optional[str] = None,
@@ -2228,8 +2246,12 @@ def resolve_gateway_approval(session_key: str, choice: str,
     deny (``/deny <reason>``).  It is relayed back to the agent in the
     BLOCKED message so it can adapt instead of only hearing "denied".
 
+    *session_key* may be an ``approval_target``, which names the request too.
+
     Returns the number of approvals resolved (0 means nothing was pending).
     """
+    session_key, target_id = split_approval_target(session_key)
+    request_id = request_id or target_id
     with _lock:
         queue = _gateway_queues.get(session_key)
         if not queue:
@@ -2255,9 +2277,13 @@ def resolve_gateway_approval(session_key: str, choice: str,
 
 
 def has_blocking_approval(session_key: str) -> bool:
-    """Check if a session has one or more blocking gateway approvals waiting."""
+    """Check if a session (or the one request an ``approval_target`` names) is waiting."""
+    session_key, request_id = split_approval_target(session_key)
     with _lock:
-        return bool(_gateway_queues.get(session_key))
+        queue = _gateway_queues.get(session_key) or []
+        if request_id:
+            return any(e.data.get("request_id") == request_id for e in queue)
+        return bool(queue)
 
 
 def submit_pending(session_key: str, approval: dict):
@@ -3261,7 +3287,7 @@ def _await_gateway_decision(session_key: str, notify_cb, approval_data: dict,
     all_keys = approval_data.get("pattern_keys", [primary_key])
 
     # Lets a client answer this exact request when several are waiting.
-    approval_data = {**approval_data, "request_id": uuid.uuid4().hex}
+    approval_data = {**approval_data, "request_id": uuid.uuid4().hex[:12]}
     entry = _ApprovalEntry(approval_data)
     with _lock:
         _gateway_queues.setdefault(session_key, []).append(entry)

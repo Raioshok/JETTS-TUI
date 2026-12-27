@@ -1413,6 +1413,15 @@ class RelayAdapter(BasePlatformAdapter):
                 prompt_id,
                 option_id,
             )
+            if option_id == "deny":
+                # Only approvals offer it, and its text form "/deny" would
+                # reject whichever other command is still waiting.
+                await self.send(
+                    str(event.source.chat_id),
+                    "⌛ Approval expired — no command was waiting.",
+                    metadata=self._prompt_reply_metadata(event),
+                )
+                return True
             return False
 
         kind = state.get("kind")
