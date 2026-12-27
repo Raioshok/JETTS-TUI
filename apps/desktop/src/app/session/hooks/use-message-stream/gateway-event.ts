@@ -1119,7 +1119,14 @@ export function useGatewayEventHandler(deps: GatewayEventDeps) {
         })
 
         if (looksLikeProviderSetup) {
-          requestDesktopOnboarding(errorMessage)
+          // Opening an old chat fails the same way; only a message sent just now earns the full prompt.
+          const { awaitingResponse, busy } = (sessionId && sessionStateByRuntimeIdRef.current.get(sessionId)) || {}
+
+          if (awaitingResponse || busy) {
+            requestDesktopOnboarding(errorMessage)
+          } else {
+            requestDesktopOnboardingForCredentialWarning(errorMessage)
+          }
         } else {
           // Toast globally, not just when the failing thread is focused: a
           // turn-ending error (e.g. out of funds) blocks every thread, so the

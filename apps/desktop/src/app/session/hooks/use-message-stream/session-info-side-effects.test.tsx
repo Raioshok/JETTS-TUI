@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ClientSessionState } from '@/app/types'
 import { createClientSessionState } from '@/lib/chat-runtime'
 import { modelOptionsQueryKey } from '@/lib/model-options'
+import { $desktopOnboarding } from '@/store/onboarding'
 import { setCurrentModel, setCurrentProvider } from '@/store/session'
 import type { RpcEvent } from '@/types/jettstui'
 
@@ -74,6 +75,25 @@ afterEach(() => {
   setCurrentProvider('')
   vi.useRealTimers()
   vi.restoreAllMocks()
+})
+
+describe('no provider, after "choose later"', () => {
+  const fail = () =>
+    act(() =>
+      handleEvent!({ payload: { message: 'No inference provider configured.' }, session_id: ACTIVE_SID, type: 'error' })
+    )
+
+  it('asks again for a sent message, not for opening an old chat', async () => {
+    $desktopOnboarding.set({ ...$desktopOnboarding.get(), firstRunSkipped: true, requested: false })
+    await mountStream()
+
+    fail()
+    expect($desktopOnboarding.get().requested).toBe(false)
+
+    sessionInfo(ACTIVE_SID, { running: true })
+    fail()
+    expect($desktopOnboarding.get()).toMatchObject({ firstRunSkipped: false, requested: true })
+  })
 })
 
 describe('session.info config refetch gating', () => {
