@@ -2677,6 +2677,14 @@ def resolve_work_mode(mode: str, session_key: str = "", approval_mode: str = "")
     return {"smart": AUTO, "off": BYPASS}.get(approval_mode or _get_approval_mode(), ACCEPT_EDITS)
 
 
+def _needs_ask_mode_yes(command: str) -> bool:
+    """In Ask mode every shell command that might change something needs a yes."""
+    from tools.readonly_command import is_read_only_command
+    from tools.work_mode import ASK, get_current_work_mode
+
+    return get_current_work_mode() == ASK and not is_read_only_command(command)
+
+
 def is_approval_bypass_active() -> bool:
     """Return True when the user has opted out of JettsTUI approval prompts.
 
@@ -3483,6 +3491,11 @@ def check_all_command_guards(command: str, env_type: str,
     # Preserve the existing non-interactive behavior: outside CLI/gateway/ask
     # flows, we do not block on approvals and we skip external guard work.
     if not is_cli and not is_gateway and not is_ask:
+        if _needs_ask_mode_yes(command):
+            return {
+                "approved": False,
+                "message": "BLOCKED: Ask mode needs a yes before this command, but nobody is here to answer.",
+            }
         # Cron sessions: respect cron_mode config
         if env_var_enabled("JETTSTUI_CRON_SESSION"):
             if _get_cron_approval_mode() == "deny":
@@ -3617,6 +3630,12 @@ def check_all_command_guards(command: str, env_type: str,
     if is_dangerous:
         if not is_approved(session_key, pattern_key):
             warnings.append((pattern_key, description, False))
+    elif _needs_ask_mode_yes(command):
+        # "Allow this session" covers this exact command only. The last field
+        # keeps "Always" away: saving it would switch Ask mode off for good.
+        ask_key = f"ask_mode:{command}"
+        if not is_approved(session_key, ask_key):
+            warnings.append((ask_key, "this command can change files", True))
 
     # Nothing to warn about
     if not warnings:

@@ -2685,7 +2685,7 @@ export const ja = defineLocale({
       failed: 'モードを変更できませんでした',
       nextTurn: mode => `${mode}は次のメッセージから有効になります`,
       modes: {
-        ask: { label: '確認', description: 'ファイル編集、スクリプト、危険なコマンドの前に確認します' },
+        ask: { label: '確認', description: 'ファイルを変更する可能性のある操作の前に確認します' },
         'accept-edits': { label: '編集を許可', description: 'ファイルは自由に編集し、危険なコマンドの前に確認します' },
         plan: { label: 'プラン', description: '読み取りと計画のみ。変更はしません' },
         auto: { label: '自動', description: 'ファイルは自由に編集し、危険なコマンドは安全チェックが判定します' },

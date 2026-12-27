@@ -11,7 +11,16 @@
 import { existsSync, rmSync } from 'node:fs'
 
 import { type MockBackendFixture, setupMockBackend, waitForAppReady } from './fixtures'
-import { APPROVAL_COMMAND, APPROVAL_DONE, APPROVAL_TRIGGER, EDIT_CONTENT, EDIT_PATH, EDIT_TRIGGER } from './mock-server'
+import {
+  APPROVAL_COMMAND,
+  APPROVAL_DONE,
+  APPROVAL_TRIGGER,
+  EDIT_CONTENT,
+  EDIT_PATH,
+  EDIT_TRIGGER,
+  SHELL_WRITE_COMMAND,
+  SHELL_WRITE_TRIGGER
+} from './mock-server'
 import { expect, test } from './test'
 
 let fixture: MockBackendFixture | null = null
@@ -97,6 +106,33 @@ test('Ask mode shows the edit first, and Accept edits stops asking', async () =>
     await page.keyboard.press('Enter')
     await expect.poll(() => existsSync(EDIT_PATH), { timeout: 30_000 }).toBe(true)
     await expect(allow).toHaveCount(0)
+  } finally {
+    rmSync(EDIT_PATH, { force: true })
+  }
+})
+
+test('Ask mode asks before an ordinary shell command that writes a file', async () => {
+  const page = fixture!.page
+  rmSync(EDIT_PATH, { force: true })
+
+  try {
+    await page.keyboard.press('Control+n')
+    await page.getByRole('button', { name: /^Mode: / }).last().click()
+    await page.getByRole('menuitemradio', { name: /^Ask/ }).click()
+
+    const composer = page.locator('[contenteditable="true"]:visible').last()
+    await composer.click()
+    await composer.type(SHELL_WRITE_TRIGGER, { delay: 5 })
+    await page.keyboard.press('Enter')
+
+    const run = page.getByRole('button', { name: /^Run / })
+    await expect(run).toBeVisible({ timeout: 30_000 })
+    await expect(page.getByText(SHELL_WRITE_COMMAND).last()).toBeVisible()
+    await page.screenshot({ path: test.info().outputPath('shell-write.png') })
+    expect(existsSync(EDIT_PATH)).toBe(false)
+
+    await run.click()
+    await expect.poll(() => existsSync(EDIT_PATH), { timeout: 30_000 }).toBe(true)
   } finally {
     rmSync(EDIT_PATH, { force: true })
   }

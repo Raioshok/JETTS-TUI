@@ -2585,7 +2585,7 @@ export const zhHant = defineLocale({
       failed: '無法變更模式',
       nextTurn: mode => `${mode}將從下一則訊息開始生效`,
       modes: {
-        ask: { label: '詢問', description: '編輯檔案、執行指令碼和危險指令前先詢問' },
+        ask: { label: '詢問', description: '執行任何可能變更檔案的操作前先詢問' },
         'accept-edits': { label: '接受編輯', description: '自由編輯檔案，危險指令前先詢問' },
         plan: { label: '計畫', description: '只讀取和規劃，不做變更' },
         auto: { label: '自動', description: '自由編輯檔案，危險指令由安全檢查評估' },

@@ -2837,7 +2837,7 @@ export const pt = defineLocale({
       failed: 'Não foi possível mudar o modo',
       nextTurn: mode => `${mode} começa na próxima mensagem`,
       modes: {
-        ask: { label: 'Perguntar', description: 'Pergunta antes de editar arquivos, rodar scripts e comandos arriscados' },
+        ask: { label: 'Perguntar', description: 'Pergunta antes de tudo que possa alterar arquivos' },
         'accept-edits': { label: 'Aceitar edições', description: 'Edita arquivos livremente, pergunta antes de comandos arriscados' },
         plan: { label: 'Planejar', description: 'Lê e planeja, não altera nada' },
         auto: { label: 'Automático', description: 'Edita arquivos livremente, uma verificação avalia comandos arriscados' },

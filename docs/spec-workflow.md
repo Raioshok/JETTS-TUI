@@ -124,8 +124,9 @@ When slash-command completion is open, `Shift+Tab` keeps its conventional
 reverse-completion behavior. A mode changed during a running turn applies to
 the next turn.
 
-- `ask` asks before each file edit, script and risky command. Shell commands
-  that are not flagged as risky still run, even when they write a file.
+- `ask` asks before each file edit, script and shell command, and before typing
+  into a running program. Only commands known to just read, such as `ls`,
+  `grep` or `git status`, run without asking.
 - `accept-edits` edits files freely and asks before risky commands.
 - `plan` is enforced read-only. The agent can research and may write only below
   `.jettstui/plans/`, `.jettstui/specs/` and `.kiro/specs/`.

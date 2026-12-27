@@ -26,7 +26,7 @@ BYPASS = "bypass"
 # Shift+Tab order. Bypass is left out so nobody lands on it by accident.
 MODE_CYCLE = (ASK, ACCEPT_EDITS, PLAN, AUTO)
 MODE_DETAILS = {
-    ASK: "asks before file edits, scripts and risky commands",
+    ASK: "asks before anything that can change files",
     ACCEPT_EDITS: "edits files freely, asks before risky commands",
     PLAN: "read-only except .jettstui/plans and spec folders",
     AUTO: "edits files freely, a safety check reviews risky commands",
@@ -163,24 +163,35 @@ def _edit_preview(tool_name: str, arguments: Dict[str, Any]) -> str:
 
 
 def maybe_ask_before_edit(tool_name: str, arguments: Dict[str, Any]) -> Optional[str]:
-    """In Ask mode, get a yes before a file edit. Returns a JSON error on no."""
-    if get_current_work_mode() != ASK or tool_name not in ("write_file", "patch"):
+    """In Ask mode, get a yes before a file edit or typing into a running program.
+
+    Shell commands and scripts are asked about by their own guards. Returns a
+    JSON error on no.
+    """
+    typing = tool_name == "process" and arguments.get("action") in ("write", "submit")
+    if get_current_work_mode() != ASK or not (typing or tool_name in ("write_file", "patch")):
         return None
     from tools.approval import _run_approval_gate
 
     path = str(arguments.get("path") or "")
-    if tool_name == "write_file":
+    pattern_key, preview = EDIT_APPROVAL_KEY, ""
+    if typing:
+        # The program may be a shell, so a yes covers only this one.
+        pattern_key = f"process_input:{arguments.get('session_id')}"
+        preview = str(arguments.get("data") or "")
+        description = "Type into a running program"
+    elif tool_name == "write_file":
         description = f"Write the whole file {path}"
     elif arguments.get("mode", "replace") == "replace":
         everywhere = " (every match)" if arguments.get("replace_all") else ""
         description = f"Edit {path}{everywhere}"
     else:
         description = "Apply a patch"
-    blocked = "BLOCKED: Ask mode needs a yes before file edits, but nobody is here to answer."
+    blocked = "BLOCKED: Ask mode needs a yes before this, but nobody is here to answer."
     result = _run_approval_gate(
-        pattern_key=EDIT_APPROVAL_KEY,
+        pattern_key=pattern_key,
         description=description,
-        display_target=_edit_preview(tool_name, arguments),
+        display_target=preview or _edit_preview(tool_name, arguments),
         cron_deny_message=blocked,
         autoapprove_log_prefix="file edit in Ask mode",
         fail_closed_when_no_human=True,

@@ -31,8 +31,8 @@ import {
 import type { ToolPart } from './fallback-model'
 
 // Inline approval control. Rendered as a compact button strip
-// under the pending tool row that raised the approval (the row already shows
-// the command, so the strip deliberately doesn't repeat it) instead of as a
+// under the pending tool row that raised the approval (the row cuts the
+// command short, so the strip shows all of it) instead of as a
 // modal overlay.
 //
 // Binding is POSITIONAL, not command-matched: the desktop `tool.start` payload
@@ -113,13 +113,9 @@ const ApprovalBar: FC<{ request: ApprovalRequest; surface: 'floating' | 'inline'
   // "Always allow" persists the pattern to ~/.jettstui/config.yaml permanently, so
   // it goes through a confirm step rather than firing straight from the menu.
   const [confirmAlways, setConfirmAlways] = useState(false)
-  // The pending tool row only shows a single truncated line of the command, and
-  // a pending row can't be expanded (no result yet), so the full command was
-  // previously only reachable via the "Always allow" modal. Let the user reveal
-  // it inline instead — "expand, Run" (2 clicks) rather than the modal dance.
-  // Open from the start when the row above may belong to another command, and
-  // for edits: the pending row shows neither the file nor the change.
-  const [showCommand, setShowCommand] = useState(Boolean(request.queued || request.isEdit))
+  // Open from the start: the pending row cuts the command short ("Running echo hi"
+  // for `echo hi > file`), and nobody should say yes to a part they can't see.
+  const [showCommand, setShowCommand] = useState(true)
   const busy = submitting !== null
   // false when the backend won't honor a permanent allow (tirith warning) → hide "Always allow".
   const allowPermanent = request.allowPermanent !== false

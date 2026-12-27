@@ -1,6 +1,6 @@
 const LABELS = {
   'accept-edits': 'accept edits',
-  ask: 'ask (before edits, scripts and risky commands)',
+  ask: 'ask (before anything that can change files)',
   auto: 'auto (a safety check reviews risky commands)',
   bypass: 'bypass (never asks)',
   default: 'default',

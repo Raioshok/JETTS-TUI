@@ -2937,7 +2937,7 @@ export const zh: Translations = {
       failed: '无法更改模式',
       nextTurn: mode => `${mode}将从下一条消息开始生效`,
       modes: {
-        ask: { label: '询问', description: '编辑文件、运行脚本和危险命令前先询问' },
+        ask: { label: '询问', description: '执行任何可能更改文件的操作前先询问' },
         'accept-edits': { label: '接受编辑', description: '自由编辑文件，危险命令前先询问' },
         plan: { label: '计划', description: '只读取和规划，不做更改' },
         auto: { label: '自动', description: '自由编辑文件，危险命令由安全检查评估' },

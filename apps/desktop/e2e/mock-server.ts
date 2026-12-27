@@ -326,6 +326,18 @@ const EDIT_SCRIPT: ScriptedTurn[] = [
   { text: APPROVAL_DONE }
 ]
 
+/** Writes a file from the shell with an ordinary command that no rule flags as risky. */
+export const SHELL_WRITE_TRIGGER = 'E2E_SHELL_WRITE_TRIGGER'
+export const SHELL_WRITE_COMMAND = `echo hi > "${EDIT_PATH.replace(/\\/g, '/')}"`
+
+const SHELL_WRITE_SCRIPT: ScriptedTurn[] = [
+  {
+    text: 'I will write it from the shell.',
+    toolCalls: [{ name: 'terminal', args: { command: SHELL_WRITE_COMMAND } }]
+  },
+  { text: APPROVAL_DONE }
+]
+
 /** Any request mentioning this answers HTTP 404 (a misrouted provider endpoint). */
 export const PROVIDER_404_TRIGGER = 'E2E_PROVIDER_404'
 
@@ -682,7 +694,13 @@ export function startMockServer(options: MockServerOptions = {}): Promise<MockSe
           const mentions = (trigger: string) =>
             messages.some(m => typeof m?.content === 'string' && m.content.includes(trigger))
 
-          const approvalScript = mentions(APPROVAL_TRIGGER) ? APPROVAL_SCRIPT : mentions(EDIT_TRIGGER) ? EDIT_SCRIPT : null
+          const approvalScript = mentions(APPROVAL_TRIGGER)
+            ? APPROVAL_SCRIPT
+            : mentions(EDIT_TRIGGER)
+              ? EDIT_SCRIPT
+              : mentions(SHELL_WRITE_TRIGGER)
+                ? SHELL_WRITE_SCRIPT
+                : null
 
           if (approvalScript) {
             const turn = messages.at(-1)?.role === 'tool' ? approvalScript[1] : approvalScript[0]

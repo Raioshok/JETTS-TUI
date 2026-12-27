@@ -145,6 +145,52 @@ def test_ask_mode_asks_before_a_script(person):
     assert person.asked[0][0] == "print(1)"
 
 
+def test_ask_mode_asks_before_a_command_that_can_write(person, monkeypatch):
+    saved = []
+    monkeypatch.setattr(approval, "save_permanent_allowlist", lambda *_: saved.append(1))
+
+    def allowed(command):
+        return approval.check_all_command_guards(command, "local", approval_callback=person)["approved"]
+
+    set_current_work_mode("accept-edits")
+    assert allowed("echo hi > a.txt")
+    set_current_work_mode("ask")
+    assert allowed("git status")
+    assert person.asked == []
+    assert not allowed("echo hi > a.txt")
+    assert person.asked[-1][2]["allow_permanent"] is False
+
+    # Yes for the session covers this command, not the next one.
+    person.answer = "always"
+    assert allowed("echo hi > a.txt")
+    person.answer = "deny"
+    assert allowed("echo hi > a.txt")
+    assert not allowed("echo hi > b.txt")
+    assert saved == []
+
+
+def test_ask_mode_refuses_commands_when_nobody_can_answer(monkeypatch):
+    for name in ("JETTSTUI_INTERACTIVE", "JETTSTUI_GATEWAY_SESSION", "JETTSTUI_EXEC_ASK"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(approval, "_permanent_approved", set())
+    set_current_work_mode("ask")
+    assert approval.check_all_command_guards("echo hi > a.txt", "local")["approved"] is False
+    assert approval.check_all_command_guards("ls", "local")["approved"] is True
+
+
+def test_ask_mode_asks_before_typing_into_a_program(person):
+    set_current_work_mode("ask")
+    assert maybe_ask_before_edit("process", {"action": "poll", "session_id": "p1"}) is None
+    typed = {"action": "submit", "session_id": "p1", "data": "echo hi > a.txt"}
+    assert maybe_ask_before_edit("process", typed) is not None
+    assert person.asked[0][0] == "echo hi > a.txt"
+    person.answer = "session"
+    assert maybe_ask_before_edit("process", typed) is None
+    person.answer = "deny"
+    assert maybe_ask_before_edit("process", typed) is None
+    assert maybe_ask_before_edit("process", {**typed, "session_id": "p2"}) is not None
+
+
 def test_bypass_keeps_the_hard_limits(person):
     set_current_work_mode("bypass")
     assert approval.check_all_command_guards("rm -rf /", "local")["approved"] is False

@@ -2790,7 +2790,7 @@ export const en: Translations = {
       failed: 'Could not change the mode',
       nextTurn: mode => `${mode} starts with the next message`,
       modes: {
-        ask: { label: 'Ask', description: 'Asks before file edits, scripts and risky commands' },
+        ask: { label: 'Ask', description: 'Asks before anything that can change files' },
         'accept-edits': { label: 'Accept edits', description: 'Edits files freely, asks before risky commands' },
         plan: { label: 'Plan', description: 'Reads and plans, changes nothing' },
         auto: { label: 'Auto', description: 'Edits files freely, a safety check reviews risky commands' },
