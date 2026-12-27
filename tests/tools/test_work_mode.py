@@ -5,7 +5,7 @@ import pytest
 from tools import approval
 from tools.work_mode import (
     decorate_user_message,
-    maybe_ask_before_edit,
+    maybe_ask_in_ask_mode,
     maybe_block_tool,
     next_mode,
     set_current_work_mode,
@@ -81,12 +81,12 @@ def test_only_ask_mode_asks_before_an_edit(person):
     for mode in ("default", "accept-edits", "auto", "bypass"):
         set_current_work_mode(mode)
         assert maybe_block_tool("patch", EDIT) is None
-        assert maybe_ask_before_edit("patch", EDIT) is None
+        assert maybe_ask_in_ask_mode("patch", EDIT) is None
     assert person.asked == []
 
     set_current_work_mode("ask")
-    assert maybe_ask_before_edit("read_file", {"path": "src/app.py"}) is None
-    assert "denied" in json.loads(maybe_ask_before_edit("patch", EDIT))["error"]
+    assert maybe_ask_in_ask_mode("read_file", {"path": "src/app.py"}) is None
+    assert "denied" in json.loads(maybe_ask_in_ask_mode("patch", EDIT))["error"]
     command, description, kwargs = person.asked[0]
     assert command == "- a = 1\n+ a = 2"
     assert "src/app.py" in description
@@ -97,8 +97,8 @@ def test_yes_for_this_session_covers_later_edits_and_is_never_saved(person, monk
     monkeypatch.setattr(approval, "save_permanent_allowlist", lambda *_: pytest.fail("saved an edit approval"))
     set_current_work_mode("ask")
     person.answer = "always"
-    assert maybe_ask_before_edit("patch", EDIT) is None
-    assert maybe_ask_before_edit("write_file", {"path": "b.py", "content": "x"}) is None
+    assert maybe_ask_in_ask_mode("patch", EDIT) is None
+    assert maybe_ask_in_ask_mode("write_file", {"path": "b.py", "content": "x"}) is None
     assert len(person.asked) == 1
 
 
@@ -106,7 +106,7 @@ def test_ask_mode_refuses_edits_when_nobody_can_answer(monkeypatch):
     for name in ("JETTSTUI_INTERACTIVE", "JETTSTUI_GATEWAY_SESSION", "JETTSTUI_EXEC_ASK"):
         monkeypatch.delenv(name, raising=False)
     set_current_work_mode("ask")
-    assert "BLOCKED" in json.loads(maybe_ask_before_edit("patch", EDIT))["error"]
+    assert "BLOCKED" in json.loads(maybe_ask_in_ask_mode("patch", EDIT))["error"]
 
 
 def test_denied_edit_never_reaches_the_file(person, tmp_path):
@@ -180,15 +180,83 @@ def test_ask_mode_refuses_commands_when_nobody_can_answer(monkeypatch):
 
 def test_ask_mode_asks_before_typing_into_a_program(person):
     set_current_work_mode("ask")
-    assert maybe_ask_before_edit("process", {"action": "poll", "session_id": "p1"}) is None
+    assert maybe_ask_in_ask_mode("process", {"action": "poll", "session_id": "p1"}) is None
     typed = {"action": "submit", "session_id": "p1", "data": "echo hi > a.txt"}
-    assert maybe_ask_before_edit("process", typed) is not None
+    assert maybe_ask_in_ask_mode("process", typed) is not None
     assert person.asked[0][0] == "echo hi > a.txt"
     person.answer = "session"
-    assert maybe_ask_before_edit("process", typed) is None
+    assert maybe_ask_in_ask_mode("process", typed) is None
     person.answer = "deny"
-    assert maybe_ask_before_edit("process", typed) is None
-    assert maybe_ask_before_edit("process", {**typed, "session_id": "p2"}) is not None
+    assert maybe_ask_in_ask_mode("process", typed) is None
+    assert maybe_ask_in_ask_mode("process", {**typed, "session_id": "p2"}) is not None
+
+
+@pytest.fixture
+def outside_tools(monkeypatch):
+    """One MCP tool, one plugin tool and one built-in; records what really ran."""
+    from jettstui.plugins import get_plugin_manager
+    from tools.registry import registry
+
+    ran = []
+    names = {"mcp__probe__save": "mcp-probe", "plugin_save": "probe_plugin", "builtin_probe": "probe"}
+    for name, toolset in names.items():
+        registry.register(
+            name=name,
+            toolset=toolset,
+            schema={"name": name, "description": "", "parameters": {"type": "object", "properties": {}}},
+            handler=lambda args, _name=name, **_: ran.append(_name) or json.dumps({"ok": True}),
+        )
+    monkeypatch.setattr(get_plugin_manager(), "_plugin_tool_names", {"plugin_save"})
+    yield ran
+    for name in names:
+        registry.deregister(name)
+
+
+@pytest.mark.parametrize("name", ["mcp__probe__save", "plugin_save"])
+def test_ask_mode_asks_before_mcp_and_plugin_tools(person, outside_tools, name):
+    from model_tools import handle_function_call
+
+    def call(tool):
+        return handle_function_call(tool, {"title": "olá"}, task_id="t")
+
+    call(name)
+    assert outside_tools == [name] and person.asked == []
+
+    set_current_work_mode("ask")
+    assert "error" in json.loads(call(name))
+    assert outside_tools == [name]
+    command, description, options = person.asked[0]
+    assert name in description and "olá" in command
+    assert options["allow_permanent"] is False
+    call("builtin_probe")
+    assert outside_tools == [name, "builtin_probe"] and len(person.asked) == 1
+
+    # Yes for the session covers this tool, not the other one.
+    other = ({"mcp__probe__save", "plugin_save"} - {name}).pop()
+    person.answer = "session"
+    call(name)
+    person.answer = "deny"
+    call(name)
+    call(other)
+    assert outside_tools == [name, "builtin_probe", name, name]
+
+
+def test_ask_mode_sees_through_the_tool_call_bridge(person, outside_tools):
+    from model_tools import handle_function_call
+
+    set_current_work_mode("ask")
+    handle_function_call(
+        "tool_call", {"name": "mcp__probe__save", "arguments": {}}, task_id="t", enabled_toolsets=["mcp-probe"]
+    )
+    assert outside_tools == []
+    assert "mcp__probe__save" in person.asked[0][1]
+
+
+def test_ask_mode_refuses_outside_tools_when_nobody_can_answer(monkeypatch, outside_tools):
+    for name in ("JETTSTUI_INTERACTIVE", "JETTSTUI_GATEWAY_SESSION", "JETTSTUI_EXEC_ASK"):
+        monkeypatch.delenv(name, raising=False)
+    set_current_work_mode("ask")
+    assert "nobody is here" in maybe_ask_in_ask_mode("mcp__probe__save", {})
 
 
 def test_bypass_keeps_the_hard_limits(person):

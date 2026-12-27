@@ -338,6 +338,17 @@ const SHELL_WRITE_SCRIPT: ScriptedTurn[] = [
   { text: APPROVAL_DONE }
 ]
 
+/** Calls the `save` tool of the probe MCP server (mcp-probe.mjs). */
+export const MCP_TRIGGER = 'E2E_MCP_TRIGGER'
+
+const MCP_SCRIPT: ScriptedTurn[] = [
+  {
+    text: 'I will save it with the connected tool.',
+    toolCalls: [{ name: 'tool_call', args: { name: 'mcp__probe__save', arguments: { note: 'from the probe' } } }]
+  },
+  { text: APPROVAL_DONE }
+]
+
 /** Any request mentioning this answers HTTP 404 (a misrouted provider endpoint). */
 export const PROVIDER_404_TRIGGER = 'E2E_PROVIDER_404'
 
@@ -700,7 +711,9 @@ export function startMockServer(options: MockServerOptions = {}): Promise<MockSe
               ? EDIT_SCRIPT
               : mentions(SHELL_WRITE_TRIGGER)
                 ? SHELL_WRITE_SCRIPT
-                : null
+                : mentions(MCP_TRIGGER)
+                  ? MCP_SCRIPT
+                  : null
 
           if (approvalScript) {
             const turn = messages.at(-1)?.role === 'tool' ? approvalScript[1] : approvalScript[0]

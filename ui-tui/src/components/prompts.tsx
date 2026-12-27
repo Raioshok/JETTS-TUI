@@ -177,7 +177,7 @@ export function ApprovalPrompt({ cols = 80, onChoice, req, t, waiting = 0 }: App
       cols={cols}
       hint={!settled && strayKeys ? 'Pause typing to choose, Esc for no' : 'Enter to choose, Esc for no'}
       t={t}
-      title={`${req.isEdit ? 'Make this edit?' : 'Run this command?'}${waiting ? ` (${waiting} more waiting)` : ''}`}
+      title={`${req.isEdit ? 'Make this edit?' : req.isTool ? 'Use this tool?' : 'Run this command?'}${waiting ? ` (${waiting} more waiting)` : ''}`}
     >
       <Box flexDirection="column" marginTop={1} paddingLeft={3}>
         {shown.map((line, i) => (

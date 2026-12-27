@@ -99,6 +99,7 @@ export interface ApprovalReq {
   description: string
   /** The tool wants to change a file, not run a command. */
   isEdit?: boolean
+  isTool?: boolean
   /** Ties the answer to this command when several are waiting. */
   requestId?: string
   sessionId?: string

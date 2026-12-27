@@ -38,6 +38,7 @@ MODE_USAGE = "|".join(VALID_MODES)
 # The approval behaviour each picked mode forces for its chat.
 APPROVALS_BY_MODE = {ASK: "manual", ACCEPT_EDITS: "manual", AUTO: "smart", BYPASS: "off"}
 EDIT_APPROVAL_KEY = "file_edit"
+TOOL_APPROVAL_PREFIX = "outside_tool:"
 
 _mode: contextvars.ContextVar[str] = contextvars.ContextVar(
     "jettstui_work_mode", default=DEFAULT
@@ -162,14 +163,35 @@ def _edit_preview(tool_name: str, arguments: Dict[str, Any]) -> str:
     return "\n".join([f"- {line}" for line in removed] + [f"+ {line}" for line in added])
 
 
-def maybe_ask_before_edit(tool_name: str, arguments: Dict[str, Any]) -> Optional[str]:
-    """In Ask mode, get a yes before a file edit or typing into a running program.
+def _outside_tool(tool_name: str) -> Optional[str]:
+    """Name an MCP or plugin tool for the question, or None for a built-in one."""
+    from jettstui.plugins import get_plugin_manager
+    from tools.registry import registry
+
+    entry = registry.get_entry(tool_name)
+    if entry is None:
+        return None
+    if entry.toolset.startswith("mcp-"):
+        return f"Use {tool_name} from the connected server {entry.toolset.removeprefix('mcp-')}"
+    # The second check finds plugin code that registered without the plugin API.
+    if tool_name in get_plugin_manager()._plugin_tool_names or registry._plugin_owner_of(entry.handler):
+        return f"Use the plugin tool {tool_name}"
+    return None
+
+
+def maybe_ask_in_ask_mode(tool_name: str, arguments: Dict[str, Any]) -> Optional[str]:
+    """In Ask mode, get a yes before an edit, typing into a program, or an MCP or plugin tool.
 
     Shell commands and scripts are asked about by their own guards. Returns a
     JSON error on no.
     """
+    if get_current_work_mode() != ASK:
+        return None
     typing = tool_name == "process" and arguments.get("action") in ("write", "submit")
-    if get_current_work_mode() != ASK or not (typing or tool_name in ("write_file", "patch")):
+    editing = tool_name in ("write_file", "patch")
+    # A server's own "read-only" label is not trusted, so every outside tool asks.
+    outside = None if typing or editing else _outside_tool(tool_name)
+    if not (typing or editing or outside):
         return None
     from tools.approval import _run_approval_gate
 
@@ -180,6 +202,10 @@ def maybe_ask_before_edit(tool_name: str, arguments: Dict[str, Any]) -> Optional
         pattern_key = f"process_input:{arguments.get('session_id')}"
         preview = str(arguments.get("data") or "")
         description = "Type into a running program"
+    elif outside:
+        pattern_key = f"{TOOL_APPROVAL_PREFIX}{tool_name}"
+        preview = f"{tool_name}\n{json.dumps(arguments, indent=2, ensure_ascii=False, default=str)}"
+        description = outside
     elif tool_name == "write_file":
         description = f"Write the whole file {path}"
     elif arguments.get("mode", "replace") == "replace":
@@ -193,11 +219,11 @@ def maybe_ask_before_edit(tool_name: str, arguments: Dict[str, Any]) -> Optional
         description=description,
         display_target=preview or _edit_preview(tool_name, arguments),
         cron_deny_message=blocked,
-        autoapprove_log_prefix="file edit in Ask mode",
+        autoapprove_log_prefix="action in Ask mode",
         fail_closed_when_no_human=True,
         no_human_block_message=blocked,
         allow_permanent=False,
     )
     if result.get("approved"):
         return None
-    return json.dumps({"error": result.get("message") or "File edit denied."}, ensure_ascii=False)
+    return json.dumps({"error": result.get("message") or "Denied."}, ensure_ascii=False)

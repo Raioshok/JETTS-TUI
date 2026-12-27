@@ -9,6 +9,7 @@
  */
 
 import { existsSync, rmSync } from 'node:fs'
+import { resolve } from 'node:path'
 
 import { type MockBackendFixture, setupMockBackend, waitForAppReady } from './fixtures'
 import {
@@ -18,6 +19,7 @@ import {
   EDIT_CONTENT,
   EDIT_PATH,
   EDIT_TRIGGER,
+  MCP_TRIGGER,
   SHELL_WRITE_COMMAND,
   SHELL_WRITE_TRIGGER
 } from './mock-server'
@@ -26,7 +28,11 @@ import { expect, test } from './test'
 let fixture: MockBackendFixture | null = null
 
 test.beforeAll(async () => {
-  fixture = await setupMockBackend({ extraConfig: 'approvals:\n  mode: manual' })
+  const probe = JSON.stringify({
+    probe: { command: process.execPath, args: [resolve(import.meta.dirname, 'mcp-probe.mjs'), EDIT_PATH] }
+  })
+
+  fixture = await setupMockBackend({ extraConfig: `approvals:\n  mode: manual\nmcp_servers: ${probe}` })
   await waitForAppReady(fixture, 120_000)
 })
 
@@ -129,6 +135,34 @@ test('Ask mode asks before an ordinary shell command that writes a file', async 
     await expect(run).toBeVisible({ timeout: 30_000 })
     await expect(page.getByText(SHELL_WRITE_COMMAND).last()).toBeVisible()
     await page.screenshot({ path: test.info().outputPath('shell-write.png') })
+    expect(existsSync(EDIT_PATH)).toBe(false)
+
+    await run.click()
+    await expect.poll(() => existsSync(EDIT_PATH), { timeout: 30_000 }).toBe(true)
+  } finally {
+    rmSync(EDIT_PATH, { force: true })
+  }
+})
+
+test('Ask mode asks before a connected tool acts', async () => {
+  const page = fixture!.page
+  rmSync(EDIT_PATH, { force: true })
+
+  try {
+    await page.keyboard.press('Control+n')
+    await page.getByRole('button', { name: /^Mode: / }).last().click()
+    await page.getByRole('menuitemradio', { name: /^Ask/ }).click()
+
+    const composer = page.locator('[contenteditable="true"]:visible').last()
+    await composer.click()
+    await composer.type(MCP_TRIGGER, { delay: 5 })
+    await page.keyboard.press('Enter')
+
+    const run = page.getByRole('button', { name: /^Run / })
+    await expect(run).toBeVisible({ timeout: 30_000 })
+    await expect(page.getByText(/connected server probe/).last()).toBeVisible()
+    await expect(page.getByText(/"note": "from the probe"/).last()).toBeVisible()
+    await page.screenshot({ path: test.info().outputPath('connected-tool.png') })
     expect(existsSync(EDIT_PATH)).toBe(false)
 
     await run.click()
