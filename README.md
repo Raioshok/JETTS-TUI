@@ -363,7 +363,7 @@ Type these inside a conversation — in the TUI, the desktop app, or any messagi
 | `/footer [on\|off\|status]` | — | Everywhere | Toggle gateway runtime-metadata footer on final replies |
 | `/yolo` | — | Everywhere | Toggle YOLO mode (skip all dangerous command approvals) |
 | `/approvals [manual\|smart\|off]` | — | Everywhere | Show or set the persistent dangerous-command approval mode |
-| `/mode [default\|plan\|accept-edits]` | — | CLI/TUI | Switch session work mode: default, plan, or accept-edits |
+| `/mode [ask\|accept-edits\|plan\|auto\|bypass\|default]` | — | CLI/TUI/Desktop | Choose what this chat may do without asking |
 | `/reasoning [level\|show\|hide\|full\|clamp] [--global]` | — | Everywhere | Manage reasoning effort and display |
 | `/fast [normal\|fast\|status] [--global]` | — | Everywhere | Toggle fast mode — OpenAI Priority Processing / Anthropic Fast Mode (Normal/Fast) |
 | `/skin [name]` | — | CLI/TUI | Show or change the display skin/theme |

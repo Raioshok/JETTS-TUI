@@ -252,6 +252,26 @@ class TestStripBlockedTools(unittest.TestCase):
         self.assertTrue(names & {"terminal", "read_file", "web_search"})
         self.assertTrue(DELEGATE_BLOCKED_TOOLS.isdisjoint(names))
 
+    def test_child_works_under_the_parents_mode(self):
+        parent = _make_mock_parent()
+        parent._work_mode = "plan"
+
+        with patch("run_agent.AIAgent") as MockAgent:
+            MockAgent.return_value = MagicMock()
+            child = _build_child_agent(
+                task_index=0,
+                goal="Edit a file for me",
+                context=None,
+                toolsets=None,
+                model=None,
+                max_iterations=10,
+                parent_agent=parent,
+                task_count=1,
+                role="leaf",
+            )
+
+        self.assertEqual(child._work_mode, "plan")
+
     def test_orchestrator_composite_regains_only_delegate_task(self):
         import model_tools
 

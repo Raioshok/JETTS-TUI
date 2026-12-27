@@ -676,6 +676,7 @@ export type GatewayEvent =
         choices?: string[]
         command: string
         description: string
+        pattern_key?: string
         request_id?: string
         smart_denied?: boolean
       }

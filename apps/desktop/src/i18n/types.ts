@@ -5,6 +5,8 @@
 // partial locales should use `defineLocale()` so missing desktop-only strings
 // fall back to English while new keys remain type-checked.
 
+import type { WorkMode } from '@/store/work-mode'
+
 import type { WorkspacePageStrings } from './workspace-pages'
 
 export type Locale = 'en' | 'zh' | 'zh-hant' | 'ja' | 'ar' | 'pt'
@@ -2287,6 +2289,13 @@ export interface Translations extends WorkspacePageStrings {
       viewAllLogs: string
       messagingPlatforms: string
     }
+    workMode: {
+      title: string
+      ariaLabel: (mode: string) => string
+      failed: string
+      nextTurn: (mode: string) => string
+      modes: Record<WorkMode, { description: string; label: string }>
+    }
     approvalMode: {
       title: string
       ariaLabel: (mode: string) => string
@@ -2595,6 +2604,8 @@ export interface Translations extends WorkspacePageStrings {
       sendFailed: string
       run: string
       command: string
+      allowEdit: string
+      edit: string
       moreOptions: string
       allowSession: string
       alwaysAllowMenu: string

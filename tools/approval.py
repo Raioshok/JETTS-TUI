@@ -2643,6 +2643,40 @@ def _get_approval_mode() -> str:
     return _normalize_approval_mode(mode)
 
 
+def _picked_approval_mode() -> Optional[str]:
+    """The approval mode this chat's work mode forces, or None to follow the settings."""
+    from tools.work_mode import APPROVALS_BY_MODE, get_current_work_mode
+
+    return APPROVALS_BY_MODE.get(get_current_work_mode())
+
+
+def _is_yolo_active() -> bool:
+    """True when this chat skips prompts. A picked work mode wins over ``--yolo``."""
+    picked = _picked_approval_mode()
+    if picked is not None:
+        return picked == "off"
+    return _YOLO_MODE_FROZEN or is_current_session_yolo_enabled()
+
+
+def _effective_approval_mode() -> str:
+    """manual, smart or off for the current chat."""
+    if _is_yolo_active():
+        return "off"
+    return _picked_approval_mode() or _get_approval_mode()
+
+
+def resolve_work_mode(mode: str, session_key: str = "", approval_mode: str = "") -> str:
+    """Name the mode a chat is really in, turning ``default`` into what the settings amount to."""
+    from tools.work_mode import ACCEPT_EDITS, AUTO, BYPASS, DEFAULT, normalize_mode
+
+    mode = normalize_mode(mode) or DEFAULT
+    if mode != DEFAULT:
+        return mode
+    if _YOLO_MODE_FROZEN or is_session_yolo_enabled(session_key):
+        return BYPASS
+    return {"smart": AUTO, "off": BYPASS}.get(approval_mode or _get_approval_mode(), ACCEPT_EDITS)
+
+
 def is_approval_bypass_active() -> bool:
     """Return True when the user has opted out of JettsTUI approval prompts.
 
@@ -2654,14 +2688,12 @@ def is_approval_bypass_active() -> bool:
       - the session-scoped gateway ``/yolo`` toggle,
       - ``approvals.mode: off`` in config.
 
+    A work mode picked for the chat (``/mode``) wins over all three.
+
     This is the pure-bypass sub-expression only. Callers that also honor a
     hardline blocklist / permanent allowlist must check those separately.
     """
-    return (
-        _YOLO_MODE_FROZEN
-        or is_current_session_yolo_enabled()
-        or _get_approval_mode() == "off"
-    )
+    return _effective_approval_mode() == "off"
 
 
 def _get_approval_timeout() -> int:
@@ -2855,6 +2887,7 @@ def _run_approval_gate(
     autoapprove_log_prefix: str,
     fail_closed_when_no_human: bool = False,
     no_human_block_message: str = "",
+    allow_permanent: bool = True,
 ) -> dict:
     """Shared human-approval gate for a flagged action (command or tool).
 
@@ -2891,6 +2924,8 @@ def _run_approval_gate(
             plugin-flagged action never runs ungated without a human.
         no_human_block_message: Message returned when
             ``fail_closed_when_no_human`` blocks.
+        allow_permanent: When False, "always" is not offered and counts as
+            "session" if a client sends it anyway.
 
     Returns:
         ``{"approved": bool, "message": str|None, ...}`` — shape shared with
@@ -2899,7 +2934,7 @@ def _run_approval_gate(
     # --yolo bypasses all approval prompts (session- or process-scoped).
     # Hardline blocks are handled by the caller BEFORE this gate, so yolo
     # here only skips the recoverable approval layer.
-    if _YOLO_MODE_FROZEN or is_current_session_yolo_enabled():
+    if _is_yolo_active():
         return {"approved": True, "message": None}
 
     session_key = get_current_session_key()
@@ -2972,7 +3007,7 @@ def _run_approval_gate(
                 "pattern_key": pattern_key,
                 "pattern_keys": [pattern_key],
                 "description": redact_sensitive_text(description),
-                "allow_permanent": True,
+                "allow_permanent": allow_permanent,
                 "allow_session": True,
             }
             decision = _await_gateway_decision(
@@ -3012,7 +3047,7 @@ def _run_approval_gate(
                     "user_consent": False,
                 }
 
-            if choice == "session":
+            if choice == "session" or (choice == "always" and not allow_permanent):
                 approve_session(session_key, pattern_key)
             elif choice == "always":
                 approve_session(session_key, pattern_key)
@@ -3040,6 +3075,7 @@ def _run_approval_gate(
         }
 
     choice = prompt_dangerous_approval(display_target, description,
+                                       allow_permanent=allow_permanent,
                                        approval_callback=approval_callback)
 
     if choice == "deny":
@@ -3054,7 +3090,7 @@ def _run_approval_gate(
             "description": description,
         }
 
-    if choice == "session":
+    if choice == "session" or (choice == "always" and not allow_permanent):
         approve_session(session_key, pattern_key)
     elif choice == "always":
         approve_session(session_key, pattern_key)
@@ -3120,7 +3156,7 @@ def check_dangerous_command(command: str, env_type: str,
 
     # --yolo: bypass all approval prompts. Gateway /yolo is session-scoped;
     # CLI --yolo remains process-scoped via the env var for local use.
-    if _YOLO_MODE_FROZEN or is_current_session_yolo_enabled():
+    if _is_yolo_active():
         return {"approved": True, "message": None}
 
     if _command_matches_permanent_allowlist(command):
@@ -3433,8 +3469,8 @@ def check_all_command_guards(command: str, env_type: str,
 
     # --yolo or approvals.mode=off: bypass all approval prompts.
     # Gateway /yolo is session-scoped; CLI --yolo remains process-scoped.
-    approval_mode = _get_approval_mode()
-    if _YOLO_MODE_FROZEN or is_current_session_yolo_enabled() or approval_mode == "off":
+    approval_mode = _effective_approval_mode()
+    if approval_mode == "off":
         return {"approved": True, "message": None}
 
     if _command_matches_permanent_allowlist(command):
@@ -3891,8 +3927,8 @@ def check_execute_code_guard(code: str, env_type: str,
         return {"approved": True, "message": None}
 
     # --yolo or approvals.mode=off: bypass (session- or process-scoped).
-    approval_mode = _get_approval_mode()
-    if _YOLO_MODE_FROZEN or is_current_session_yolo_enabled() or approval_mode == "off":
+    approval_mode = _effective_approval_mode()
+    if approval_mode == "off":
         return {"approved": True, "message": None}
 
     is_gateway = _is_gateway_approval_context()
@@ -3923,7 +3959,22 @@ def check_execute_code_guard(code: str, env_type: str,
     #     (context now propagates into the RPC thread, #33057); a whole-script
     #     prompt would fire on every execute_code call.
     #   * Local non-interactive non-gateway: documented limitation above.
+    #     Ask mode does want that prompt: a script can edit any file.
     if not is_gateway and not is_ask:
+        from tools.work_mode import ASK, get_current_work_mode
+
+        if get_current_work_mode() == ASK:
+            blocked = "BLOCKED: Ask mode needs a yes before running a script, but nobody is here to answer."
+            return _run_approval_gate(
+                pattern_key=pattern_key,
+                description=description,
+                display_target=code,
+                cron_deny_message=blocked,
+                autoapprove_log_prefix="script in Ask mode",
+                fail_closed_when_no_human=True,
+                no_human_block_message=blocked,
+                allow_permanent=False,
+            )
         return {"approved": True, "message": None}
 
     session_key = get_current_session_key()

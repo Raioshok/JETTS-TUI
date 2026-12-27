@@ -9,6 +9,7 @@ import { toggleSmart3DModal } from '@/store/blender-models'
 
 import { requestComposerInsert } from './focus'
 import type { ConversationStatus } from './hooks/use-voice-conversation'
+import { ModePill } from './mode-pill'
 import { ModelPill } from './model-pill'
 import { useComposerScope } from './scope'
 import type { ChatBarState, VoiceStatus } from './types'
@@ -81,6 +82,7 @@ export function ComposerControls({
 
   return (
     <div className="ml-auto flex shrink-0 items-center gap-(--composer-control-gap)">
+      <ModePill compact={compactModelPill} disabled={disabled} />
       <ModelPill compact={compactModelPill} disabled={disabled} model={state.model} />
       <Tip label={c.generate3DTip}>
         <Button

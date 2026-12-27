@@ -268,7 +268,7 @@ const DESKTOP_COMMAND_SPECS: readonly DesktopCommandSpec[] = [
   },
   {
     name: '/mode',
-    description: 'Inspect or switch work mode [default|accept-edits|plan]',
+    description: 'Choose what this chat may do without asking [ask|accept-edits|plan|auto|bypass|default]',
     surface: exec(),
     argumentMode: 'options'
   },

@@ -66,6 +66,9 @@ describe('workModeNotice', () => {
     expect(workModeNotice('default')).toBe('mode → default')
     expect(workModeNotice('accept-edits')).toBe('mode → accept edits')
     expect(workModeNotice('plan')).toBe('mode → plan (read-only)')
+    expect(workModeNotice('ask')).toContain('mode → ask')
+    expect(workModeNotice('auto')).toContain('mode → auto')
+    expect(workModeNotice('bypass')).toContain('never asks')
   })
 
   it('warns when a busy turn keeps its current mode', () => {

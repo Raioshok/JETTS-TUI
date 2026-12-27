@@ -1,6 +1,7 @@
 import { Box, stringWidth, Text } from '@jetts-tui/ink'
 
 import type { BatteryInfo, Notice } from '../app/interfaces.js'
+import type { WorkMode } from '../app/workModes.js'
 import { DEV_CREDITS_MODE } from '../config/env.js'
 import { fmtK } from '../lib/text.js'
 import type { Theme } from '../theme.js'
@@ -95,8 +96,11 @@ export function StatusFooter(props: StatusFooterProps) {
         : { color: t.color.muted, text: waiting ? 'resumes when the agents finish' : '/ for commands' }
 
   const badges: FooterItem[] = [
-    ...(workMode === 'plan' ? [{ color: t.color.warn, text: 'plan mode' }] : []),
+    ...(workMode === 'ask' ? [{ color: t.color.muted, text: 'ask mode' }] : []),
     ...(workMode === 'accept-edits' ? [{ color: t.color.accent, text: 'accepting edits' }] : []),
+    ...(workMode === 'plan' ? [{ color: t.color.warn, text: 'plan mode' }] : []),
+    ...(workMode === 'auto' ? [{ color: t.color.accent, text: 'auto mode' }] : []),
+    ...(workMode === 'bypass' ? [{ color: t.color.error, text: 'never asks' }] : []),
     ...(focusView ? [{ color: t.color.warn, text: 'focus view' }] : []),
     ...(DEV_CREDITS_MODE ? [{ color: t.color.warn, text: 'dev credits' }] : [])
   ]
@@ -165,5 +169,5 @@ export interface StatusFooterProps {
   t: Theme
   usage: Usage
   voiceLabel?: string
-  workMode?: 'accept-edits' | 'default' | 'plan'
+  workMode?: WorkMode
 }

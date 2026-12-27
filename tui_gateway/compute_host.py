@@ -417,6 +417,14 @@ class ComputeHost:
             self.emit({"type": "turn.error", "sid": sid, "request_id": request_id, "reason": "exception", "message": str(exc)})
 
     def _ensure_server_session(self, server: Any, frame: dict[str, Any]) -> dict:
+        session = self._server_session(server, frame)
+        # The mode can change between turns, so every turn carries it.
+        session["work_mode"] = str(frame.get("work_mode") or "default")
+        if session.get("agent") is not None:
+            session["agent"]._work_mode = session["work_mode"]
+        return session
+
+    def _server_session(self, server: Any, frame: dict[str, Any]) -> dict:
         sid = str(frame.get("sid") or "")
         key = str(frame.get("session_key") or sid)
         session = server._sessions.get(sid)

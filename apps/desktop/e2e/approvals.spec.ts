@@ -8,8 +8,10 @@
  * Prerequisite: `npm run build` must have been run so dist/ exists.
  */
 
+import { existsSync, rmSync } from 'node:fs'
+
 import { type MockBackendFixture, setupMockBackend, waitForAppReady } from './fixtures'
-import { APPROVAL_COMMAND, APPROVAL_DONE, APPROVAL_TRIGGER } from './mock-server'
+import { APPROVAL_COMMAND, APPROVAL_DONE, APPROVAL_TRIGGER, EDIT_CONTENT, EDIT_PATH, EDIT_TRIGGER } from './mock-server'
 import { expect, test } from './test'
 
 let fixture: MockBackendFixture | null = null
@@ -55,4 +57,47 @@ test('denying a flagged command blocks it and tells the agent', async () => {
   await page.getByRole('button', { name: /^Reject / }).click()
 
   await expect(page.getByText(APPROVAL_DONE).last()).toBeVisible({ timeout: 30_000 })
+})
+
+test('Ask mode shows the edit first, and Accept edits stops asking', async () => {
+  const page = fixture!.page
+
+  const pick = async (from: RegExp, to: RegExp, chosen: RegExp) => {
+    await page.getByRole('button', { name: from }).last().click()
+    await page.screenshot({ path: test.info().outputPath(`mode-menu-${to.source.replace(/\W/g, '')}.png`) })
+    await page.getByRole('menuitemradio', { name: to }).click()
+    await expect(page.getByRole('button', { name: chosen }).last()).toBeVisible()
+  }
+
+  rmSync(EDIT_PATH, { force: true })
+
+  try {
+    await page.keyboard.press('Control+n')
+    await pick(/^Mode: Accept edits/, /^Ask/, /^Mode: Ask/)
+
+    const composer = page.locator('[contenteditable="true"]:visible').last()
+    await composer.click()
+    await composer.type(EDIT_TRIGGER, { delay: 5 })
+    await page.keyboard.press('Enter')
+
+    const allow = page.getByRole('button', { name: /^Allow / })
+    await expect(allow).toBeVisible({ timeout: 30_000 })
+    await expect(page.getByText(EDIT_CONTENT).last()).toBeVisible()
+    await expect(page.getByText(`Write the whole file ${EDIT_PATH}`)).toBeVisible()
+    await page.screenshot({ path: test.info().outputPath('edit-approval.png') })
+    expect(existsSync(EDIT_PATH)).toBe(false)
+
+    await page.getByRole('button', { name: /^Reject / }).click()
+    await expect(page.getByText(APPROVAL_DONE).last()).toBeVisible({ timeout: 30_000 })
+    expect(existsSync(EDIT_PATH)).toBe(false)
+
+    await pick(/^Mode: Ask/, /^Accept edits/, /^Mode: Accept edits/)
+    await composer.click()
+    await composer.type(`${EDIT_TRIGGER} again`, { delay: 5 })
+    await page.keyboard.press('Enter')
+    await expect.poll(() => existsSync(EDIT_PATH), { timeout: 30_000 }).toBe(true)
+    await expect(allow).toHaveCount(0)
+  } finally {
+    rmSync(EDIT_PATH, { force: true })
+  }
 })

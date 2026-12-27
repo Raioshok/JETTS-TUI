@@ -48,7 +48,7 @@ def _clear_approval_state(monkeypatch):
 
 
 def _make_stand_in(session_id: str = SESSION_KEY) -> SimpleNamespace:
-    """Minimal stand-in exposing only ``session_id``.
+    """Minimal stand-in exposing ``session_id`` and the mode switch.
 
     ``_toggle_yolo`` and ``_is_session_yolo_active`` are both pure methods
     that only read ``self.session_id`` — no other CLI state is touched.
@@ -57,7 +57,7 @@ def _make_stand_in(session_id: str = SESSION_KEY) -> SimpleNamespace:
     behaviour under test, and avoids the brittle prompt_toolkit / config
     stubbing required to instantiate ``JettsTUICLI`` from this test file.
     """
-    return SimpleNamespace(session_id=session_id)
+    return SimpleNamespace(session_id=session_id, _set_work_mode=lambda mode: None)
 
 
 class TestToggleYoloIsSessionScoped:

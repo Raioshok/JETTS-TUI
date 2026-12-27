@@ -949,6 +949,7 @@ describe('resumeSession failure recovery', () => {
             streamId: null,
             turnStartedAt: null,
             usage: null,
+            workMode: null,
             yolo: false
           }
         ]

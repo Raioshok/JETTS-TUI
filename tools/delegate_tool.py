@@ -1570,6 +1570,8 @@ def _build_child_agent(
         from agent.bots import apply_bot
 
         apply_bot(child, bot)
+    # A subagent works under its parent's mode, or Plan and Ask could be sidestepped.
+    child._work_mode = getattr(parent_agent, "_work_mode", "default")
     child._display_goal = display_goal
     child._print_fn = getattr(parent_agent, "_print_fn", None)
     # Now the child exists, its session id can ride on every relayed event

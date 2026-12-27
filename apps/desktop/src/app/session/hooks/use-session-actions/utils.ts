@@ -26,6 +26,7 @@ import {
 // it from here; the canonical definition lives in @/store/session.
 export { sessionMatchesStoredId }
 import { reportBackendContract, reportInstallMethodWarning } from '@/store/updates'
+import { asWorkMode } from '@/store/work-mode'
 import type { SessionCreateResponse, SessionInfo, SessionResumeResponse, SessionRuntimeInfo } from '@/types/jettstui'
 
 import type { ClientSessionState } from '../../../types'
@@ -654,7 +655,7 @@ export async function resolveSessionProfile(storedSessionId: null | string): Pro
 type SessionRuntimeStatePatch = Partial<
   Pick<
     ClientSessionState,
-    'botName' | 'branch' | 'cwd' | 'fast' | 'model' | 'personality' | 'provider' | 'reasoningEffort' | 'serviceTier' | 'yolo'
+    'botName' | 'branch' | 'cwd' | 'fast' | 'model' | 'personality' | 'provider' | 'reasoningEffort' | 'serviceTier' | 'workMode' | 'yolo'
   >
 >
 
@@ -704,6 +705,10 @@ export function runtimeInfoPatch(info: SessionRuntimeInfo | undefined): SessionR
 
   if (typeof info.yolo === 'boolean') {
     patch.yolo = info.yolo
+  }
+
+  if (info.work_mode !== undefined) {
+    patch.workMode = asWorkMode(info.work_mode)
   }
 
   return patch

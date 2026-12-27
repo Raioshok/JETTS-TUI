@@ -1,8 +1,12 @@
-"""Session-scoped work modes and the Plan-mode mutation guard.
+"""Session-scoped work modes: Ask, Accept edits, Plan, Auto and Bypass.
 
 The mode is carried in a ContextVar so parallel sessions do not leak policy
 into each other.  It is intentionally not a model tool and does not alter the
 system prompt; a short directive is appended to each new user turn instead.
+
+``default`` means "nothing picked for this chat": the saved ``approvals.mode``
+and ``/yolo`` decide. ``tools.approval.resolve_work_mode`` names the mode that
+amounts to. Hardline blocks and user deny rules apply in every mode.
 """
 
 from __future__ import annotations
@@ -14,10 +18,26 @@ from typing import Any, Dict, Optional
 
 
 DEFAULT = "default"
-PLAN = "plan"
+ASK = "ask"
 ACCEPT_EDITS = "accept-edits"
-VALID_MODES = (DEFAULT, PLAN, ACCEPT_EDITS)
-MODE_CYCLE = (DEFAULT, ACCEPT_EDITS, PLAN)
+PLAN = "plan"
+AUTO = "auto"
+BYPASS = "bypass"
+# Shift+Tab order. Bypass is left out so nobody lands on it by accident.
+MODE_CYCLE = (ASK, ACCEPT_EDITS, PLAN, AUTO)
+MODE_DETAILS = {
+    ASK: "asks before file edits, scripts and risky commands",
+    ACCEPT_EDITS: "edits files freely, asks before risky commands",
+    PLAN: "read-only except .jettstui/plans and spec folders",
+    AUTO: "edits files freely, a safety check reviews risky commands",
+    BYPASS: "never asks; only blocked commands and your deny rules stop it",
+    DEFAULT: "follows your saved approval setting",
+}
+VALID_MODES = tuple(MODE_DETAILS)
+MODE_USAGE = "|".join(VALID_MODES)
+# The approval behaviour each picked mode forces for its chat.
+APPROVALS_BY_MODE = {ASK: "manual", ACCEPT_EDITS: "manual", AUTO: "smart", BYPASS: "off"}
+EDIT_APPROVAL_KEY = "file_edit"
 
 _mode: contextvars.ContextVar[str] = contextvars.ContextVar(
     "jettstui_work_mode", default=DEFAULT
@@ -34,6 +54,11 @@ def normalize_mode(value: str) -> Optional[str]:
     aliases = {
         "normal": DEFAULT,
         "default": DEFAULT,
+        "ask": ASK,
+        "auto": AUTO,
+        "bypass": BYPASS,
+        "bypass-permissions": BYPASS,
+        "bypasspermissions": BYPASS,
         "plan": PLAN,
         "planning": PLAN,
         "accept": ACCEPT_EDITS,
@@ -53,8 +78,10 @@ def get_current_work_mode() -> str:
 
 
 def next_mode(value: str) -> str:
-    """Cycle like modern coding CLIs: normal → auto-edit → plan."""
-    current = normalize_mode(value) or DEFAULT
+    """Return the mode after *value*; anything outside the cycle goes to Ask."""
+    current = normalize_mode(value)
+    if current not in MODE_CYCLE:
+        return ASK
     return MODE_CYCLE[(MODE_CYCLE.index(current) + 1) % len(MODE_CYCLE)]
 
 
@@ -122,3 +149,44 @@ def maybe_block_tool(tool_name: str, arguments: Dict[str, Any]) -> Optional[str]
             "Switch with /mode accept-edits when the plan is approved."
         )
     }, ensure_ascii=False)
+
+
+def _edit_preview(tool_name: str, arguments: Dict[str, Any]) -> str:
+    """The change as the person should review it, built from the call itself."""
+    if tool_name == "write_file":
+        return str(arguments.get("content") or "")
+    if arguments.get("mode", "replace") != "replace":
+        return str(arguments.get("patch") or "")
+    removed = str(arguments.get("old_string") or "").splitlines()
+    added = str(arguments.get("new_string") or "").splitlines()
+    return "\n".join([f"- {line}" for line in removed] + [f"+ {line}" for line in added])
+
+
+def maybe_ask_before_edit(tool_name: str, arguments: Dict[str, Any]) -> Optional[str]:
+    """In Ask mode, get a yes before a file edit. Returns a JSON error on no."""
+    if get_current_work_mode() != ASK or tool_name not in ("write_file", "patch"):
+        return None
+    from tools.approval import _run_approval_gate
+
+    path = str(arguments.get("path") or "")
+    if tool_name == "write_file":
+        description = f"Write the whole file {path}"
+    elif arguments.get("mode", "replace") == "replace":
+        everywhere = " (every match)" if arguments.get("replace_all") else ""
+        description = f"Edit {path}{everywhere}"
+    else:
+        description = "Apply a patch"
+    blocked = "BLOCKED: Ask mode needs a yes before file edits, but nobody is here to answer."
+    result = _run_approval_gate(
+        pattern_key=EDIT_APPROVAL_KEY,
+        description=description,
+        display_target=_edit_preview(tool_name, arguments),
+        cron_deny_message=blocked,
+        autoapprove_log_prefix="file edit in Ask mode",
+        fail_closed_when_no_human=True,
+        no_human_block_message=blocked,
+        allow_permanent=False,
+    )
+    if result.get("approved"):
+        return None
+    return json.dumps({"error": result.get("message") or "File edit denied."}, ensure_ascii=False)

@@ -39,6 +39,7 @@ import {
 } from '@/store/session'
 import { $sessionStates } from '@/store/session-states'
 import { startActiveUpdate } from '@/store/updates'
+import { $draftWorkMode } from '@/store/work-mode'
 
 import type {
   BrowserManageResponse,
@@ -630,6 +631,7 @@ export function useSlashCommand(deps: SlashCommandDeps) {
 
           if (!sid) {
             setYoloActive(next)
+            $draftWorkMode.set(next ? 'bypass' : null)
             notify({ kind: 'success', message: next ? copy.yoloArmed : copy.yoloOff })
 
             return

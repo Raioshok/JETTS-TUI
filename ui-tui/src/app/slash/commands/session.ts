@@ -20,7 +20,7 @@ import { applyConfiguredTuiTheme } from '../../createGatewayEventHandler.js'
 import { DEFAULT_INDICATOR_STYLE, INDICATOR_STYLES, type IndicatorStyle } from '../../interfaces.js'
 import { patchOverlayState } from '../../overlayStore.js'
 import { patchUiState } from '../../uiStore.js'
-import { isWorkMode, workModeNotice } from '../../workModes.js'
+import { isWorkMode, WORK_MODE_USAGE, workModeNotice } from '../../workModes.js'
 import type { SlashCommand } from '../types.js'
 
 const TUI_SESSION_MODEL_RE = new RegExp(`(?:^|\\s)${TUI_SESSION_MODEL_FLAG}(?:\\s|$)`)
@@ -595,7 +595,7 @@ export const sessionCommands: SlashCommand[] = [
   },
 
   {
-    help: 'inspect or set work mode [default|accept-edits|plan]',
+    help: `choose what this chat may do without asking [${WORK_MODE_USAGE}]`,
     name: 'mode',
     run: (arg, ctx) => {
       const requested = arg.trim().toLowerCase()
@@ -605,7 +605,7 @@ export const sessionCommands: SlashCommand[] = [
       }
 
       if (!isWorkMode(requested)) {
-        return ctx.transcript.sys('usage: /mode [default|accept-edits|plan]')
+        return ctx.transcript.sys(`usage: /mode [${WORK_MODE_USAGE}]`)
       }
 
       ctx.gateway

@@ -87,6 +87,7 @@ describe('status footer', () => {
     expect(await draw(<StatusFooter {...props({ notice })} />)).toContain('credits are low')
     expect(await draw(<StatusFooter {...props({ busy: true, notice })} />)).not.toContain('credits are low')
     expect(await draw(<StatusFooter {...props({ workMode: 'plan' })} />)).toContain('plan mode')
+    expect(await draw(<StatusFooter {...props({ workMode: 'bypass' })} />)).toContain('never asks')
     expect(await draw(<StatusFooter {...props({ usage: agents })} />)).toContain('resumes when the agents finish')
   })
 })

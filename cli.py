@@ -5570,8 +5570,10 @@ class JettsTUICLI(CLIAgentSetupMixin, CLICommandsMixin):
 
     def _work_mode_status_label(self) -> str:
         return {
+            "ask": "? ASK",
             "plan": "◇ PLAN",
             "accept-edits": "✎ EDITS",
+            "auto": "» AUTO",
         }.get(getattr(self, "_work_mode", "default"), "")
 
     def _build_status_bar_text(self, width: Optional[int] = None) -> str:
@@ -10420,6 +10422,10 @@ class JettsTUICLI(CLIAgentSetupMixin, CLICommandsMixin):
             )
         except Exception:
             return False
+        # A picked mode wins over both switches; only Plan and "no pick" leave them in charge.
+        work_mode = getattr(self, "_work_mode", "default")
+        if work_mode not in ("default", "plan"):
+            return work_mode == "bypass"
         if _YOLO_MODE_FROZEN:
             return True
         # Use ``getattr`` so test fixtures that build a CLI via ``__new__``
@@ -10453,7 +10459,12 @@ class JettsTUICLI(CLIAgentSetupMixin, CLICommandsMixin):
         )
 
         session_key = self.session_id or "default"
-        if is_session_yolo_enabled(session_key):
+        work_mode = getattr(self, "_work_mode", "default")
+        yolo_on = work_mode == "bypass" or is_session_yolo_enabled(session_key)
+        # A picked mode would hide this switch. Plan stays: it blocks edits either way.
+        if work_mode != "plan" and (work_mode == "bypass" or not yolo_on):
+            self._set_work_mode("default")
+        if yolo_on:
             disable_session_yolo(session_key)
             _cprint(
                 f"  ⚠ YOLO mode {_Colors.BOLD}{_Colors.RED}OFF{_Colors.RESET}"
@@ -14646,11 +14657,9 @@ class JettsTUICLI(CLIAgentSetupMixin, CLICommandsMixin):
                 buf.complete_previous()
                 return
             mode = self._cycle_work_mode()
-            label = {
-                "default": "Default — normal tool behavior",
-                "accept-edits": "Accept Edits — workspace edits allowed",
-                "plan": "Plan — read-only except plans/specs",
-            }[mode]
+            from tools.work_mode import MODE_DETAILS
+
+            label = f"{mode}: {MODE_DETAILS[mode]}"
             suffix = " (takes effect next turn)" if self._agent_running else ""
             _cprint(f"  ⇧Tab  {label}{suffix}")
             event.app.invalidate()

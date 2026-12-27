@@ -75,6 +75,8 @@ export interface ApprovalRequest extends KeyedPrompt {
   choices?: string[]
   command: string
   description: string
+  /** The tool wants to change a file, not run a command. */
+  isEdit?: boolean
   /** Ties a desktop notification's buttons to this request, not to a later one. */
   notificationId?: string
   /** Raised while another waited, so the tool row on screen may not be its own. */

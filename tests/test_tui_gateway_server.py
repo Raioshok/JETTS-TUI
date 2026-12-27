@@ -4895,8 +4895,8 @@ def test_config_set_yolo_toggles_session_scope():
 
 
 def test_config_set_work_mode_cycles_session_and_live_agent(monkeypatch):
-    agent = types.SimpleNamespace(_work_mode="default")
-    session = _session(agent=agent, work_mode="default")
+    agent = types.SimpleNamespace(_work_mode="ask")
+    session = _session(agent=agent, work_mode="ask")
     server._sessions["sid"] = session
     emitted = []
     monkeypatch.setattr(
@@ -4906,7 +4906,7 @@ def test_config_set_work_mode_cycles_session_and_live_agent(monkeypatch):
     )
 
     try:
-        expected = ("accept-edits", "plan", "default")
+        expected = ("accept-edits", "plan", "auto", "ask")
         for index, mode in enumerate(expected, start=1):
             response = server.handle_request(
                 {
@@ -4927,6 +4927,40 @@ def test_config_set_work_mode_cycles_session_and_live_agent(monkeypatch):
             assert emitted[-1][2]["work_mode"] == mode
     finally:
         server._sessions.clear()
+
+
+def test_yolo_and_work_mode_never_disagree(monkeypatch):
+    from tools.approval import clear_session, is_session_yolo_enabled
+
+    agent = types.SimpleNamespace(_work_mode="default")
+    session = _session(agent=agent, work_mode="default")
+    server._sessions["sid"] = session
+    emitted = []
+    monkeypatch.setattr(server, "_emit", lambda event, sid, payload=None: emitted.append(payload))
+
+    def config_set(key, value=""):
+        response = server.handle_request(
+            {"id": "1", "method": "config.set", "params": {"session_id": "sid", "key": key, "value": value}}
+        )
+        return response["result"]["value"], emitted[-1]["work_mode"], emitted[-1]["yolo"]
+
+    try:
+        assert config_set("yolo", "1") == ("1", "bypass", True)
+        # A mode picked later wins, and the old switch does not come back.
+        assert config_set("work_mode", "ask") == ("ask", "ask", False)
+        assert not is_session_yolo_enabled(session["session_key"])
+        assert config_set("yolo", "1") == ("1", "bypass", True)
+        assert config_set("work_mode", "bypass") == ("bypass", "bypass", True)
+        assert config_set("yolo")[0] == "0"
+        assert agent._work_mode == "default"
+    finally:
+        clear_session(session["session_key"])
+        server._sessions.clear()
+
+
+def test_separate_turn_process_gets_the_mode():
+    session = _session(work_mode="plan", history_lock=threading.Lock())
+    assert server._compute_host_turn_frame("1", "sid", session, "hi")["work_mode"] == "plan"
 
 
 def test_config_set_work_mode_marks_mid_turn_switch_deferred(monkeypatch):

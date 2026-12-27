@@ -1,6 +1,7 @@
 import type * as React from 'react'
 
 import type { ChatMessage } from '@/lib/chat-messages'
+import type { WorkMode } from '@/store/work-mode'
 import type { SessionMessage, UsageStats } from '@/types/jettstui'
 
 export interface ContextSuggestion {
@@ -186,6 +187,8 @@ export interface ClientSessionState {
   serviceTier: string
   fast: boolean
   yolo: boolean
+  /** What this chat may do without asking; null until the backend says. */
+  workMode: null | WorkMode
   personality: string
   /** Name of the Jetts Bot this chat is with, '' for an ordinary chat. */
   botName: string

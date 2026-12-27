@@ -1115,6 +1115,7 @@ export function createGatewayEventHandler(ctx: GatewayEventHandlerContext): (ev:
           choices: ev.payload.choices,
           command: String(ev.payload.command ?? ''),
           description,
+          isEdit: ev.payload.pattern_key === 'file_edit',
           requestId: ev.payload.request_id,
           sessionId: ev.session_id ?? sid ?? undefined,
           smartDenied: ev.payload.smart_denied === true

@@ -2784,6 +2784,19 @@ export const en: Translations = {
       viewAllLogs: 'View all logs →',
       messagingPlatforms: 'Messaging platforms'
     },
+    workMode: {
+      title: 'What this chat may do',
+      ariaLabel: mode => `Mode: ${mode}`,
+      failed: 'Could not change the mode',
+      nextTurn: mode => `${mode} starts with the next message`,
+      modes: {
+        ask: { label: 'Ask', description: 'Asks before file edits, scripts and risky commands' },
+        'accept-edits': { label: 'Accept edits', description: 'Edits files freely, asks before risky commands' },
+        plan: { label: 'Plan', description: 'Reads and plans, changes nothing' },
+        auto: { label: 'Auto', description: 'Edits files freely, a safety check reviews risky commands' },
+        bypass: { label: 'Bypass', description: 'Never asks. Your deny rules still apply' }
+      }
+    },
     approvalMode: {
       title: 'Approval mode',
       ariaLabel: mode => `Approval mode: ${mode}`,
@@ -3100,6 +3113,8 @@ export const en: Translations = {
       sendFailed: 'Could not send approval response',
       run: 'Run',
       command: 'Command',
+      allowEdit: 'Allow',
+      edit: 'Change',
       moreOptions: 'More approval options',
       allowSession: 'Allow this session',
       alwaysAllowMenu: 'Always allow…',

@@ -103,27 +103,42 @@ Specs page. New specs are always created under `.kiro/specs/`.
 ## Work modes
 
 ```text
-/mode default
-/mode plan
+/mode ask
 /mode accept-edits
+/mode plan
+/mode auto
+/mode bypass
+/mode default
 ```
 
-Press `Shift+Tab` in either the classic CLI or Ink TUI to cycle:
+In the desktop app, pick the mode beside the message box. In the classic CLI
+or Ink TUI, press `Shift+Tab` to cycle:
 
 ```text
-Default → Accept Edits → Plan → Default
+Ask → Accept edits → Plan → Auto → Ask
 ```
+
+`bypass` is left out of the cycle so nobody lands on it by accident.
 
 When slash-command completion is open, `Shift+Tab` keeps its conventional
 reverse-completion behavior. A mode changed during a running turn applies to
 the next turn.
 
-- `default` uses normal tool behavior.
+- `ask` asks before each file edit, script and risky command. Shell commands
+  that are not flagged as risky still run, even when they write a file.
+- `accept-edits` edits files freely and asks before risky commands.
 - `plan` is enforced read-only. The agent can research and may write only below
   `.jettstui/plans/`, `.jettstui/specs/` and `.kiro/specs/`.
-- `accept-edits` authorizes workspace edits for the requested work without an
-  extra confirmation before every file. Dangerous terminal commands and
-  external actions retain their existing approval gates.
+- `auto` edits files freely and lets the smart approval check judge risky
+  commands.
+- `bypass` never asks. Hard-blocked commands and `approvals.deny` rules still
+  apply. `/yolo` switches the same thing on and off.
+- `default` follows the saved `approvals.mode`: `manual` works like
+  `accept-edits`, `smart` like `auto`, `off` like `bypass`.
+
+A picked mode wins over `approvals.mode`, `/yolo` and `--yolo` for that chat.
+Anything answered with "Always allow" stays allowed in every mode except
+`plan`. Subagents work under their parent's mode.
 
 Modes are session-scoped. Their instructions are attached to new user turns,
 not the system prompt, so switching modes preserves the conversation's cached

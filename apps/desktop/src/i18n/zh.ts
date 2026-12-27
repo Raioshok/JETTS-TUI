@@ -2931,6 +2931,19 @@ export const zh: Translations = {
       viewAllLogs: '查看全部日志 →',
       messagingPlatforms: '消息平台'
     },
+    workMode: {
+      title: '此对话可以做什么',
+      ariaLabel: mode => `模式：${mode}`,
+      failed: '无法更改模式',
+      nextTurn: mode => `${mode}将从下一条消息开始生效`,
+      modes: {
+        ask: { label: '询问', description: '编辑文件、运行脚本和危险命令前先询问' },
+        'accept-edits': { label: '接受编辑', description: '自由编辑文件，危险命令前先询问' },
+        plan: { label: '计划', description: '只读取和规划，不做更改' },
+        auto: { label: '自动', description: '自由编辑文件，危险命令由安全检查评估' },
+        bypass: { label: '绕过', description: '从不询问。你的拒绝规则仍然有效' }
+      }
+    },
     approvalMode: {
       title: '审批模式',
       ariaLabel: mode => `审批模式：${mode}`,
@@ -3241,6 +3254,8 @@ export const zh: Translations = {
       sendFailed: '无法发送审批响应',
       run: '运行',
       command: '命令',
+      allowEdit: '允许',
+      edit: '更改',
       moreOptions: '更多审批选项',
       allowSession: '允许本会话',
       alwaysAllowMenu: '始终允许…',

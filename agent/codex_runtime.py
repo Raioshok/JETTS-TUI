@@ -633,6 +633,34 @@ def run_codex_app_server_turn(
         _ServerRequestRouting,
     )
 
+    # Gateway / cron contexts have no UI to surface codex's approval
+    # requests through, so codex app-server exec / apply_patch requests
+    # fail closed (silently decline) by default. When the user has
+    # explicitly opted out of JettsTUI approvals — via `approvals.mode: off`
+    # in config, the /yolo session toggle, or --yolo / JETTSTUI_YOLO_MODE —
+    # honor that and let codex's own sandbox permission profile
+    # (~/.codex/config.toml) be the policy gate instead of double-gating
+    # with a missing JettsTUI UI. Defaults (manual/smart/unset) preserve the
+    # current fail-closed behavior — this is a no-op for those users.
+    auto_approve_requests = False
+    auto_approve_edits = False
+    try:
+        from tools.approval import is_approval_bypass_active
+        from tools.work_mode import ACCEPT_EDITS, AUTO, get_current_work_mode
+
+        auto_approve_requests = is_approval_bypass_active()
+        auto_approve_edits = auto_approve_requests or get_current_work_mode() in (ACCEPT_EDITS, AUTO)
+    except Exception:
+        logger.debug(
+            "codex app-server: approval-bypass lookup failed; "
+            "keeping fail-closed default",
+            exc_info=True,
+        )
+    routing = _ServerRequestRouting(
+        auto_approve_exec=auto_approve_requests,
+        auto_approve_apply_patch=auto_approve_edits,
+    )
+
     # Lazy session: one CodexAppServerSession per AIAgent instance.
     # Spawned on first turn, reused across turns, closed at AIAgent
     # shutdown (see _cleanup hook).
@@ -649,27 +677,6 @@ def run_codex_app_server_turn(
         except Exception:
             approval_callback = None
 
-        # Gateway / cron contexts have no UI to surface codex's approval
-        # requests through, so codex app-server exec / apply_patch requests
-        # fail closed (silently decline) by default. When the user has
-        # explicitly opted out of JettsTUI approvals — via `approvals.mode: off`
-        # in config, the /yolo session toggle, or --yolo / JETTSTUI_YOLO_MODE —
-        # honor that and let codex's own sandbox permission profile
-        # (~/.codex/config.toml) be the policy gate instead of double-gating
-        # with a missing JettsTUI UI. Defaults (manual/smart/unset) preserve the
-        # current fail-closed behavior — this is a no-op for those users.
-        auto_approve_requests = False
-        try:
-            from tools.approval import is_approval_bypass_active
-
-            auto_approve_requests = is_approval_bypass_active()
-        except Exception:
-            logger.debug(
-                "codex app-server: approval-bypass lookup failed; "
-                "keeping fail-closed default",
-                exc_info=True,
-            )
-
         # Bridge codex JSON-RPC notifications (item/started, item/completed,
         # item/agentMessage/delta, ...) into JettsTUI' gateway UI callbacks
         # (tool_progress_callback, _fire_stream_delta,
@@ -680,12 +687,12 @@ def run_codex_app_server_turn(
         agent._codex_session = CodexAppServerSession(
             cwd=cwd,
             approval_callback=approval_callback,
-            request_routing=_ServerRequestRouting(
-                auto_approve_exec=auto_approve_requests,
-                auto_approve_apply_patch=auto_approve_requests,
-            ),
+            request_routing=routing,
             on_event=make_codex_app_server_event_bridge(agent),
         )
+    else:
+        # The session outlives a mode switch, so its approvals follow the current mode.
+        agent._codex_session._routing = routing
 
     # NOTE: the user message is ALREADY appended to messages by the
     # standard run_conversation() flow (line ~11823) before the early

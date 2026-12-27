@@ -1,3 +1,5 @@
+import type { WorkMode } from './app/workModes.js'
+
 export interface ActiveTool {
   context?: string
   id: string
@@ -95,6 +97,8 @@ export interface ApprovalReq {
   choices?: string[]
   command: string
   description: string
+  /** The tool wants to change a file, not run a command. */
+  isEdit?: boolean
   /** Ties the answer to this command when several are waiting. */
   requestId?: string
   sessionId?: string
@@ -184,7 +188,7 @@ export interface SessionInfo {
   update_command?: string
   usage?: Usage
   version?: string
-  work_mode?: 'accept-edits' | 'default' | 'plan'
+  work_mode?: WorkMode
 }
 
 export interface Usage {

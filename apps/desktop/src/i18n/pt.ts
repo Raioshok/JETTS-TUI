@@ -2831,6 +2831,19 @@ export const pt = defineLocale({
       viewAllLogs: 'Ver todos os logs →',
       messagingPlatforms: 'Plataformas de mensagens'
     },
+    workMode: {
+      title: 'O que esta conversa pode fazer',
+      ariaLabel: mode => `Modo: ${mode}`,
+      failed: 'Não foi possível mudar o modo',
+      nextTurn: mode => `${mode} começa na próxima mensagem`,
+      modes: {
+        ask: { label: 'Perguntar', description: 'Pergunta antes de editar arquivos, rodar scripts e comandos arriscados' },
+        'accept-edits': { label: 'Aceitar edições', description: 'Edita arquivos livremente, pergunta antes de comandos arriscados' },
+        plan: { label: 'Planejar', description: 'Lê e planeja, não altera nada' },
+        auto: { label: 'Automático', description: 'Edita arquivos livremente, uma verificação avalia comandos arriscados' },
+        bypass: { label: 'Ignorar', description: 'Nunca pergunta. Suas regras de bloqueio continuam valendo' }
+      }
+    },
     approvalMode: {
       title: 'Modo de aprovação',
       ariaLabel: mode => `Modo de aprovação: ${mode}`,
@@ -3150,6 +3163,8 @@ export const pt = defineLocale({
       sendFailed: 'Não foi possível enviar a resposta de aprovação',
       run: 'Executar',
       command: 'Comando',
+      allowEdit: 'Permitir',
+      edit: 'Alteração',
       moreOptions: 'Mais opções de aprovação',
       allowSession: 'Permitir nesta sessão',
       alwaysAllowMenu: 'Sempre permitir…',

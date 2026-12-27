@@ -39,11 +39,11 @@ import type { ToolPart } from './fallback-model'
 // carries no structured args (only tool_id/name/context — see
 // tui_gateway/server.py::_on_tool_start), so we cannot join the approval to the
 // row by command string. But `approval.request` only ever fires from the
-// `terminal` / `execute_code` guards and the agent thread blocks on exactly one
+// guards of the tools below and the agent thread blocks on exactly one
 // approval at a time, so the single pending row of those tools IS the row that
 // raised it. The command/description text comes from `$approvalRequest` (the
 // event payload), which is the only place that data reliably exists.
-export const APPROVAL_TOOLS = new Set(['terminal', 'execute_code'])
+export const APPROVAL_TOOLS = new Set(['terminal', 'execute_code', 'write_file', 'patch'])
 
 // Canonical gateway choices (ui-tui/src/components/prompts.tsx).
 type ApprovalChoice = 'once' | 'session' | 'always' | 'deny'
@@ -117,8 +117,9 @@ const ApprovalBar: FC<{ request: ApprovalRequest; surface: 'floating' | 'inline'
   // a pending row can't be expanded (no result yet), so the full command was
   // previously only reachable via the "Always allow" modal. Let the user reveal
   // it inline instead — "expand, Run" (2 clicks) rather than the modal dance.
-  // Open from the start when the row above may belong to another command.
-  const [showCommand, setShowCommand] = useState(Boolean(request.queued))
+  // Open from the start when the row above may belong to another command, and
+  // for edits: the pending row shows neither the file nor the change.
+  const [showCommand, setShowCommand] = useState(Boolean(request.queued || request.isEdit))
   const busy = submitting !== null
   // false when the backend won't honor a permanent allow (tirith warning) → hide "Always allow".
   const allowPermanent = request.allowPermanent !== false
@@ -189,6 +190,9 @@ const ApprovalBar: FC<{ request: ApprovalRequest; surface: 'floating' | 'inline'
       className={cn(surface === 'inline' ? 'mt-1 ps-5' : 'mt-2')}
       data-slot={surface === 'inline' ? 'tool-approval-inline' : 'tool-approval-actions'}
     >
+      {request.isEdit && surface === 'inline' && (
+        <div className="mb-1.5 break-words text-xs text-foreground">{request.description}</div>
+      )}
       <div className="flex items-center gap-2.5">
         <div className="inline-flex h-6 items-stretch overflow-hidden rounded-md border border-primary/25 bg-primary/10 text-primary">
           <Button
@@ -198,7 +202,7 @@ const ApprovalBar: FC<{ request: ApprovalRequest; surface: 'floating' | 'inline'
             size="xs"
             variant="ghost"
           >
-            {submitting === 'once' ? <Loader2 className="size-3 animate-spin" /> : copy.run}
+            {submitting === 'once' ? <Loader2 className="size-3 animate-spin" /> : request.isEdit ? copy.allowEdit : copy.run}
             {submitting !== 'once' && <span className="text-[0.625rem] text-primary/60">{isMac ? '⌘⏎' : 'Ctrl⏎'}</span>}
           </Button>
           {hasMoreOptions && <span aria-hidden className="w-px self-stretch bg-primary/20" />}
@@ -258,7 +262,7 @@ const ApprovalBar: FC<{ request: ApprovalRequest; surface: 'floating' | 'inline'
             size="xs"
             variant="ghost"
           >
-            {copy.command}
+            {request.isEdit ? copy.edit : copy.command}
             <ChevronDown className={cn('size-3 transition-transform', showCommand && 'rotate-180')} />
           </Button>
         )}

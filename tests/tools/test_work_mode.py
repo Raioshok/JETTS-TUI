@@ -1,7 +1,11 @@
 import json
 
+import pytest
+
+from tools import approval
 from tools.work_mode import (
     decorate_user_message,
+    maybe_ask_before_edit,
     maybe_block_tool,
     next_mode,
     set_current_work_mode,
@@ -36,10 +40,127 @@ def test_plan_mode_allows_reads_and_planning_documents():
     assert "Plan mode blocked" in json.loads(kiro_traversal)["error"]
 
 
-def test_default_and_accept_edits_do_not_add_a_guard():
-    for mode in ("default", "accept-edits"):
+@pytest.fixture(autouse=True)
+def _fresh_mode():
+    set_current_work_mode("default")
+    yield
+    set_current_work_mode("default")
+
+
+@pytest.fixture
+def person(monkeypatch):
+    """A person at the CLI: records what they were asked and gives `answer`."""
+    from tools import terminal_tool
+
+    class Person:
+        answer = "deny"
+        asked = []
+
+        def __call__(self, command, description, **kwargs):
+            self.asked.append((command, description, kwargs))
+            return self.answer
+
+    someone = Person()
+    someone.asked = []
+    monkeypatch.setenv("JETTSTUI_INTERACTIVE", "1")
+    for name in ("JETTSTUI_GATEWAY_SESSION", "JETTSTUI_EXEC_ASK", "JETTSTUI_CRON_SESSION"):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setattr(terminal_tool, "_get_approval_callback", lambda: someone)
+    monkeypatch.setattr(approval, "_get_approval_mode", lambda: "smart")
+    monkeypatch.setattr(approval, "_permanent_approved", set())
+    token = approval.set_current_session_key("work-mode-test")
+    yield someone
+    approval.reset_current_session_key(token)
+    approval.clear_session("work-mode-test")
+
+
+EDIT = {"mode": "replace", "path": "src/app.py", "old_string": "a = 1", "new_string": "a = 2"}
+
+
+def test_only_ask_mode_asks_before_an_edit(person):
+    for mode in ("default", "accept-edits", "auto", "bypass"):
         set_current_work_mode(mode)
-        assert maybe_block_tool("write_file", {"path": "src/app.py"}) is None
+        assert maybe_block_tool("patch", EDIT) is None
+        assert maybe_ask_before_edit("patch", EDIT) is None
+    assert person.asked == []
+
+    set_current_work_mode("ask")
+    assert maybe_ask_before_edit("read_file", {"path": "src/app.py"}) is None
+    assert "denied" in json.loads(maybe_ask_before_edit("patch", EDIT))["error"]
+    command, description, kwargs = person.asked[0]
+    assert command == "- a = 1\n+ a = 2"
+    assert "src/app.py" in description
+    assert kwargs["allow_permanent"] is False
+
+
+def test_yes_for_this_session_covers_later_edits_and_is_never_saved(person, monkeypatch):
+    monkeypatch.setattr(approval, "save_permanent_allowlist", lambda *_: pytest.fail("saved an edit approval"))
+    set_current_work_mode("ask")
+    person.answer = "always"
+    assert maybe_ask_before_edit("patch", EDIT) is None
+    assert maybe_ask_before_edit("write_file", {"path": "b.py", "content": "x"}) is None
+    assert len(person.asked) == 1
+
+
+def test_ask_mode_refuses_edits_when_nobody_can_answer(monkeypatch):
+    for name in ("JETTSTUI_INTERACTIVE", "JETTSTUI_GATEWAY_SESSION", "JETTSTUI_EXEC_ASK"):
+        monkeypatch.delenv(name, raising=False)
+    set_current_work_mode("ask")
+    assert "BLOCKED" in json.loads(maybe_ask_before_edit("patch", EDIT))["error"]
+
+
+def test_denied_edit_never_reaches_the_file(person, tmp_path):
+    from model_tools import handle_function_call
+
+    target = tmp_path / "a.txt"
+    target.write_text("before", encoding="utf-8")
+    call = {"path": str(target), "content": "after"}
+    set_current_work_mode("ask")
+    assert "denied" in handle_function_call("write_file", call)
+    assert target.read_text(encoding="utf-8") == "before"
+    person.answer = "once"
+    handle_function_call("write_file", call)
+    assert target.read_text(encoding="utf-8").strip() == "after"
+
+
+def test_each_mode_decides_who_judges_a_risky_command(person, monkeypatch):
+    judged = []
+    monkeypatch.setattr(approval, "_smart_approve", lambda *a, **k: judged.append(a) or "approve")
+    risky = "rm -rf ./build"
+
+    for mode, asks, judges in (("ask", 1, 0), ("accept-edits", 1, 0), ("auto", 0, 1), ("bypass", 0, 0)):
+        person.asked.clear()
+        judged.clear()
+        set_current_work_mode(mode)
+        approved = approval.check_all_command_guards(risky, "local", approval_callback=person)["approved"]
+        assert (len(person.asked), len(judged)) == (asks, judges), mode
+        assert approved is (asks == 0), mode
+
+
+def test_ask_mode_asks_before_a_script(person):
+    set_current_work_mode("accept-edits")
+    assert approval.check_execute_code_guard("print(1)", "local")["approved"] is True
+    set_current_work_mode("ask")
+    assert approval.check_execute_code_guard("print(1)", "local")["approved"] is False
+    assert person.asked[0][0] == "print(1)"
+
+
+def test_bypass_keeps_the_hard_limits(person):
+    set_current_work_mode("bypass")
+    assert approval.check_all_command_guards("rm -rf /", "local")["approved"] is False
+
+
+def test_a_picked_mode_wins_over_yolo(person):
+    approval.enable_session_yolo("work-mode-test")
+    assert approval.is_approval_bypass_active() is True
+    set_current_work_mode("ask")
+    assert approval.is_approval_bypass_active() is False
+
+
+def test_default_is_named_after_the_saved_setting():
+    for setting, mode in (("manual", "accept-edits"), ("smart", "auto"), ("off", "bypass")):
+        assert approval.resolve_work_mode("default", "", setting) == mode
+        assert approval.resolve_work_mode("plan", "", setting) == "plan"
 
 
 def test_mode_directive_is_turn_suffix_content():
@@ -50,7 +171,10 @@ def test_mode_directive_is_turn_suffix_content():
 
 
 def test_mode_cycle_matches_shift_tab_order():
-    assert next_mode("default") == "accept-edits"
+    assert next_mode("ask") == "accept-edits"
     assert next_mode("accept-edits") == "plan"
-    assert next_mode("plan") == "default"
-    assert next_mode("unknown") == "accept-edits"
+    assert next_mode("plan") == "auto"
+    assert next_mode("auto") == "ask"
+    # Leaving Bypass always lands on the strictest mode.
+    assert next_mode("bypass") == "ask"
+    assert next_mode("unknown") == "ask"

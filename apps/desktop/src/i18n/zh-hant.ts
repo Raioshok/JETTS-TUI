@@ -2579,6 +2579,19 @@ export const zhHant = defineLocale({
       viewAllLogs: '查看全部記錄 →',
       messagingPlatforms: '訊息平台'
     },
+    workMode: {
+      title: '此對話可以做什麼',
+      ariaLabel: mode => `模式：${mode}`,
+      failed: '無法變更模式',
+      nextTurn: mode => `${mode}將從下一則訊息開始生效`,
+      modes: {
+        ask: { label: '詢問', description: '編輯檔案、執行指令碼和危險指令前先詢問' },
+        'accept-edits': { label: '接受編輯', description: '自由編輯檔案，危險指令前先詢問' },
+        plan: { label: '計畫', description: '只讀取和規劃，不做變更' },
+        auto: { label: '自動', description: '自由編輯檔案，危險指令由安全檢查評估' },
+        bypass: { label: '略過', description: '從不詢問。你的拒絕規則仍然有效' }
+      }
+    },
     approvalMode: {
       title: '核准模式',
       ariaLabel: mode => `核准模式：${mode}`,
@@ -2871,6 +2884,8 @@ export const zhHant = defineLocale({
       sendFailed: '無法傳送核准回應',
       run: '執行',
       command: '指令',
+      allowEdit: '允許',
+      edit: '變更',
       moreOptions: '更多核准選項',
       allowSession: '允許本工作階段',
       alwaysAllowMenu: '一律允許…',

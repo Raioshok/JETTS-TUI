@@ -2679,6 +2679,19 @@ export const ja = defineLocale({
       viewAllLogs: 'すべてのログを見る →',
       messagingPlatforms: 'メッセージングプラットフォーム'
     },
+    workMode: {
+      title: 'このチャットに許可する操作',
+      ariaLabel: mode => `モード: ${mode}`,
+      failed: 'モードを変更できませんでした',
+      nextTurn: mode => `${mode}は次のメッセージから有効になります`,
+      modes: {
+        ask: { label: '確認', description: 'ファイル編集、スクリプト、危険なコマンドの前に確認します' },
+        'accept-edits': { label: '編集を許可', description: 'ファイルは自由に編集し、危険なコマンドの前に確認します' },
+        plan: { label: 'プラン', description: '読み取りと計画のみ。変更はしません' },
+        auto: { label: '自動', description: 'ファイルは自由に編集し、危険なコマンドは安全チェックが判定します' },
+        bypass: { label: '確認なし', description: '一切確認しません。拒否ルールは引き続き有効です' }
+      }
+    },
     approvalMode: {
       title: '承認モード',
       ariaLabel: mode => `承認モード: ${mode}`,
@@ -2976,6 +2989,8 @@ export const ja = defineLocale({
       sendFailed: '承認応答を送信できませんでした',
       run: '実行',
       command: 'コマンド',
+      allowEdit: '許可',
+      edit: '変更内容',
       moreOptions: 'その他の承認オプション',
       allowSession: 'このセッションで許可',
       alwaysAllowMenu: '常に許可…',

@@ -2818,38 +2818,50 @@ class CLICommandsMixin:
         if agent is not None:
             agent._work_mode = mode
 
+    def _resolved_work_mode(self) -> str:
+        from tools.approval import resolve_work_mode
+
+        return resolve_work_mode(
+            getattr(self, "_work_mode", "default"), getattr(self, "session_id", None) or "default"
+        )
+
+    def _pick_work_mode(self, mode: str) -> None:
+        """The person's own choice. The newest one wins, so an older /yolo is dropped."""
+        from tools.approval import disable_session_yolo
+
+        disable_session_yolo(getattr(self, "session_id", None) or "default")
+        self._set_work_mode(mode)
+
     def _cycle_work_mode(self) -> str:
         from tools.work_mode import next_mode
 
-        mode = next_mode(getattr(self, "_work_mode", "default"))
-        self._set_work_mode(mode)
+        mode = next_mode(self._resolved_work_mode())
+        self._pick_work_mode(mode)
         return mode
 
     def _handle_mode_command(self, cmd_original: str) -> None:
         from cli import _cprint
-        from tools.work_mode import VALID_MODES, normalize_mode
+        from tools.work_mode import MODE_DETAILS, MODE_USAGE, normalize_mode
 
         parts = (cmd_original or "").strip().split(None, 1)
         if len(parts) == 1:
-            current = getattr(self, "_work_mode", "default")
-            _cprint(f"  Work mode: {current} (session only).")
-            _cprint("  Modes: default · plan · accept-edits")
+            _cprint(f"  Work mode: {self._resolved_work_mode()} (this chat only)")
+            for mode, detail in MODE_DETAILS.items():
+                _cprint(f"    {mode}: {detail}")
             return
         requested = normalize_mode(parts[1])
-        if requested not in VALID_MODES:
-            _cprint("  Usage: /mode [default|plan|accept-edits]")
+        if requested is None:
+            _cprint(f"  Usage: /mode [{MODE_USAGE}]")
             return
-        self._set_work_mode(requested)
-        detail = {
-            "default": "normal tool behavior",
-            "plan": "read-only except .jettstui/plans and spec folders",
-            "accept-edits": "workspace edits accepted; dangerous-command approvals remain",
-        }[requested]
-        _cprint(f"  Work mode: {requested} — {detail}.")
+        self._pick_work_mode(requested)
+        mode = self._resolved_work_mode()
+        _cprint(f"  Work mode: {mode} ({MODE_DETAILS[mode]})")
 
     def _format_permissions_text(self) -> str:
         """Return a compact authority/status summary for /permissions."""
-        work_mode = getattr(self, "_work_mode", "default")
+        from tools.work_mode import MODE_DETAILS, MODE_USAGE
+
+        work_mode = self._resolved_work_mode()
         approval_mode = "manual"
         try:
             from tools.approval import _get_approval_mode
@@ -2861,27 +2873,23 @@ class CLICommandsMixin:
                 approval_mode = str((cfg.get("approvals") or {}).get("mode") or approval_mode)
             except Exception:
                 pass
-        yolo = bool(getattr(self, "yolo_mode", False) or getattr(self, "_yolo_mode", False))
         cwd = os.getenv("TERMINAL_CWD", os.getcwd())
         enabled = sorted(getattr(self, "enabled_toolsets", None) or [])
         disabled = sorted(getattr(self, "disabled_toolsets", None) or [])
         lines = [
             "Permissions / authority",
-            f"  Work mode:       {work_mode}",
-            f"  Approvals:       {approval_mode}",
-            f"  YOLO:            {'on' if yolo else 'off'}",
+            f"  Work mode:       {work_mode} ({MODE_DETAILS[work_mode]})",
+            f"  Saved approvals: {approval_mode}",
             f"  Workspace:       {cwd}",
             f"  Enabled tools:   {', '.join(enabled) if enabled else 'default'}",
             f"  Disabled tools:  {', '.join(disabled) if disabled else 'none'}",
             "",
             "Controls:",
-            "  /mode default|plan|accept-edits",
+            f"  /mode {MODE_USAGE}",
             "  /approvals manual|smart|off",
             "  /yolo",
             "  /tools list|enable|disable <name>",
         ]
-        if work_mode == "plan":
-            lines.insert(2, "  Plan boundary:   read-only except .jettstui/plans and spec folders")
         return "\n".join(lines)
 
     def _handle_permissions_command(self, _cmd_original: str = "") -> None:

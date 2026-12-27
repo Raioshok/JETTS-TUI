@@ -2729,6 +2729,8 @@ export const ar = defineLocale({
       sendFailed: 'فشل الإرسال',
       run: 'تشغيل',
       command: 'الأمر',
+      allowEdit: 'سماح',
+      edit: 'التغيير',
       moreOptions: 'خيارات إضافية',
       allowSession: 'السماح لهذه الجلسة',
       alwaysAllowMenu: 'السماح دائما',

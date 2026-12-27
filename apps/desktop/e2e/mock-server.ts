@@ -316,6 +316,16 @@ const APPROVAL_SCRIPT: ScriptedTurn[] = [
   { text: APPROVAL_DONE }
 ]
 
+/** Asks to write a file, for the chat modes that ask before edits. */
+export const EDIT_TRIGGER = 'E2E_EDIT_TRIGGER'
+export const EDIT_PATH = nodePath.join(os.tmpdir(), 'jettstui-e2e-edit-probe.txt')
+export const EDIT_CONTENT = 'written by the edit probe'
+
+const EDIT_SCRIPT: ScriptedTurn[] = [
+  { text: 'I will write the file.', toolCalls: [{ name: 'write_file', args: { path: EDIT_PATH, content: EDIT_CONTENT } }] },
+  { text: APPROVAL_DONE }
+]
+
 /** Any request mentioning this answers HTTP 404 (a misrouted provider endpoint). */
 export const PROVIDER_404_TRIGGER = 'E2E_PROVIDER_404'
 
@@ -669,8 +679,13 @@ export function startMockServer(options: MockServerOptions = {}): Promise<MockSe
           }
 
           // Stateless: the tool call first, the wrap-up once its result is in.
-          if (messages.some(m => typeof m?.content === 'string' && m.content.includes(APPROVAL_TRIGGER))) {
-            const turn = messages.at(-1)?.role === 'tool' ? APPROVAL_SCRIPT[1] : APPROVAL_SCRIPT[0]
+          const mentions = (trigger: string) =>
+            messages.some(m => typeof m?.content === 'string' && m.content.includes(trigger))
+
+          const approvalScript = mentions(APPROVAL_TRIGGER) ? APPROVAL_SCRIPT : mentions(EDIT_TRIGGER) ? EDIT_SCRIPT : null
+
+          if (approvalScript) {
+            const turn = messages.at(-1)?.role === 'tool' ? approvalScript[1] : approvalScript[0]
 
             if (stream) {
               streamScriptedTurn(res, model, turn)

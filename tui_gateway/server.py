@@ -1404,6 +1404,15 @@ def _get_compute_host_supervisor(cfg: dict | None = None):
         return _compute_host_supervisor
 
 
+def _turn_work_mode(session: dict) -> str:
+    """The mode to hand a separate turn process, which cannot see this one's /yolo flag."""
+    from tools.approval import resolve_work_mode
+
+    picked = session.get("work_mode") or "default"
+    resolved = resolve_work_mode(picked, session.get("session_key") or "")
+    return resolved if resolved == "bypass" else picked
+
+
 def _compute_host_turn_frame(rid: str, sid: str, session: dict, text: Any) -> dict:
     with session["history_lock"]:
         history = list(session.get("history", []))
@@ -1423,6 +1432,7 @@ def _compute_host_turn_frame(rid: str, sid: str, session: dict, text: Any) -> di
         "model_override": session.get("model_override"),
         "reasoning_config_override": session.get("create_reasoning_override"),
         "service_tier_override": session.get("create_service_tier_override"),
+        "work_mode": _turn_work_mode(session),
         "source": _session_source(session),
         "attached_images": attached_images,
     }
@@ -4533,14 +4543,19 @@ def _session_info(agent, session: dict | None = None) -> dict:
     # silently auto-approves every dangerous command).
     yolo = False
     approval_mode = "manual"
+    picked_mode = (session or {}).get("work_mode") or getattr(agent, "_work_mode", "default")
+    work_mode = picked_mode
     try:
-        from tools.approval import _YOLO_MODE_FROZEN, is_session_yolo_enabled
+        from tools.approval import _YOLO_MODE_FROZEN, is_session_yolo_enabled, resolve_work_mode
 
         session_yolo = (
             bool(is_session_yolo_enabled(session_key)) if session_key else False
         )
         approval_mode = _load_approval_mode()
-        yolo = bool(_YOLO_MODE_FROZEN) or session_yolo or approval_mode == "off"
+        work_mode = resolve_work_mode(picked_mode, session_key or "", approval_mode)
+        yolo = work_mode == "bypass" or (
+            work_mode == "plan" and (bool(_YOLO_MODE_FROZEN) or session_yolo or approval_mode == "off")
+        )
     except Exception:
         yolo = False
     info: dict = {
@@ -4549,9 +4564,7 @@ def _session_info(agent, session: dict | None = None) -> dict:
         "reasoning_effort": reasoning_effort,
         "service_tier": service_tier,
         "fast": service_tier == "priority",
-        "work_mode": (session or {}).get(
-            "work_mode", getattr(agent, "_work_mode", "default")
-        ),
+        "work_mode": work_mode,
         "resident_workspace": _load_resident_workspace(),
         "yolo": yolo,
         "approval_mode": approval_mode,
@@ -5677,6 +5690,7 @@ def _reset_session_agent(sid: str, session: dict) -> dict:
         )
     finally:
         _clear_session_context(tokens)
+    new_agent._work_mode = session.get("work_mode", "default")
     session["agent"] = new_agent
     session["config_model_seen"] = _config_model_target()
     session["attached_images"] = []
@@ -13511,20 +13525,24 @@ def _(rid, params: dict) -> dict:
         if session is None:
             return _err(rid, 4002, "work mode needs an active session")
 
-        from tools.work_mode import next_mode, normalize_mode
+        from tools.approval import disable_session_yolo, resolve_work_mode
+        from tools.work_mode import MODE_USAGE, next_mode, normalize_mode
 
+        session_key = session.get("session_key") or ""
         raw = str(value or "").strip().lower()
         if raw in {"", "cycle", "next"}:
-            mode = next_mode(session.get("work_mode", "default"))
+            mode = next_mode(resolve_work_mode(session.get("work_mode", "default"), session_key))
         else:
             mode = normalize_mode(raw)
             if mode is None:
                 return _err(
                     rid,
                     4002,
-                    f"unknown work mode: {value}; pick default|accept-edits|plan",
+                    f"unknown work mode: {value}; pick {MODE_USAGE}",
                 )
 
+        # The newest choice wins: an older /yolo must not come back later.
+        disable_session_yolo(session_key)
         session["work_mode"] = mode
         agent = session.get("agent")
         if agent is not None:
@@ -13538,7 +13556,7 @@ def _(rid, params: dict) -> dict:
             rid,
             {
                 "key": "work_mode",
-                "value": mode,
+                "value": resolve_work_mode(mode, session_key),
                 "deferred": bool(session.get("running")),
             },
         )
@@ -13592,7 +13610,8 @@ def _(rid, params: dict) -> dict:
                 return _ok(rid, {"key": key, "value": nv, "scope": "global"})
 
             if session:
-                current = is_session_yolo_enabled(session["session_key"])
+                picked = session.get("work_mode", "default")
+                current = picked == "bypass" or is_session_yolo_enabled(session["session_key"])
                 enable = _resolve_toggle(current)
                 if enable:
                     enable_session_yolo(session["session_key"])
@@ -13600,8 +13619,13 @@ def _(rid, params: dict) -> dict:
                 else:
                     disable_session_yolo(session["session_key"])
                     nv = "0"
+                # A picked mode would hide this switch, so hand control back to it.
+                # Plan stays: it blocks edits whatever the approvals say.
+                if picked != "plan" and (enable or picked == "bypass"):
+                    session["work_mode"] = "default"
                 agent = session.get("agent")
                 if agent is not None:
+                    agent._work_mode = session.get("work_mode", "default")
                     _emit(
                         "session.info",
                         params.get("session_id", ""),
@@ -17872,6 +17896,10 @@ def _format_live_permissions_output(session: dict) -> str:
         or getattr(agent, "_work_mode", None)
         or "default"
     )
+    from tools.approval import resolve_work_mode
+    from tools.work_mode import MODE_DETAILS, MODE_USAGE
+
+    work_mode = resolve_work_mode(work_mode, session.get("session_key") or "", approvals)
     disabled = session.get("disabled_toolsets")
     if not disabled and agent is not None:
         disabled = getattr(agent, "disabled_toolsets", None)
@@ -17880,20 +17908,17 @@ def _format_live_permissions_output(session: dict) -> str:
         enabled = getattr(agent, "enabled_toolsets", None)
     lines = [
         "Permissions / authority",
-        f"  Work mode:       {work_mode}",
+        f"  Work mode:       {work_mode} ({MODE_DETAILS[work_mode]})",
     ]
-    if work_mode == "plan":
-        lines.append("  Plan boundary:   read-only except .jettstui/plans and .jettstui/specs")
     lines.extend(
         [
-            f"  Approvals:       {approvals}",
-            f"  YOLO:            {'on' if bool(session.get('yolo') or getattr(agent, 'yolo_mode', False)) else 'off'}",
+            f"  Saved approvals: {approvals}",
             f"  Workspace:       {session.get('cwd') or os.getcwd()}",
             f"  Enabled tools:   {', '.join(sorted(enabled)) if enabled else 'default'}",
             f"  Disabled tools:  {', '.join(sorted(disabled)) if disabled else 'none'}",
             "",
             "Controls:",
-            "  /mode default|plan|accept-edits",
+            f"  /mode {MODE_USAGE}",
             "  /approvals manual|smart|off",
             "  /yolo",
             "  /tools list|enable|disable <name>",
@@ -17971,21 +17996,23 @@ def _live_slash_command_output(sid: str, session: Optional[dict], name: str, arg
             return str(response["error"].get("message") or "status unavailable")
         return str(response.get("result", {}).get("output") or "")
     if name == "mode":
+        from tools.approval import resolve_work_mode
+        from tools.work_mode import MODE_DETAILS
+
         requested = arg.strip()
         if not requested:
-            current = (session or {}).get("work_mode") or "default"
-            return f"Work mode: {current} (session only).\nModes: default · plan · accept-edits"
+            current = resolve_work_mode(
+                (session or {}).get("work_mode") or "default", (session or {}).get("session_key") or ""
+            )
+            modes = "\n".join(f"  {mode}: {detail}" for mode, detail in MODE_DETAILS.items())
+            return f"Work mode: {current} (this chat only)\n{modes}"
         response = _methods["config.set"]("mode", {"session_id": sid, "key": "work_mode", "value": requested})
         if response.get("error"):
             return str(response["error"].get("message") or "mode unavailable")
         payload = response.get("result") or {}
         mode = payload.get("value") or requested
         deferred = " (applies next turn)" if payload.get("deferred") else ""
-        detail = {
-            "default": "normal tool behavior",
-            "plan": "read-only except .jettstui/plans and .jettstui/specs",
-            "accept-edits": "workspace edits accepted; dangerous-command approvals remain",
-        }.get(str(mode), "")
+        detail = MODE_DETAILS.get(str(mode), "")
         suffix = f" — {detail}" if detail else ""
         return f"Work mode: {mode}{deferred}{suffix}."
     if name == "agents":

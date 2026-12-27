@@ -69,6 +69,7 @@ import {
 } from '@/store/session-states'
 import { broadcastSessionsChanged } from '@/store/session-sync'
 import { isWatchWindow } from '@/store/windows'
+import { $draftWorkMode, setSessionWorkMode } from '@/store/work-mode'
 import type { SessionCreateResponse, SessionMessage, SessionResumeResponse, UsageStats } from '@/types/jettstui'
 
 import { NEW_CHAT_ROUTE, sessionRoute, SETTINGS_ROUTE } from '../../../routes'
@@ -335,6 +336,7 @@ export function useSessionActions({
       // is cleared.
       setCurrentServiceTier('')
       setYoloActive(false)
+      $draftWorkMode.set(null)
       $currentBotName.set('')
 
       // Route-driven transitions (`startFreshSessionDraft(true)` from useRouteResume)
@@ -410,6 +412,19 @@ export function useSessionActions({
           return null
         }
 
+        const draftWorkMode = $draftWorkMode.get()
+
+        if (draftWorkMode) {
+          try {
+            await setSessionWorkMode(requestGateway, created.session_id, draftWorkMode)
+          } catch (error) {
+            // Never send the first message under a looser mode than the one picked.
+            await requestGateway('session.close', { session_id: created.session_id }).catch(() => undefined)
+
+            throw error
+          }
+        }
+
         resetViewSync()
         activeSessionIdRef.current = created.session_id
         selectedStoredSessionIdRef.current = stored
@@ -439,8 +454,14 @@ export function useSessionActions({
         const runtimeInfo = applyRuntimeInfo(created.info)
 
         if (runtimeInfo) {
-          updateSessionState(created.session_id, state => ({ ...state, ...runtimeInfo }), stored)
+          updateSessionState(
+            created.session_id,
+            state => ({ ...state, ...runtimeInfo, workMode: draftWorkMode ?? runtimeInfo.workMode ?? null }),
+            stored
+          )
         }
+
+        $draftWorkMode.set(null)
 
         // User may have armed YOLO on the new-chat draft before the runtime
         // session existed — apply it to the freshly created session.

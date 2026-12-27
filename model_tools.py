@@ -1302,6 +1302,13 @@ def handle_function_call(
             if function_name in {"write_file", "patch"}:
                 return json.dumps({"error": "Edit approval denied: approval guard failed"}, ensure_ascii=False)
 
+        # Ask mode: the person says yes to each edit. A failure here must not let the edit through.
+        from tools.work_mode import maybe_ask_before_edit
+
+        ask_block_message = maybe_ask_before_edit(function_name, function_args)
+        if ask_block_message is not None:
+            return ask_block_message
+
         # Notify the read-loop tracker when a non-read/search tool runs,
         # so the *consecutive* counter resets (reads after other work are fine).
         if function_name not in _READ_SEARCH_TOOLS:

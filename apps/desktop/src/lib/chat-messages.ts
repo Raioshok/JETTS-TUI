@@ -56,6 +56,9 @@ export type GatewayEventPayload = {
   fast?: boolean
   approval_mode?: string
   yolo?: boolean
+  work_mode?: string
+  // approval.request
+  pattern_key?: string
   running?: boolean
   cwd?: string
   branch?: string

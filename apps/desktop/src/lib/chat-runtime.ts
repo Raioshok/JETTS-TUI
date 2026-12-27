@@ -47,6 +47,7 @@ export function createClientSessionState(
     serviceTier: '',
     fast: false,
     yolo: false,
+    workMode: null,
     personality: '',
     botName: '',
     busy: false,
