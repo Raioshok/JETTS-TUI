@@ -8,9 +8,11 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.nio.file.attribute.FileTime;
 import java.nio.file.attribute.PosixFilePermission;
 import java.util.EnumSet;
 import java.util.Set;
+import java.util.concurrent.TimeUnit;
 
 /** Unpacks a tar stream. Android has no tar that is the same on every phone. */
 final class Tar {
@@ -32,6 +34,8 @@ final class Tar {
             if (ustar && !prefix.isEmpty()) name = prefix + "/" + name;
             int mode = (int) octal(header, 100, 8);
             long size = octal(header, 124, 12);
+            // Kept because apt asks servers only for lists newer than the file it has.
+            FileTime modified = FileTime.from(octal(header, 136, 12), TimeUnit.SECONDS);
             char type = (char) header[156];
 
             if (type == 'L' || type == 'K' || type == 'x') {
@@ -67,6 +71,7 @@ final class Tar {
                 case '1':
                     // Android forbids hard links between app files.
                     Files.copy(inside(root, link), target, StandardCopyOption.REPLACE_EXISTING);
+                    Files.setLastModifiedTime(target, modified);
                     chmod(target, mode | 0600);
                     break;
                 case '0':
@@ -76,6 +81,7 @@ final class Tar {
                     try (OutputStream out = Files.newOutputStream(target)) {
                         copy(in, out, size);
                     }
+                    Files.setLastModifiedTime(target, modified);
                     chmod(target, mode | 0600);
                     size = padding(size);
                     break;

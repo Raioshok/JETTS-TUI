@@ -14,9 +14,11 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.concurrent.TimeUnit;
 
 public class TarTest {
     @Rule public final TemporaryFolder folder = new TemporaryFolder();
+    private static final long MODIFIED = 1_700_000_000L;
     private final ByteArrayOutputStream tar = new ByteArrayOutputStream();
 
     private void entry(String name, char type, String link, byte[] body) {
@@ -24,6 +26,7 @@ public class TarTest {
         put(header, 0, name);
         put(header, 100, "0000755");
         put(header, 124, String.format("%011o", body.length));
+        put(header, 136, String.format("%011o", MODIFIED));
         header[156] = (byte) type;
         put(header, 157, link);
         put(header, 257, "ustar");
@@ -60,6 +63,9 @@ public class TarTest {
         Path root = extract();
         assertArrayEquals(odd, Files.readAllBytes(root.resolve("usr/odd")));
         assertArrayEquals(odd, Files.readAllBytes(root.resolve("usr/again")));
+        for (String name : new String[] {"usr/odd", "usr/again"}) {
+            assertEquals(MODIFIED, Files.getLastModifiedTime(root.resolve(name)).to(TimeUnit.SECONDS));
+        }
         assertEquals(512, Files.size(root.resolve("usr/exact")));
         assertEquals("long", new String(Files.readAllBytes(root.resolve(longName)), StandardCharsets.UTF_8));
         assertEquals("pax", new String(Files.readAllBytes(root.resolve("usr/named")), StandardCharsets.UTF_8));
