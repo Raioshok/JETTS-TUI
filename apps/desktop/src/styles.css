@@ -2783,7 +2783,7 @@ code {
   }
 
   /* The always-shown undo button must not cover the message. */
-  .composer-human-message:has(~ [class*='opacity-0']) {
+  :root[data-jettstui-theme] .composer-human-message:has(~ [class*='opacity-0']) {
     padding-right: 2.5rem;
   }
 }

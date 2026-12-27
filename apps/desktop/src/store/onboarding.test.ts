@@ -9,6 +9,7 @@ import {
   type OnboardingContext,
   refreshOnboarding,
   requestDesktopOnboarding,
+  requestDesktopOnboardingForCredentialWarning,
   saveOnboardingApiKey,
   saveOnboardingLocalEndpoint,
   submitOnboardingCode
@@ -88,6 +89,18 @@ function fallbackTimeoutGateway(): OnboardingContext['requestGateway'] {
     throw new Error(`unexpected gateway method: ${method}`)
   }
 }
+
+describe('asking for a provider after "choose later"', () => {
+  it('opens for something the user tried, not for a background warning', () => {
+    $desktopOnboarding.set({ ...$desktopOnboarding.get(), firstRunSkipped: true, requested: false })
+
+    requestDesktopOnboardingForCredentialWarning('No inference provider configured.')
+    expect($desktopOnboarding.get()).toMatchObject({ firstRunSkipped: true, requested: false })
+
+    requestDesktopOnboarding('No inference provider configured.')
+    expect($desktopOnboarding.get()).toMatchObject({ firstRunSkipped: false, requested: true })
+  })
+})
 
 describe('refreshOnboarding', () => {
   beforeEach(() => {

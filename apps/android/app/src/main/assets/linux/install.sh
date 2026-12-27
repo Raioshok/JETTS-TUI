@@ -36,7 +36,8 @@ mv /opt/jettstui.new /opt/jettstui
 [ -x /opt/uv/bin/uv ] || { python3 -m venv /opt/uv && /opt/uv/bin/pip install --quiet 'uv==0.14.0'; }
 export UV_PYTHON=/usr/bin/python3 UV_PROJECT_ENVIRONMENT=/opt/jettstui-venv UV_NO_PROGRESS=1
 cd /opt/jettstui
-/opt/uv/bin/uv sync --extra all --locked --no-dev
+# With bedrock's library: looking for a provider needs it, which would stall the first start.
+/opt/uv/bin/uv sync --extra all --extra bedrock --locked --no-dev
 
 cat > /usr/local/bin/jettstui <<'SH'
 #!/bin/sh
@@ -50,10 +51,15 @@ chmod 755 /usr/local/bin/jettstui /usr/local/bin/open /usr/local/bin/setup-andro
 # Debian's login profile replaces PATH, so add ours after it.
 echo 'export PATH="$HOME/.local/bin:/opt/node/bin:$PATH"' > /etc/profile.d/jettstui.sh
 cat > /etc/motd <<'TXT'
-JettsTUI Linux (Debian). Install anything with apt.
-  open FILE             open a file, web address or APK on the phone
-  setup-android-tools   get what is needed to build Android apps here
-  new-android-app NAME  start an app; then ./run builds and installs it
+Debian Linux. Install more with apt.
+
+open FILE
+  opens a file, link or APK
+setup-android-tools
+  gets the Android build tools
+new-android-app NAME
+  starts an app; ./run installs it
+
 TXT
 grep -q /etc/motd /root/.bash_profile 2>/dev/null || cat >> /root/.bash_profile <<'SH'
 [ -f ~/.bashrc ] && . ~/.bashrc

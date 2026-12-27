@@ -81,8 +81,10 @@ final class Terminals extends LinearLayout implements TerminalSessionClient, Ter
         screen.setTypeface(Typeface.MONOSPACE);
         screen.setFocusable(true);
         screen.setFocusableInTouchMode(true);
-        screen.setPadding(dp(8), 0, dp(8), 0);
-        addView(screen, new LayoutParams(LayoutParams.MATCH_PARENT, 0, 1));
+        // Margins: the terminal ignores its padding.
+        LayoutParams place = new LayoutParams(LayoutParams.MATCH_PARENT, 0, 1);
+        place.setMargins(dp(12), 0, dp(12), 0);
+        addView(screen, place);
 
         LinearLayout keys = new LinearLayout(activity);
         TextView ctrlView = null;

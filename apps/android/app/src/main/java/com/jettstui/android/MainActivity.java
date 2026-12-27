@@ -98,6 +98,8 @@ public final class MainActivity extends Activity {
         settings.setAllowContentAccess(false);
         // The page has its own sizes; the phone's font scale would break its rows.
         settings.setTextZoom(100);
+        // A stray pinch would leave the whole app shifted, with its top bar cut off.
+        settings.setSupportZoom(false);
         web.addJavascriptInterface(new Page(), "JettsAndroid");
         web.setWebViewClient(new Pages());
         web.setWebChromeClient(new Chrome());

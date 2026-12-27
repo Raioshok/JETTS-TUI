@@ -352,14 +352,15 @@ async function refreshProviders() {
   await providersRefreshPromise
 }
 
+/** For something the user just tried that needs a provider, so an earlier "later" no longer counts. */
 export function requestDesktopOnboarding(reason = DEFAULT_ONBOARDING_REASON) {
-  patch({ reason: reason.trim() || DEFAULT_ONBOARDING_REASON, requested: true })
+  patch({ firstRunSkipped: false, reason: reason.trim() || DEFAULT_ONBOARDING_REASON, requested: true })
 }
 
 export function requestDesktopOnboardingForCredentialWarning(reason: null | string | undefined) {
   const warning = reason?.trim()
 
-  if (!warning || !isProviderSetupErrorMessage(warning)) {
+  if (!warning || !isProviderSetupErrorMessage(warning) || $desktopOnboarding.get().firstRunSkipped) {
     return
   }
 

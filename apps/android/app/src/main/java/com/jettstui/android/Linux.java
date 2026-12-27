@@ -87,7 +87,9 @@ final class Linux {
         all.addAll(Arrays.asList(
             "/usr/bin/env", "-i", "HOME=/root", "USER=root", "LOGNAME=root", "SHELL=/bin/bash",
             "LANG=C.UTF-8", "TERM=xterm-256color", "COLORTERM=truecolor", "TMPDIR=/tmp",
-            "TZ=" + TimeZone.getDefault().getID(), "PATH=" + PATH, "UV_LINK_MODE=copy"));
+            "TZ=" + TimeZone.getDefault().getID(), "PATH=" + PATH, "UV_LINK_MODE=copy",
+            // A phone is no Amazon server; asking for one only waits.
+            "AWS_EC2_METADATA_DISABLED=true"));
         all.addAll(variables);
         all.addAll(command);
         return all;

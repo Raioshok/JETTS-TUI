@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom'
 
 import { blurComposerInput } from '@/app/chat/composer/focus'
 import { useComposerScope } from '@/app/chat/composer/scope'
-import { clearSurfaceVar, setSurfaceVar, STATUS_STACK_VAR } from '@/app/chat/surface-vars'
+import { chatSurfaceRoot, clearSurfaceVar, setSurfaceVar, STATUS_STACK_VAR } from '@/app/chat/surface-vars'
 import { AGENTS_ROUTE } from '@/app/routes'
 import { BillingBanner } from '@/components/billing-banner'
 import { composerDockCard } from '@/components/chat/composer-dock'
@@ -244,6 +244,8 @@ export function ComposerStatusStack({ queue, sessionId }: ComposerStatusStackPro
       return
     }
 
+    // Kept: once the stack is gone from the page, it can no longer find its surface.
+    const surface = chatSurfaceRoot(el)
     let last = -1
 
     const sync = () => {
@@ -251,7 +253,7 @@ export function ComposerStatusStack({ queue, sessionId }: ComposerStatusStackPro
 
       if (bucket !== last) {
         last = bucket
-        setSurfaceVar(el, STATUS_STACK_VAR, `${bucket}px`)
+        setSurfaceVar(surface, STATUS_STACK_VAR, `${bucket}px`)
       }
     }
 
@@ -261,7 +263,7 @@ export function ComposerStatusStack({ queue, sessionId }: ComposerStatusStackPro
 
     return () => {
       observer.disconnect()
-      clearSurfaceVar(el, STATUS_STACK_VAR)
+      clearSurfaceVar(surface, STATUS_STACK_VAR)
     }
   }, [visible])
 

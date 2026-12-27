@@ -121,7 +121,7 @@ function usePopoutPlacement(
  * docked: a floating composer makes no sense in a scratch window.
  */
 export function useComposerPopout({ composerRef }: UseComposerPopoutOptions) {
-  const popoutAllowed = !isSecondaryWindow()
+  const popoutAllowed = !isSecondaryWindow() && !document.documentElement.hasAttribute('data-phone')
   const groupId = usePaneGroup()
   const zone = useStore(useMemo(() => $composerPopoutZone(groupId), [groupId]))
   const poppedOut = zone.poppedOut && popoutAllowed

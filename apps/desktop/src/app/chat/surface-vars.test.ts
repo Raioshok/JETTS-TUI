@@ -41,6 +41,17 @@ describe('per-surface measured-height vars', () => {
     expect(foreground.root.style.getPropertyValue(STATUS_STACK_VAR)).toBe('0px')
   })
 
+  it('still clears a surface after its stack has left the page', () => {
+    const { root, stack } = surface()
+    const found = chatSurfaceRoot(stack)
+
+    setSurfaceVar(found, STATUS_STACK_VAR, '160px')
+    stack.remove()
+    clearSurfaceVar(found, STATUS_STACK_VAR)
+
+    expect(root.style.getPropertyValue(STATUS_STACK_VAR)).toBe('')
+  })
+
   it('clearing one surface leaves the other intact', () => {
     const a = surface()
     const b = surface()
