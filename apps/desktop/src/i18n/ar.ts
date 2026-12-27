@@ -2326,8 +2326,8 @@ export const ar = defineLocale({
     reloadRetry: 'إعادة التحميل وإعادة المحاولة'
   },
   onboarding: {
-    headerTitle: 'لنُعِدّ لك JettsTUI',
-    headerDesc: 'اربط مزوّد نماذج لبدء المحادثة. معظم الخيارات تتطلب نقرة واحدة.',
+    headerTitle: 'اربط نموذجًا',
+    headerDesc: 'اختر من يشغّل الذكاء الاصطناعي. يمكنك تغييره لاحقًا من الإعدادات.',
     preparingInstall: 'يُكمل JettsTUI التثبيت. عادة ما يستغرق ذلك أقل من دقيقة في أول تشغيل.',
     starting: 'جار بدء JettsTUI...',
     lookingUpProviders: 'جار البحث عن المزوّدين...',

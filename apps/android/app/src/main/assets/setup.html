@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>JettsTUI</title>
+<style>
+  :root { --paper: #faf9f5; --ink: #141413; --soft: #14141399; --line: #1414131a; --clay: #d97757; --red: #b3283f;
+    --ease: cubic-bezier(.22, 1, .36, 1); color-scheme: light }
+  :root.dark { --paper: #1f1e1c; --ink: #eceae3; --soft: #eceae399; --line: #eceae31f; --clay: #d9775a; --red: #e5707a;
+    color-scheme: dark }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent }
+  [hidden] { display: none !important }
+  body { margin: 0; min-height: 100dvh; padding: 12vh 1.75rem 1.75rem; display: flex; flex-direction: column;
+    background: var(--paper); color: var(--ink); font: 1rem/1.55 system-ui, sans-serif; transition: opacity .28s ease }
+  body.leaving { opacity: 0 }
+  svg.mark { width: 4.5rem; height: 3.25rem; overflow: visible; margin-left: -.25rem }
+  svg.mark path { fill: none; stroke-width: 6; stroke-linecap: round; stroke-linejoin: round }
+  .chevron { stroke: var(--clay); stroke-dasharray: 52; stroke-dashoffset: 52; animation: draw .6s var(--ease) .1s forwards }
+  /* The prompt's cursor is the progress bar: it grows as setup moves on. */
+  .cursor { stroke: var(--ink); stroke-dasharray: 1; stroke-dashoffset: calc(1 - var(--done, .16));
+    transition: stroke-dashoffset .7s var(--ease); animation: blink 1.2s steps(1) infinite }
+  .working .cursor { animation: none }
+  h1 { font: 400 2rem/1.2 Georgia, "Noto Serif", serif; margin: 1.5rem 0 .5rem; text-wrap: balance }
+  p { margin: 0; color: var(--soft); max-width: 32rem }
+  ol { list-style: none; margin: 2rem 0 0; padding: 0 }
+  li { display: grid; grid-template-columns: 1.5rem 1fr auto; align-items: center; min-height: 2.75rem; color: var(--soft);
+    transition: color .25s ease }
+  li.now, li.done { color: var(--ink) }
+  li i { width: .5rem; height: .5rem; border-radius: 50%; border: 1.5px solid var(--soft); transition: .25s var(--ease) }
+  li.now i { border-color: var(--clay); background: var(--clay); animation: breathe 1.4s ease-in-out infinite }
+  li.done i { display: none }
+  li svg { display: none; width: 1rem; height: 1rem; margin-left: -.25rem }
+  li.done svg { display: block }
+  li svg path { fill: none; stroke: var(--clay); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+    stroke-dasharray: 18; stroke-dashoffset: 18; animation: draw .35s var(--ease) forwards }
+  li span { font-variant-numeric: tabular-nums; font-size: .875rem; color: var(--soft) }
+  .error { color: var(--red); margin-top: 1rem }
+  footer { margin-top: auto; padding-top: 2rem; display: grid; gap: .5rem }
+  button { font: inherit; min-height: 3rem; border: 0; border-radius: .75rem; background: none; color: var(--ink);
+    transition: transform .12s ease, opacity .12s ease }
+  button:active { transform: scale(.98); opacity: .8 }
+  button:focus-visible, summary:focus-visible { outline: 2px solid var(--clay); outline-offset: 2px }
+  .main { background: var(--ink); color: var(--paper); font-weight: 600 }
+  details { color: var(--soft); font-size: .875rem }
+  summary { min-height: 2.75rem; display: flex; align-items: center }
+  pre { margin: 0; height: 9rem; overflow: auto; font: .6875rem/1.5 monospace; white-space: pre-wrap;
+    overflow-wrap: anywhere; border-top: 1px solid var(--line); padding-top: .5rem }
+  main > * { animation: rise .45s var(--ease) backwards }
+  @keyframes draw { to { stroke-dashoffset: 0 } }
+  @keyframes blink { 50% { opacity: 0 } }
+  @keyframes breathe { 50% { transform: scale(.6) } }
+  @keyframes rise { from { opacity: 0; transform: translateY(.5rem) } }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before { animation-duration: .01s !important; animation-iteration-count: 1 !important; transition: none !important }
+  }
+</style>
+</head>
+<body>
+<svg class="mark" viewBox="0 0 90 60" aria-hidden="true">
+  <path class="chevron" d="M8 10 28 30 8 50" /><path class="cursor" pathLength="1" d="M38 50H86" />
+</svg>
+<main id="main" aria-live="polite">
+  <h1 id="title"></h1>
+  <p id="text"></p>
+  <ol id="steps" hidden></ol>
+  <p class="error" id="error" role="alert" hidden></p>
+</main>
+<footer>
+  <details id="details" hidden><summary id="logLabel"></summary><pre id="log"></pre></details>
+  <button id="storage" hidden></button>
+  <button class="main" id="go" hidden></button>
+</footer>
+<script>
+const WORDS = {
+  en: { hello: 'Your computer, in your phone', about: 'JettsTUI sets up a small Linux on this phone, with a terminal, Python, Node and git. It downloads about 400 MB once and needs 2 GB of space, so use Wi-Fi.',
+    go: 'Set up', storage: 'Let it use my phone’s files', working: 'Setting things up', wait: 'This takes a few minutes. You can leave the app; it keeps going.',
+    starting: 'Starting', failed: 'Setup stopped', broken: 'JettsTUI could not start', retry: 'Try again', log: 'Show details',
+    steps: ['Download Linux', 'Unpack it', 'Install the basics', 'Install Node', 'Install JettsTUI', 'Start'] },
+  pt: { hello: 'O seu computador, no telefone', about: 'O JettsTUI instala um pequeno Linux neste telefone, com terminal, Python, Node e git. Baixa cerca de 400 MB uma vez e precisa de 2 GB livres, então use Wi-Fi.',
+    go: 'Instalar', storage: 'Permitir usar os arquivos do telefone', working: 'Preparando tudo', wait: 'Leva alguns minutos. Pode sair do app; ele continua.',
+    starting: 'Iniciando', failed: 'A instalação parou', broken: 'O JettsTUI não conseguiu iniciar', retry: 'Tentar de novo', log: 'Mostrar detalhes',
+    steps: ['Baixar o Linux', 'Extrair', 'Instalar o básico', 'Instalar o Node', 'Instalar o JettsTUI', 'Iniciar'] },
+  ja: { hello: 'スマートフォンの中に、あなたのパソコンを', about: 'ターミナル、Python、Node、git を備えた小さな Linux をこの端末に用意します。初回に約 400 MB をダウンロードし、2 GB の空き容量が必要です。Wi-Fi をご利用ください。',
+    go: 'セットアップ', storage: '端末のファイルの利用を許可', working: '準備しています', wait: '数分かかります。アプリを離れても続きます。',
+    starting: '起動しています', failed: 'セットアップが止まりました', broken: 'JettsTUI を起動できませんでした', retry: 'もう一度試す', log: '詳細を表示',
+    steps: ['Linux をダウンロード', '展開', '基本ツールをインストール', 'Node をインストール', 'JettsTUI をインストール', '起動'] },
+  zh: { hello: '把电脑装进手机', about: 'JettsTUI 会在这部手机上安装一个小型 Linux，包含终端、Python、Node 和 git。首次需下载约 400 MB，并需要 2 GB 空间，请使用 Wi-Fi。',
+    go: '开始安装', storage: '允许使用手机文件', working: '正在准备', wait: '需要几分钟。离开应用后仍会继续。',
+    starting: '正在启动', failed: '安装已停止', broken: 'JettsTUI 无法启动', retry: '重试', log: '显示详情',
+    steps: ['下载 Linux', '解压', '安装基础工具', '安装 Node', '安装 JettsTUI', '启动'] }
+}
+WORDS.hant = { hello: '把電腦裝進手機', about: 'JettsTUI 會在這支手機上安裝一個小型 Linux，包含終端機、Python、Node 和 git。首次需下載約 400 MB，並需要 2 GB 空間，請使用 Wi-Fi。',
+  go: '開始安裝', storage: '允許使用手機檔案', working: '正在準備', wait: '需要幾分鐘。離開應用程式後仍會繼續。',
+  starting: '正在啟動', failed: '安裝已停止', broken: 'JettsTUI 無法啟動', retry: '重試', log: '顯示詳細資料',
+  steps: ['下載 Linux', '解壓縮', '安裝基本工具', '安裝 Node', '安裝 JettsTUI', '啟動'] }
+
+const IDS = ['download', 'unpack', 'packages', 'node', 'app', 'start']
+const language = navigator.language
+const words = /^zh-(hant|tw|hk|mo)/i.test(language) ? WORDS.hant : WORDS[language.slice(0, 2)] ?? WORDS.en
+const $ = id => document.getElementById(id)
+const phone = window.JettsAndroid
+const dark = location.search.includes('dark')
+document.documentElement.lang = language
+document.documentElement.classList.toggle('dark', dark)
+phone.setBars(dark ? '#1f1e1c' : '#faf9f5', dark)
+
+const rows = words.steps.map(name => {
+  const row = document.createElement('li')
+  row.innerHTML = '<b style="font-weight:inherit;display:contents"><i></i><svg viewBox="0 0 16 16"><path d="M3 8.5 6.5 12 13 4.5"/></svg></b><div></div><span></span>'
+  row.children[1].textContent = name
+  $('steps').append(row)
+  return row
+})
+$('go').onclick = () => { phone.startSetup(); update() }
+$('storage').onclick = () => { phone.askStorage(); $('storage').hidden = true }
+$('storage').textContent = words.storage
+$('logLabel').textContent = words.log
+
+const put = (id, text) => { if ($(id).textContent !== text) $(id).textContent = text }
+let leaving = false
+
+function update() {
+  const state = JSON.parse(phone.setupState())
+  const idle = state.phase === 'idle', failed = state.phase === 'failed'
+  // A phone that is already set up only waits a few seconds, so it gets no list.
+  const setup = state.phase === 'installing' || (failed && !state.installed)
+  const at = IDS.indexOf(state.step)
+
+  document.body.classList.toggle('working', !idle && !failed)
+  document.body.style.setProperty('--done', idle ? .16 : state.phase === 'ready' ? 1 : setup ? .16 + .84 * (at + state.progress) / IDS.length : .6)
+  put('title', idle ? words.hello : failed ? (state.installed ? words.broken : words.failed) : setup ? words.working : words.starting)
+  put('text', idle ? words.about : setup && !failed ? words.wait : '')
+  $('steps').hidden = !setup
+  rows.forEach((row, i) => {
+    row.className = i < at ? 'done' : i === at && !failed ? 'now' : ''
+    row.children[2].textContent = i === at && state.progress > 0 && state.progress < 1 ? Math.round(state.progress * 100) + '%' : ''
+  })
+  $('error').hidden = !failed
+  put('error', state.error)
+  $('details').hidden = idle || !state.log
+  if ($('details').open && $('log').textContent !== state.log) {
+    const box = $('log'), atEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 24
+    box.textContent = state.log
+    if (atEnd) box.scrollTop = box.scrollHeight
+  }
+  $('go').hidden = !idle && !failed
+  put('go', failed ? words.retry : words.go)
+
+  if (state.phase === 'ready' && !leaving) {
+    leaving = true
+    setTimeout(() => document.body.classList.add('leaving'), 350)
+    setTimeout(() => phone.openApp(), 650)
+  }
+}
+$('storage').hidden = JSON.parse(phone.setupState()).phase !== 'idle'
+update()
+setInterval(update, 300)
+</script>
+</body>
+</html>

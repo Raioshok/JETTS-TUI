@@ -25,6 +25,8 @@ declare global {
       notify: (title: string, body: string, sessionId: string) => void
       hideTerminal?: () => void
       openExternal: (url: string) => void
+      /** Puts a file in the phone's Downloads. */
+      saveFile?: (name: string, base64: string) => void
       setBars: (background: string, dark: boolean) => void
       /** Edges as a share of the page height. */
       showTerminal?: (top: number, bottom: number) => void
@@ -144,6 +146,30 @@ const NOTHING_TO_INSTALL: DesktopBootstrapState = {
 }
 
 const listener = () => () => undefined
+
+/** An Android WebView ignores `<a download>`, which every export here uses. */
+function saveDownloadsThroughAndroid(save: (name: string, base64: string) => void) {
+  const click = HTMLAnchorElement.prototype.click
+
+  HTMLAnchorElement.prototype.click = function () {
+    if (!this.hasAttribute('download')) {
+      click.call(this)
+
+      return
+    }
+
+    const name = this.download || 'download'
+
+    // Fetched at once: callers drop their blob address right after the click.
+    void fetch(this.href)
+      .then(response => response.blob())
+      .then(blob => {
+        const reader = new FileReader()
+        reader.onload = () => save(name, String(reader.result).split(',')[1] ?? '')
+        reader.readAsDataURL(blob)
+      })
+  }
+}
 
 function readProfile(): null | string {
   const fromUrl = new URLSearchParams(window.location.search).get('profile')
@@ -379,4 +405,9 @@ export function createWebBridge(): Bridge {
 if (typeof window !== 'undefined' && !window.jettstuiDesktop && window.__JETTSTUI_BASE_PATH__ !== undefined) {
   window.jettstuiDesktop = createWebBridge()
   document.documentElement.dataset.shell = window.JettsAndroid ? 'android' : 'web'
+
+  if (window.JettsAndroid?.saveFile) {
+    // Called as a method: Android rejects a detached one.
+    saveDownloadsThroughAndroid((name, base64) => window.JettsAndroid?.saveFile?.(name, base64))
+  }
 }

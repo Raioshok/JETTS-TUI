@@ -1,0 +1,46 @@
+plugins {
+    id 'com.android.application' version '8.9.2'
+}
+
+def python = System.getenv('PYTHON') ?: (org.gradle.internal.os.OperatingSystem.current().windows ? 'python' : 'python3')
+def prepareParts = tasks.register('prepareParts', Exec) {
+    commandLine python, file('../prepare.py')
+}
+tasks.named('preBuild') { dependsOn prepareParts }
+
+android {
+    namespace = 'com.jettstui.android'
+    compileSdk = 35
+
+    defaultConfig {
+        applicationId = 'com.jettstui.android'
+        minSdk = 26
+        // Running downloaded Linux programs is only allowed up to 28, as in Termux.
+        //noinspection ExpiredTargetSdkVersion
+        targetSdk = 28
+        versionCode = 1
+        versionName = '0.1.0'
+        ndk { abiFilters 'arm64-v8a' }
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    packaging {
+        jniLibs {
+            // Unpacked on install, so proot can be run as a program.
+            useLegacyPackaging = true
+            keepDebugSymbols += '**/*.so'
+        }
+    }
+    androidResources { noCompress 'bin' }
+    buildFeatures { buildConfig = false }
+    lint { disable 'ExpiredTargetSdkVersion' }
+}
+
+dependencies {
+    implementation 'androidx.core:core:1.13.1'
+    implementation 'com.termux.termux-app:terminal-view:0.118.0'
+    implementation 'com.termux.termux-app:terminal-emulator:0.118.0'
+    testImplementation 'junit:junit:4.13.2'
+}

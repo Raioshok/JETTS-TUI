@@ -6,6 +6,8 @@ import { cn } from '@/lib/utils'
 
 import { $stickyKeys, pressTerminalKey, type StickyKey, TERMINAL_KEYS, toggleStickyKey } from './terminal-keys'
 
+const COVER_CHECK_MS = 150
+
 /** The terminal tab. The Android app puts its own terminal over this area. */
 export function PhoneTerminal({ active }: { active: boolean }) {
   return window.JettsAndroid?.showTerminal ? <NativeTerminalArea active={active} /> : <WebTerminal />
@@ -21,16 +23,37 @@ function NativeTerminalArea({ active }: { active: boolean }) {
       return
     }
 
+    let shown = ''
+
+    // The native terminal is drawn over the page, so it steps aside for
+    // whatever the page puts there: the menu, a dialog, the command palette.
     const place = () => {
-      const { bottom, top } = element.getBoundingClientRect()
-      window.JettsAndroid?.showTerminal?.(top / window.innerHeight, bottom / window.innerHeight)
+      const { bottom, left, right, top } = element.getBoundingClientRect()
+      const covered = !element.contains(document.elementFromPoint((left + right) / 2, (top + bottom) / 2))
+      const next = covered ? '' : `${top}:${bottom}:${window.innerHeight}`
+
+      if (next === shown) {
+        return
+      }
+
+      shown = next
+
+      if (covered) {
+        window.JettsAndroid?.hideTerminal?.()
+      } else {
+        window.JettsAndroid?.showTerminal?.(top / window.innerHeight, bottom / window.innerHeight)
+      }
     }
+
+    place()
+    const coverCheck = setInterval(place, COVER_CHECK_MS)
 
     const observer = new ResizeObserver(place)
     observer.observe(element)
     window.addEventListener('resize', place)
 
     return () => {
+      clearInterval(coverCheck)
       observer.disconnect()
       window.removeEventListener('resize', place)
       window.JettsAndroid?.hideTerminal?.()

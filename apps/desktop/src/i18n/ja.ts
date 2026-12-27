@@ -2535,8 +2535,8 @@ export const ja = defineLocale({
   },
 
   onboarding: {
-    headerTitle: 'JettsTUI のセットアップをしましょう',
-    headerDesc: 'チャットを始めるにはモデルプロバイダーを接続してください。ほとんどのオプションはワンクリックです。',
+    headerTitle: 'モデルに接続',
+    headerDesc: 'AI を動かすプロバイダーを選んでください。後で設定から変更できます。',
     preparingInstall: 'JettsTUI はインストールを完了中です。初回実行では通常 1 分以内に完了します。',
     starting: 'JettsTUI を起動中…',
     lookingUpProviders: 'プロバイダーを検索中...',

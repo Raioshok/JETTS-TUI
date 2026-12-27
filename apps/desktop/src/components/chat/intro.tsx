@@ -182,7 +182,7 @@ function IntroHints() {
   }
 
   return (
-    <ul className="m-0 flex list-none flex-wrap items-center justify-center gap-x-5 gap-y-2 p-0" data-intro-stagger>
+    <ul className="m-0 flex list-none flex-wrap items-center justify-center phone:hidden gap-x-5 gap-y-2 p-0" data-intro-stagger>
       {hints.map(hint => (
         <li className="flex items-center gap-2 text-[0.75rem] text-(--ui-text-tertiary)" key={hint.id}>
           <KbdCombo combo={hint.combo} size="sm" />

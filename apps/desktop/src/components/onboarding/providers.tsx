@@ -33,7 +33,7 @@ function ConnectedTag() {
 }
 
 const PROVIDER_ROW_CLASS =
-  'group flex w-full items-center justify-between gap-3 rounded-[6px] px-3 py-2.5 text-left transition-colors hover:bg-(--ui-control-hover-background)'
+  'group flex w-full items-center justify-between gap-3 rounded-[6px] px-3 py-3 text-left transition-colors hover:bg-(--ui-control-hover-background)'
 
 /** Quick-key row for API-key providers. */
 export function KeyProviderRow({ onClick, pitch, title }: { onClick: () => void; pitch: string; title: string }) {
@@ -43,7 +43,7 @@ export function KeyProviderRow({ onClick, pitch, title }: { onClick: () => void;
         <span className="text-[length:var(--conversation-text-font-size)] font-semibold">{title}</span>
         <p className="mt-1 text-xs leading-5 text-muted-foreground">{pitch}</p>
       </div>
-      <ChevronRight className="size-4 text-muted-foreground transition group-hover:text-foreground" />
+      <ChevronRight className="size-4 shrink-0 text-muted-foreground transition group-hover:translate-x-0.5 group-hover:text-foreground" />
     </RowButton>
   )
 }
@@ -82,7 +82,7 @@ export function ProviderRow({
         </div>
         <p className="mt-1 text-xs leading-5 text-muted-foreground">{t.onboarding.flowSubtitles[provider.flow]}</p>
       </div>
-      <Trail className="size-4 text-muted-foreground transition group-hover:text-foreground" />
+      <Trail className="size-4 shrink-0 text-muted-foreground transition group-hover:text-foreground" />
     </RowButton>
   )
 }

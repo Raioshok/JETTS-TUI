@@ -1,10 +1,11 @@
 import { useStore } from '@nanostores/react'
+import type * as React from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
+import { SetupScreen } from '@/components/setup-screen'
 import { Button } from '@/components/ui/button'
 import { Codicon } from '@/components/ui/codicon'
 import { Input } from '@/components/ui/input'
-import { Progress } from '@/components/ui/progress'
 import { useI18n } from '@/i18n'
 import { getGlobalModelOptions } from '@/jettstui'
 import { Check, ChevronLeft, KeyRound, Loader2 } from '@/lib/icons'
@@ -171,10 +172,8 @@ function useApiKeyCatalog(): ApiKeyOption[] {
   }, [rows])
 }
 
-// Exit choreography, mirroring the gateway "connecting" overlay's timing:
-// text-out (360ms: CONNECTED fades down, rest scrambles+fades) → hold (300ms)
-// → surface-out (520ms, held back by [transition-delay:660ms]). Finalize after.
-const ONBOARDING_EXIT_MS = 1180
+// Matches the .setup-screen fade in styles.css.
+const ONBOARDING_EXIT_MS = 420
 
 export function DesktopOnboardingOverlay({
   enabled,
@@ -199,9 +198,7 @@ export function DesktopOnboardingOverlay({
     []
   )
 
-  // Cinematic exit on "Begin": dissolve the panel + overlay (revealing the chat
-  // behind), THEN finalize so the unmount lands after the fade — mirrors the
-  // connecting overlay's exit choreography instead of cutting instantly.
+  // Fade the screen out over the chat, then finalize.
   const [leaving, setLeaving] = useState(false)
 
   const finalizeOnboarding = () => {
@@ -291,112 +288,60 @@ export function DesktopOnboardingOverlay({
   // immediately — no runtime gate needed. Otherwise wait for the readiness
   // check (configured === false) before showing the picker.
   const ready = onboarding.manual || (enabled && onboarding.configured === false)
-  const showPicker = flow.status === 'idle' || flow.status === 'success'
-  // The final "you're in" screen drops the card chrome and floats centered on
-  // the surface — same bare, cinematic treatment as the connecting overlay.
-  const bare = ready && !showPicker && flow.status === 'confirming_model'
 
-  return (
-    <div
-      className={cn(
-        'fixed inset-0 z-(--z-onboarding) flex items-center justify-center bg-(--ui-chat-surface-background) p-6 transition-opacity duration-[520ms] ease-out',
-        // On the bare confirm screen, hold the surface (text-out + hold) so the
-        // per-element exit plays before it dissolves.
-        bare && leaving ? '[transition-delay:660ms]' : '',
-        leaving ? 'pointer-events-none opacity-0' : 'opacity-100'
-      )}
+  const close = onboarding.manual ? (
+    <Button
+      aria-label={t.common.close}
+      className="fixed top-[max(0.75rem,env(safe-area-inset-top))] right-3 z-10 text-(--ui-text-tertiary) hover:text-foreground"
+      onClick={() => closeManualOnboarding()}
+      size="icon-sm"
+      variant="ghost"
     >
-      <div
-        className={cn(
-          'relative w-full max-w-[45rem] transition-all duration-500 ease-out',
-          bare
-            ? ''
-            : 'overflow-hidden rounded-xl border border-(--stroke-float) bg-(--ui-chat-bubble-background) shadow-float',
-          // Bare confirm screen orchestrates its own per-element exit; the
-          // carded states use the simple lift/blur dissolve.
-          leaving && !bare
-            ? '-translate-y-1 scale-[0.985] opacity-0 blur-[2px]'
-            : 'translate-y-0 scale-100 opacity-100 blur-0'
-        )}
-      >
-        {showPicker || !ready ? <Header /> : null}
-        {onboarding.manual ? (
-          <Button
-            aria-label={t.common.close}
-            className="absolute right-3 top-3 z-10 text-(--ui-text-tertiary) hover:bg-(--chrome-action-hover) hover:text-foreground"
-            onClick={() => closeManualOnboarding()}
-            size="icon-sm"
-            variant="ghost"
-          >
-            <Codicon name="close" size="1rem" />
-          </Button>
-        ) : null}
-        <div className="grid gap-3 p-5">
-          {reason ? <ReasonNotice reason={reason} /> : null}
-          {ready ? (
-            showPicker ? (
-              <Picker ctx={ctx} />
-            ) : (
-              <FlowPanel ctx={ctx} flow={flow} leaving={leaving} onBegin={finalizeOnboarding} />
-            )
-          ) : (
-            <Preparing boot={boot} />
-          )}
-        </div>
-      </div>
-    </div>
-  )
-}
+      <Codicon name="close" size="1rem" />
+    </Button>
+  ) : null
 
-// The launch reason is a prompt ("why am I seeing this"), not an error. Only
-// rendered for meaningful caller-supplied reasons (defaults are filtered out
-// upstream), so it never shows the generic "no provider configured" noise.
-function ReasonNotice({ reason }: { reason: string }) {
+  if (!ready) {
+    return <Preparing boot={boot} />
+  }
+
+  if (flow.status !== 'idle') {
+    return (
+      <FlowPanel ctx={ctx} flow={flow} leaving={leaving} onBegin={finalizeOnboarding}>
+        {close}
+      </FlowPanel>
+    )
+  }
+
   return (
-    <div className="rounded-2xl border border-(--ui-stroke-tertiary) bg-(--ui-bg-tertiary)/40 px-4 py-3 text-sm text-muted-foreground">
-      {reason}
-    </div>
+    <Picker ctx={ctx}>
+      {close}
+      {reason ? <p className="mb-4 text-sm text-muted-foreground">{reason}</p> : null}
+    </Picker>
   )
 }
 
 function Preparing({ boot }: { boot: DesktopBootState }) {
   const { t } = useI18n()
   const progress = Math.max(2, Math.min(100, Math.round(boot.progress)))
-  const hasError = Boolean(boot.error)
-  const installing = boot.phase.startsWith('runtime.')
 
   return (
-    <div className="grid gap-3" role="status">
-      <p className="text-sm text-muted-foreground">
-        {installing ? t.onboarding.preparingInstall : t.onboarding.starting}
-      </p>
-      <Progress
-        aria-label={installing ? t.onboarding.preparingInstall : t.onboarding.starting}
-        destructive={hasError}
-        size="lg"
-        value={progress / 100}
-      />
-      <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
-        <span className="truncate">{boot.message}</span>
-        <span>{progress}%</span>
+    <SetupScreen
+      className="z-(--z-onboarding)"
+      progress={progress / 100}
+      step="preparing"
+      title={boot.phase.startsWith('runtime.') ? t.onboarding.preparingInstall : t.onboarding.starting}
+    >
+      <div className="flex items-center justify-between gap-3 text-sm text-muted-foreground" role="status">
+        <span className="min-w-0 truncate">{boot.message}</span>
+        <span className="tabular-nums">{progress}%</span>
       </div>
-      {hasError ? <p className="text-xs text-destructive">{boot.error}</p> : null}
-    </div>
+      {boot.error ? <p className="mt-2 text-sm text-destructive">{boot.error}</p> : null}
+    </SetupScreen>
   )
 }
 
-function Header() {
-  const { t } = useI18n()
-
-  return (
-    <div className="bg-(--ui-chat-bubble-background) px-5 pt-5 pb-1">
-      <h2 className="text-[0.9375rem] font-semibold tracking-tight">{t.onboarding.headerTitle}</h2>
-      <p className="mt-1 max-w-xl text-[0.8125rem] leading-5 text-(--ui-text-tertiary)">{t.onboarding.headerDesc}</p>
-    </div>
-  )
-}
-
-export function Picker({ ctx }: { ctx: OnboardingContext }) {
+export function Picker({ children, ctx }: { children?: React.ReactNode; ctx: OnboardingContext }) {
   const { t } = useI18n()
   const { localEndpoint, manual, mode, providers } = useStore($desktopOnboarding)
   // Which key-form option to preselect when we flip to 'apikey' mode. The
@@ -416,9 +361,16 @@ export function Picker({ ctx }: { ctx: OnboardingContext }) {
   // provider refresh may flip back to 'oauth'); it preselects the local option
   // and hides the "back to sign in" link since the user came specifically to
   // configure a custom endpoint.
-  if (localEndpoint || mode === 'apikey' || !hasOauth) {
+  const screen = {
+    className: 'z-(--z-onboarding)',
+    description: t.onboarding.headerDesc,
+    title: t.onboarding.headerTitle
+  }
+
+  if (localEndpoint || mode === 'apikey' || (providers !== null && !hasOauth)) {
     return (
-      <div className="grid gap-3">
+      <SetupScreen {...screen} progress={0.4} step="key">
+        {children}
         <ApiKeyForm
           canGoBack={hasOauth && !localEndpoint}
           initialEnvKey={localEndpoint ? 'OPENAI_BASE_URL' : apiKeyInitialEnv}
@@ -429,39 +381,54 @@ export function Picker({ ctx }: { ctx: OnboardingContext }) {
           options={apiKeyOptions}
         />
         {manual ? null : (
-          <div className="flex justify-center pt-1">
+          <div className="mt-4">
             <ChooseLaterLink />
           </div>
         )}
-      </div>
+      </SetupScreen>
     )
   }
 
   if (providers === null) {
-    return <Status>{t.onboarding.lookingUpProviders}</Status>
+    return (
+      <SetupScreen {...screen} step="list">
+        {children}
+        <Status>{t.onboarding.lookingUpProviders}</Status>
+      </SetupScreen>
+    )
   }
 
   const select = (p: OAuthProvider) => void startProviderOAuth(p, ctx)
 
   return (
-    <div className="grid gap-2">
-      <div className="grid max-h-[60dvh] gap-2 overflow-y-auto p-1">
-        <FireworksProviderRow onClick={() => openKeyForm('FIREWORKS_API_KEY')} />
-        <OpenRouterProviderRow onClick={() => openKeyForm('OPENROUTER_API_KEY')} />
-        {ordered.map(p => (
-          <ProviderRow key={p.id} onSelect={select} provider={p} />
+    <SetupScreen
+      {...screen}
+      footer={
+        <>
+          {/* First run only: let the user defer the choice and land in the app.
+              In manual mode the screen already has a close button. */}
+          {manual ? <span /> : <ChooseLaterLink />}
+          <Button onClick={() => openKeyForm()} type="button" variant="outline">
+            <KeyRound />
+            {t.onboarding.haveApiKey}
+          </Button>
+        </>
+      }
+      step="list"
+    >
+      {children}
+      <ul className="-mx-3 divide-y divide-(--ui-stroke-quaternary)">
+        {[
+          <FireworksProviderRow key="fireworks" onClick={() => openKeyForm('FIREWORKS_API_KEY')} />,
+          <OpenRouterProviderRow key="openrouter" onClick={() => openKeyForm('OPENROUTER_API_KEY')} />,
+          ...ordered.map(p => <ProviderRow key={p.id} onSelect={select} provider={p} />)
+        ].map((row, i) => (
+          <li className="setup-row" key={row.key} style={{ '--i': i + 2 } as React.CSSProperties}>
+            {row}
+          </li>
         ))}
-      </div>
-      <div className="flex items-center justify-between gap-3 pt-1">
-        {/* First run only: let the user defer the choice and land in the app.
-            In manual mode the overlay already has a close affordance, so the
-            "choose later" escape would be redundant — hide it. */}
-        {manual ? <span /> : <ChooseLaterLink />}
-        <Button className="-mr-2 font-medium" onClick={() => openKeyForm()} size="xs" type="button" variant="text">
-          {t.onboarding.haveApiKey}
-        </Button>
-      </div>
-    </div>
+      </ul>
+    </SetupScreen>
   )
 }
 
@@ -472,7 +439,7 @@ function ChooseLaterLink() {
   const { t } = useI18n()
 
   return (
-    <Button className="font-medium" onClick={() => dismissFirstRunOnboarding()} size="xs" type="button" variant="text">
+    <Button className="-ml-2" onClick={() => dismissFirstRunOnboarding()} type="button" variant="ghost">
       {t.onboarding.chooseLater}
     </Button>
   )
@@ -542,8 +509,8 @@ export function ApiKeyForm({
     setLocalKey('')
     setError(null)
     requestAnimationFrame(() => {
-      entryRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-      entryRef.current?.querySelector('input')?.focus()
+      entryRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'center' })
+      entryRef.current?.querySelector('input')?.focus({ preventScroll: true })
     })
   }
 
@@ -580,18 +547,18 @@ export function ApiKeyForm({
   return (
     <div className="grid gap-4">
       {canGoBack ? (
-        <Button className="-mt-1 self-start font-medium" onClick={onBack} size="xs" type="button" variant="text">
+        <Button className="-mt-2 -ml-2 justify-self-start font-medium" onClick={onBack} size="xs" type="button" variant="text">
           <ChevronLeft className="size-3" />
           {t.onboarding.backToSignIn}
         </Button>
       ) : null}
 
-      <div className="grid max-h-[42dvh] gap-2 overflow-y-auto p-1 sm:grid-cols-2">
+      <div className="grid max-h-[36dvh] gap-2 overflow-y-auto p-1 sm:grid-cols-2">
         {options.map(o => (
           <button
             className={cn(
-              'rounded-2xl border bg-background/60 p-3 text-left transition hover:bg-accent/50',
-              option.envKey === o.envKey ? 'border-primary ring-2 ring-primary/20' : 'border-transparent'
+              'rounded-md border p-3 text-left transition-colors hover:bg-(--ui-control-hover-background)',
+              option.envKey === o.envKey ? 'border-primary bg-(--ui-control-hover-background)' : 'border-transparent'
             )}
             key={o.envKey}
             onClick={() => pick(o)}
@@ -615,7 +582,8 @@ export function ApiKeyForm({
         </div>
         <Input
           autoComplete="off"
-          autoFocus
+          // On a phone this would open the keyboard over the provider list.
+          autoFocus={!document.documentElement.hasAttribute('data-phone')}
           className="font-mono"
           onChange={e => setValue(e.target.value)}
           onKeyDown={e => e.key === 'Enter' && void submit()}

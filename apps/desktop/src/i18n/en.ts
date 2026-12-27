@@ -2639,8 +2639,8 @@ export const en: Translations = {
   },
 
   onboarding: {
-    headerTitle: "Let's get you setup with JettsTUI",
-    headerDesc: 'Connect a model provider to start chatting. Most options take one click.',
+    headerTitle: 'Connect a model',
+    headerDesc: 'Pick who runs the AI. You can change it later in Settings.',
     preparingInstall: 'JettsTUI is finishing install. This usually takes under a minute on first run.',
     starting: 'Starting JettsTUI…',
     lookingUpProviders: 'Looking up providers...',

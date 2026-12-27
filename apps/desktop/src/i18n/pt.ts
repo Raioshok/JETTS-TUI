@@ -2685,8 +2685,8 @@ export const pt = defineLocale({
   },
 
   onboarding: {
-    headerTitle: 'Vamos configurar o JettsTUI para você',
-    headerDesc: 'Conecte um provedor de modelos para começar a conversar. A maioria das opções leva um clique.',
+    headerTitle: 'Conecte um modelo',
+    headerDesc: 'Escolha quem executa a IA. Você pode mudar depois em Configurações.',
     preparingInstall:
       'O JettsTUI está terminando a instalação. Na primeira execução isso costuma levar menos de um minuto.',
     starting: 'Iniciando o JettsTUI…',

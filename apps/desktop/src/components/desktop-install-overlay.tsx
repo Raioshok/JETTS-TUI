@@ -1,12 +1,11 @@
+import type * as React from 'react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 
-import { BrandMark } from '@/components/brand-mark'
+import { SetupScreen, SetupTick } from '@/components/setup-screen'
 import { Button } from '@/components/ui/button'
-import { Codicon } from '@/components/ui/codicon'
 import { ErrorIcon } from '@/components/ui/error-state'
 import { Loader } from '@/components/ui/loader'
 import { LogView } from '@/components/ui/log-view'
-import { Progress } from '@/components/ui/progress'
 import type {
   DesktopBootstrapEvent,
   DesktopBootstrapStageDescriptor,
@@ -54,6 +53,7 @@ interface DesktopInstallOverlayProps {
 
 interface StageRowProps {
   descriptor: DesktopBootstrapStageDescriptor
+  index: number
   result: DesktopBootstrapStageResult | undefined
   now: number
 }
@@ -104,7 +104,7 @@ function formatElapsed(ms: number): string {
   return `${m}:${String(s - m * 60).padStart(2, '0')}`
 }
 
-function StageRow({ descriptor, result, now }: StageRowProps) {
+function StageRow({ descriptor, index, result, now }: StageRowProps) {
   const { t } = useI18n()
   const copy = t.install
   const state: DesktopBootstrapStageState = result?.state || 'pending'
@@ -112,45 +112,40 @@ function StageRow({ descriptor, result, now }: StageRowProps) {
   const elapsed =
     state === 'running' && typeof result?.startedAt === 'number' ? formatElapsed(now - result.startedAt) : ''
 
-  const icon = useMemo(() => {
-    switch (state) {
-      case 'running':
-        return <Loader className="size-6" type="fourier-flow" />
-
-      case 'succeeded':
-
-      case 'skipped':
-        return <Codicon className="text-muted-foreground" name="check" size="0.8125rem" />
-
-      case 'failed':
-        return <ErrorIcon size="1rem" />
-
-      case 'pending':
-
-      default:
-        return <div className="size-1.5 rounded-full border border-(--ui-stroke-secondary)" />
-    }
-  }, [state])
+  const done = state === 'succeeded' || state === 'skipped'
 
   const reason = result?.json?.reason || result?.error || null
 
   return (
-    <li className="flex items-center gap-3 px-3 py-1">
-      {state === 'running' && (
-        <div className="-mr-2 -ml-4 flex size-6 flex-shrink-0 items-center justify-center">{icon}</div>
-      )}
+    <li className="setup-row flex min-h-9 items-center gap-3" style={{ '--i': index } as React.CSSProperties}>
+      <span className="flex size-4 shrink-0 items-center justify-center">
+        {done ? (
+          <SetupTick />
+        ) : state === 'failed' ? (
+          <ErrorIcon size="1rem" />
+        ) : (
+          <span
+            className={cn(
+              'size-2 rounded-full border transition-colors duration-300',
+              state === 'running' ? 'animate-pulse border-primary bg-primary' : 'border-(--ui-stroke-secondary)'
+            )}
+          />
+        )}
+      </span>
       <div className="min-w-0 flex-1">
-        <div className="flex items-center gap-1.5">
-          <span className={cn('truncate text-sm', state === 'running' ? 'font-medium' : 'text-muted-foreground')}>
-            {formatStageName(descriptor.name)}
-          </span>
-          {state !== 'running' && <span className="flex size-4 shrink-0 items-center justify-center">{icon}</span>}
-        </div>
-        {reason && state !== 'pending' && <p className="mt-0.5 truncate text-xs text-muted-foreground">{reason}</p>}
+        <span
+          className={cn(
+            'block truncate text-sm transition-colors duration-300',
+            state === 'pending' ? 'text-(--ui-text-tertiary)' : 'text-foreground'
+          )}
+        >
+          {formatStageName(descriptor.name)}
+        </span>
+        {reason && state !== 'pending' && <p className="truncate text-xs text-muted-foreground">{reason}</p>}
       </div>
-      <span className="flex-shrink-0 text-xs tabular-nums text-muted-foreground">
-        {state === 'running' ? (elapsed ? `${copy.stageStates[state]} · ${elapsed}` : copy.stageStates[state]) : null}
-        {state === 'succeeded' || state === 'skipped' ? formatDuration(result?.durationMs) : null}
+      <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+        {state === 'running' ? elapsed || copy.stageStates[state] : null}
+        {done ? formatDuration(result?.durationMs) : null}
         {state === 'failed' ? copy.stageStates[state] : null}
       </span>
     </li>
@@ -398,74 +393,58 @@ export function DesktopInstallOverlay({ enabled = true }: DesktopInstallOverlayP
 
   if (state.setupChoice) {
     return (
-      <div className="fixed inset-0 z-(--z-setup) flex items-center justify-center bg-background/90 p-4 backdrop-blur-md">
-        <div className="w-full max-w-2xl rounded-xl border border-(--stroke-float) bg-card p-8 shadow-float">
-          <div className="flex items-start gap-4">
-            <BrandMark className="size-11 shrink-0" />
-            <div className="min-w-0">
-              <h2 className="text-xl font-semibold tracking-tight">{copy.setupChoiceTitle}</h2>
-              <p className="mt-1.5 text-sm text-muted-foreground">{copy.setupChoiceDesc}</p>
-            </div>
-          </div>
-
-          <div className="mt-6 grid gap-3 sm:grid-cols-2">
-            <button
-              className="rounded-lg border border-(--ui-stroke-tertiary) bg-(--ui-bg-quinary) p-4 text-left transition hover:bg-(--chrome-action-hover)"
-              onClick={() => setRemoteOpen(true)}
-              type="button"
-            >
-              <div className="flex items-center gap-2 text-sm font-medium">
-                <Globe className="size-4 text-muted-foreground" />
-                <span>{copy.connectExistingTitle}</span>
-              </div>
-              <p className="mt-2 text-sm leading-5 text-muted-foreground">{copy.connectExistingDesc}</p>
-            </button>
-
-            <button
-              className="rounded-lg border border-(--ui-stroke-tertiary) bg-(--ui-bg-quinary) p-4 text-left transition hover:bg-(--chrome-action-hover) disabled:cursor-wait disabled:opacity-60"
-              disabled={localStarting}
-              onClick={async () => {
-                setLocalStart({ root: activeRoot, starting: true, error: null })
-
-                try {
-                  const desktop = window.jettstuiDesktop
-
-                  if (!desktop || typeof desktop.continueBootstrapLocal !== 'function') {
-                    throw new Error(copy.localStartUnavailable)
-                  }
-
-                  await desktop.continueBootstrapLocal()
-                } catch (err) {
-                  setLocalStart({ root: activeRoot, starting: false, error: errorMessage(err) })
-                }
-              }}
-              type="button"
-            >
-              <div className="flex items-center gap-2 text-sm font-medium">
-                {localStarting ? (
-                  <Loader2 className="size-4 animate-spin text-muted-foreground" />
-                ) : (
-                  <Monitor className="size-4 text-muted-foreground" />
-                )}
-                <span>{copy.installLocalTitle}</span>
-              </div>
-              <p className="mt-2 text-sm leading-5 text-muted-foreground">{copy.installLocalDesc}</p>
-            </button>
-          </div>
-
-          {localStartError ? (
-            <div className="mt-4 flex items-start gap-2 text-sm text-destructive">
-              <AlertCircle className="mt-0.5 size-4 shrink-0" />
-              <span>{localStartError}</span>
-            </div>
-          ) : null}
-
-          <div className="mt-6 text-xs text-muted-foreground">
+      <SetupScreen
+        className="z-(--z-setup)"
+        description={copy.setupChoiceDesc}
+        footer={
+          <span className="text-xs text-muted-foreground">
             {copy.installTo}{' '}
-            <code className="font-mono text-(--ui-text-secondary)">{state.setupChoice.activeRoot}</code>
-          </div>
+            <code className="font-mono break-all text-(--ui-text-secondary)">{state.setupChoice.activeRoot}</code>
+          </span>
+        }
+        step="choice"
+        title={copy.setupChoiceTitle}
+      >
+        <div className="-mx-3 divide-y divide-(--ui-stroke-quaternary)">
+          <ChoiceRow
+            description={copy.installLocalDesc}
+            disabled={localStarting}
+            icon={localStarting ? Loader2 : Monitor}
+            iconClassName={localStarting ? 'animate-spin' : undefined}
+            index={2}
+            onClick={async () => {
+              setLocalStart({ root: activeRoot, starting: true, error: null })
+
+              try {
+                const desktop = window.jettstuiDesktop
+
+                if (!desktop || typeof desktop.continueBootstrapLocal !== 'function') {
+                  throw new Error(copy.localStartUnavailable)
+                }
+
+                await desktop.continueBootstrapLocal()
+              } catch (err) {
+                setLocalStart({ root: activeRoot, starting: false, error: errorMessage(err) })
+              }
+            }}
+            title={copy.installLocalTitle}
+          />
+          <ChoiceRow
+            description={copy.connectExistingDesc}
+            icon={Globe}
+            index={3}
+            onClick={() => setRemoteOpen(true)}
+            title={copy.connectExistingTitle}
+          />
         </div>
-      </div>
+
+        {localStartError ? (
+          <div className="mt-4 flex items-start gap-2 text-sm text-destructive" role="alert">
+            <AlertCircle className="mt-0.5 size-4 shrink-0" />
+            <span>{localStartError}</span>
+          </div>
+        ) : null}
+      </SetupScreen>
     )
   }
 
@@ -478,54 +457,49 @@ export function DesktopInstallOverlay({ enabled = true }: DesktopInstallOverlayP
     const platformLabel = ups.platform === 'darwin' ? 'macOS' : ups.platform === 'linux' ? 'Linux' : ups.platform
 
     return (
-      <div className="fixed inset-0 z-(--z-setup) flex items-center justify-center bg-background/90 backdrop-blur-md">
-        <div className="w-full max-w-xl rounded-xl border border-(--stroke-float) bg-card p-8 shadow-float">
-          <h2 className="text-xl font-semibold tracking-tight">{copy.oneTimeTitle}</h2>
-          <p className="mt-2 text-sm text-muted-foreground">{copy.unsupportedDesc(platformLabel)}</p>
-
-          <div className="mt-4">
-            <div className="mb-1.5 text-xs font-medium text-muted-foreground">{copy.installCommand}</div>
-            <pre className="overflow-x-auto rounded-md border border-(--stroke-float) px-3 py-2.5 font-mono text-[12px]">
-              <code>{ups.installCommand}</code>
-            </pre>
-            <div className="mt-2 flex items-center gap-2">
-              <Button
-                onClick={() => {
-                  void navigator.clipboard?.writeText(ups.installCommand).catch(() => {})
-                }}
-                size="sm"
-                variant="secondary"
-              >
-                {copy.copyCommand}
-              </Button>
-              <Button
-                onClick={() => {
-                  window.jettstuiDesktop?.openExternal?.(ups.docsUrl)
-                }}
-                size="sm"
-                variant="ghost"
-              >
-                {copy.viewDocs}
-              </Button>
-            </div>
-          </div>
-
-          <div className="mt-6 flex items-center justify-between pt-2">
-            <span className="text-xs text-muted-foreground">
-              {copy.installTo} <code className="font-mono text-(--ui-text-secondary)">{ups.activeRoot}</code>
-            </span>
-            <div className="flex items-center gap-2">
-              <Button onClick={() => setRemoteOpen(true)} size="sm" variant="secondary">
-                <Globe className="size-4" />
-                {copy.connectExistingShort}
-              </Button>
-              <Button onClick={() => window.location.reload()} size="sm" variant="default">
-                {copy.retryAfterRun}
-              </Button>
-            </div>
-          </div>
+      <SetupScreen
+        className="z-(--z-setup)"
+        description={copy.unsupportedDesc(platformLabel)}
+        footer={
+          <>
+            <Button className="-ml-2" onClick={() => setRemoteOpen(true)} variant="ghost">
+              <Globe className="size-4" />
+              {copy.connectExistingShort}
+            </Button>
+            <Button onClick={() => window.location.reload()}>{copy.retryAfterRun}</Button>
+          </>
+        }
+        step="unsupported"
+        title={copy.oneTimeTitle}
+      >
+        <div className="mb-1.5 text-xs text-muted-foreground">{copy.installCommand}</div>
+        <pre className="overflow-x-auto rounded-md border border-(--ui-stroke-tertiary) px-3 py-2.5 font-mono text-xs">
+          <code>{ups.installCommand}</code>
+        </pre>
+        <div className="mt-2 flex items-center gap-2">
+          <Button
+            onClick={() => {
+              void navigator.clipboard?.writeText(ups.installCommand).catch(() => {})
+            }}
+            size="sm"
+            variant="secondary"
+          >
+            {copy.copyCommand}
+          </Button>
+          <Button
+            onClick={() => {
+              window.jettstuiDesktop?.openExternal?.(ups.docsUrl)
+            }}
+            size="sm"
+            variant="ghost"
+          >
+            {copy.viewDocs}
+          </Button>
         </div>
-      </div>
+        <p className="mt-4 text-xs text-muted-foreground">
+          {copy.installTo} <code className="font-mono break-all text-(--ui-text-secondary)">{ups.activeRoot}</code>
+        </p>
+      </SetupScreen>
     )
   }
 
@@ -543,136 +517,19 @@ export function DesktopInstallOverlay({ enabled = true }: DesktopInstallOverlayP
   // stream (e.g. "0 of 2" pinned at 0% for the whole first stage).
   const progressUnits = completedCount + (!failed && currentStage ? 0.5 : 0)
   const progressPct = totalCount > 0 ? Math.round((progressUnits / totalCount) * 100) : 0
-  const currentStartedAt = currentStage ? state.stages[currentStage]?.startedAt : null
-  const currentElapsed = typeof currentStartedAt === 'number' ? formatElapsed(now - currentStartedAt) : ''
 
   return (
-    <div className="fixed inset-0 z-(--z-setup) flex items-center justify-center bg-background/90 backdrop-blur-md p-4">
-      <div className="flex w-full max-w-2xl max-h-[90vh] flex-col rounded-xl border border-(--stroke-float) bg-card shadow-float">
-        {/* Header -- always visible, never scrolls */}
-        <div className="flex flex-shrink-0 items-start gap-4 p-8 pb-4">
-          {!failed && <BrandMark className="size-11 shrink-0" />}
-          <div className="min-w-0">
-            <h2 className="text-xl font-semibold tracking-tight">
-              {failed ? copy.failedTitle : state.active ? copy.settingUpTitle : copy.finishingTitle}
-            </h2>
-            <p className="mt-1.5 text-sm text-muted-foreground">{failed ? copy.failedDesc : copy.activeDesc}</p>
-          </div>
-        </div>
-
-        {/* Scrollable middle: progress, stages, error block, log */}
-        <div className="min-h-0 flex-1 overflow-y-auto px-8 pb-2">
-          {totalCount > 0 && (
-            <div className="mb-4">
-              <div className="mb-1 flex items-center justify-between text-xs text-muted-foreground">
-                <span>
-                  {copy.progress(completedCount, totalCount)}
-                  {currentStage && copy.currentStage(formatStageName(currentStage))}
-                  {currentElapsed && ` (${currentElapsed})`}
-                </span>
-                <span className="tabular-nums">{progressPct}%</span>
-              </div>
-              <Progress
-                aria-label={copy.progress(completedCount, totalCount)}
-                className="bg-(--ui-bg-tertiary)"
-                destructive={failed}
-                value={progressPct / 100}
-              />
-            </div>
-          )}
-
-          {totalCount === 0 && state.active && (
-            <div className="mb-4 flex items-center gap-2.5 text-sm text-muted-foreground">
-              <Loader className="size-5" type="fourier-flow" />
-              <span>{copy.fetchingManifest}</span>
-            </div>
-          )}
-
-          {failed && state.error && (
-            <div className="mb-4 flex items-start gap-2 text-sm">
-              <ErrorIcon className="mt-0.5 shrink-0" size="1rem" />
-              <div className="min-w-0">
-                <div className="font-medium text-destructive">{copy.error}</div>
-                <p className="mt-0.5 whitespace-pre-wrap break-words text-foreground/90">{state.error}</p>
-              </div>
-            </div>
-          )}
-
-          {stages.length > 0 && (
-            <ol className="mb-4 space-y-0.5">
-              {stages.map(stage => (
-                <StageRow descriptor={stage} key={stage.name} now={now} result={state.stages[stage.name]} />
-              ))}
-            </ol>
-          )}
-
-          <div className="pt-3">
-            <Button
-              className="-ml-2 text-muted-foreground hover:text-foreground"
-              onClick={() => setLogOpen(v => !v)}
-              size="xs"
-              type="button"
-              variant="ghost"
-            >
-              {logOpen ? <ChevronDown className={iconSize.sm} /> : <ChevronRight className={iconSize.sm} />}
-              <span>{logOpen ? copy.hideOutput : copy.showOutput}</span>
-              <span className="ml-1 tabular-nums">({copy.lines(state.log.length)})</span>
-            </Button>
-
-            {logOpen && (
-              <LogView className={cn('mt-2', failed ? 'max-h-96' : 'max-h-64')}>
-                {state.log.length === 0 ? (
-                  <div>{copy.noOutput}</div>
-                ) : (
-                  <>
-                    {state.log.map((entry, i) => (
-                      <div className={cn(entry.stream === 'stderr' && 'text-muted-foreground/70')} key={i}>
-                        {entry.stage ? <span className="text-muted-foreground/60">[{entry.stage}] </span> : null}
-                        <span>{entry.line}</span>
-                      </div>
-                    ))}
-                    <div ref={logEndRef} />
-                  </>
-                )}
-              </LogView>
-            )}
-          </div>
-        </div>
-
-        {/* Active footer: let the user actually cancel a running install. */}
-        {state.active && !failed && (
-          <div className="flex-shrink-0 bg-card p-4">
-            <div className="flex items-center justify-end">
-              <Button
-                disabled={cancelling}
-                onClick={async () => {
-                  setCancelling(true)
-
-                  try {
-                    await window.jettstuiDesktop?.cancelBootstrap?.()
-                  } catch {
-                    // ignore -- the failed/cancelled event will surface the result
-                  }
-                }}
-                size="sm"
-                variant="ghost"
-              >
-                {cancelling ? <Loader className="size-4" type="fourier-flow" /> : null}
-                {cancelling ? copy.cancelling : copy.cancelInstall}
-              </Button>
-            </div>
-          </div>
-        )}
-
-        {/* Footer -- always visible, never scrolls; only renders on failure */}
-        {failed && (
-          <div className="flex-shrink-0 bg-card p-4">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs text-muted-foreground">
-                {copy.transcriptSaved}{' '}
-                <code className="font-mono text-(--ui-text-secondary)">%LOCALAPPDATA%\jettstui\logs\</code>
-              </span>
-              <div className="flex gap-2">
+    <SetupScreen
+      className="z-(--z-setup)"
+      description={failed ? copy.failedDesc : copy.activeDesc}
+      footer={
+        failed ? (
+          <>
+            <span className="text-xs text-muted-foreground">
+              {copy.transcriptSaved}{' '}
+              <code className="font-mono text-(--ui-text-secondary)">%LOCALAPPDATA%\jettstui\logs\</code>
+            </span>
+            <div className="flex gap-2">
                 <Button
                   onClick={async () => {
                     const text = state.log
@@ -713,11 +570,126 @@ export function DesktopInstallOverlay({ enabled = true }: DesktopInstallOverlayP
                 >
                   {copy.reloadRetry}
                 </Button>
+            </div>
+          </>
+        ) : state.active ? (
+              <Button
+                disabled={cancelling}
+                onClick={async () => {
+                  setCancelling(true)
+
+                  try {
+                    await window.jettstuiDesktop?.cancelBootstrap?.()
+                  } catch {
+                    // ignore -- the failed/cancelled event will surface the result
+                  }
+                }}
+                size="sm"
+                variant="ghost"
+              >
+                {cancelling ? <Loader className="size-4" type="fourier-flow" /> : null}
+                {cancelling ? copy.cancelling : copy.cancelInstall}
+              </Button>
+        ) : null
+      }
+      progress={progressPct / 100}
+      step={failed ? 'failed' : 'installing'}
+      title={failed ? copy.failedTitle : state.active ? copy.settingUpTitle : copy.finishingTitle}
+    >
+          {totalCount > 0 && (
+            <div className="mb-4 flex items-center justify-between gap-3 text-xs text-muted-foreground" role="status">
+              <span className="min-w-0 truncate">
+                {copy.progress(completedCount, totalCount)}
+                {currentStage && copy.currentStage(formatStageName(currentStage))}
+              </span>
+              <span className="tabular-nums">{progressPct}%</span>
+            </div>
+          )}
+
+          {totalCount === 0 && state.active && (
+            <p className="mb-4 text-sm text-muted-foreground" role="status">
+              {copy.fetchingManifest}
+            </p>
+          )}
+
+          {failed && state.error && (
+            <div className="mb-4 flex items-start gap-2 text-sm">
+              <ErrorIcon className="mt-0.5 shrink-0" size="1rem" />
+              <div className="min-w-0">
+                <div className="font-medium text-destructive">{copy.error}</div>
+                <p className="mt-0.5 whitespace-pre-wrap break-words text-foreground/90">{state.error}</p>
               </div>
             </div>
+          )}
+
+          {stages.length > 0 && (
+            <ol className="mb-4">
+              {stages.map((stage, index) => (
+                <StageRow descriptor={stage} index={index} key={stage.name} now={now} result={state.stages[stage.name]} />
+              ))}
+            </ol>
+          )}
+
+          <div className="pt-3">
+            <Button
+              className="-ml-2 text-muted-foreground hover:text-foreground"
+              onClick={() => setLogOpen(v => !v)}
+              size="xs"
+              type="button"
+              variant="ghost"
+            >
+              {logOpen ? <ChevronDown className={iconSize.sm} /> : <ChevronRight className={iconSize.sm} />}
+              <span>{logOpen ? copy.hideOutput : copy.showOutput}</span>
+              <span className="ml-1 tabular-nums">({copy.lines(state.log.length)})</span>
+            </Button>
+
+            {logOpen && (
+              <LogView className={cn('mt-2', failed ? 'max-h-96' : 'max-h-64')}>
+                {state.log.length === 0 ? (
+                  <div>{copy.noOutput}</div>
+                ) : (
+                  <>
+                    {state.log.map((entry, i) => (
+                      <div className={cn(entry.stream === 'stderr' && 'text-muted-foreground/70')} key={i}>
+                        {entry.stage ? <span className="text-muted-foreground/60">[{entry.stage}] </span> : null}
+                        <span>{entry.line}</span>
+                      </div>
+                    ))}
+                    <div ref={logEndRef} />
+                  </>
+                )}
+              </LogView>
+            )}
           </div>
-        )}
-      </div>
-    </div>
+    </SetupScreen>
+  )
+}
+
+interface ChoiceRowProps {
+  description: string
+  disabled?: boolean
+  icon: React.ComponentType<{ className?: string }>
+  iconClassName?: string
+  index: number
+  onClick: () => void
+  title: string
+}
+
+function ChoiceRow({ description, disabled, icon: Icon, iconClassName, index, onClick, title }: ChoiceRowProps) {
+  return (
+    <button
+      className="setup-row group flex w-full items-start gap-3 rounded-md px-3 py-4 text-left transition-colors hover:bg-(--ui-control-hover-background) disabled:cursor-wait disabled:opacity-60"
+      disabled={disabled}
+      onClick={onClick}
+      style={{ '--i': index } as React.CSSProperties}
+      type="button"
+    >
+      <Icon className={cn('mt-0.5 size-4 shrink-0 text-muted-foreground', iconClassName)} />
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-medium">{title}</span>
+        <span className="mt-1 block text-sm leading-5 text-muted-foreground">{description}</span>
+      </span>
+      <ChevronRight className="mt-0.5 size-4 shrink-0 text-muted-foreground transition group-hover:translate-x-0.5" />
+    </button>
   )
 }

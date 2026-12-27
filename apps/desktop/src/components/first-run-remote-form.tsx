@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
-import { BrandMark } from '@/components/brand-mark'
+import { SetupScreen } from '@/components/setup-screen'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import type { DesktopConnectionProbeResult } from '@/global'
@@ -222,17 +222,34 @@ export function FirstRunRemoteForm({ onBack }: FirstRunRemoteFormProps) {
   }
 
   return (
-    <div className="fixed inset-0 z-(--z-setup) flex items-center justify-center bg-background/90 p-4 backdrop-blur-md">
-      <div className="flex w-full max-w-xl flex-col rounded-xl border border-(--stroke-float) bg-card p-8 shadow-float">
-        <div className="flex items-start gap-4">
-          <BrandMark className="size-11 shrink-0" />
-          <div className="min-w-0">
-            <h2 className="text-xl font-semibold tracking-tight">{copy.remoteSetupTitle}</h2>
-            <p className="mt-1.5 text-sm text-muted-foreground">{copy.remoteSetupDesc}</p>
+    <SetupScreen
+      className="z-(--z-setup)"
+      description={copy.remoteSetupDesc}
+      footer={<>
+          <Button disabled={applying} onClick={onBack} size="sm" variant="ghost">
+            {copy.backToSetup}
+          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              disabled={testing || applying || !canTest}
+              onClick={() => void testRemote()}
+              size="sm"
+              variant="secondary"
+            >
+              {testing ? <Loader2 className="size-4 animate-spin" /> : null}
+              {copy.testConnection}
+            </Button>
+            <Button disabled={applying || !canApply} onClick={() => void applyRemote()} size="sm">
+              {applying ? <Loader2 className="size-4 animate-spin" /> : null}
+              {copy.applyRemote}
+            </Button>
           </div>
-        </div>
-
-        <div className="mt-6 grid gap-4">
+      </>}
+      progress={0.4}
+      step="remote"
+      title={copy.remoteSetupTitle}
+    >
+        <div className="grid gap-4">
           <label className="grid gap-1.5">
             <span className="text-xs font-medium text-muted-foreground">{copy.remoteUrlTitle}</span>
             <Input
@@ -318,28 +335,6 @@ export function FirstRunRemoteForm({ onBack }: FirstRunRemoteFormProps) {
             </div>
           ) : null}
         </div>
-
-        <div className="mt-7 flex flex-wrap items-center justify-between gap-3">
-          <Button disabled={applying} onClick={onBack} size="sm" variant="ghost">
-            {copy.backToSetup}
-          </Button>
-          <div className="flex items-center gap-2">
-            <Button
-              disabled={testing || applying || !canTest}
-              onClick={() => void testRemote()}
-              size="sm"
-              variant="secondary"
-            >
-              {testing ? <Loader2 className="size-4 animate-spin" /> : null}
-              {copy.testConnection}
-            </Button>
-            <Button disabled={applying || !canApply} onClick={() => void applyRemote()} size="sm">
-              {applying ? <Loader2 className="size-4 animate-spin" /> : null}
-              {copy.applyRemote}
-            </Button>
-          </div>
-        </div>
-      </div>
-    </div>
+    </SetupScreen>
   )
 }

@@ -1,0 +1,21 @@
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+dependencyResolutionManagement {
+    repositoriesMode = RepositoriesMode.FAIL_ON_PROJECT_REPOS
+    repositories {
+        google()
+        mavenCentral()
+        // Only for Termux, which publishes nowhere else.
+        maven {
+            url = 'https://jitpack.io'
+            content { includeGroup 'com.termux.termux-app' }
+        }
+    }
+}
+rootProject.name = 'JettsTUI'
+include ':app'

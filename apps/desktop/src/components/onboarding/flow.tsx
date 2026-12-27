@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 
 import { ModelPickerDialog } from '@/components/model-picker'
+import { SetupScreen, SetupTick } from '@/components/setup-screen'
 import { Button } from '@/components/ui/button'
 import { ErrorIcon } from '@/components/ui/error-state'
 import { Input } from '@/components/ui/input'
@@ -23,15 +24,16 @@ import {
   submitOnboardingCode
 } from '@/store/onboarding'
 
-import { DecodedLabel, GlyphText, HackeryButton, useScramble } from './glyph'
 import { providerTitle } from './providers'
 
 export function FlowPanel({
+  children,
   ctx,
   flow,
   leaving,
   onBegin
 }: {
+  children?: React.ReactNode
   ctx: OnboardingContext
   flow: OnboardingFlow
   leaving: boolean
@@ -40,46 +42,60 @@ export function FlowPanel({
   const { t } = useI18n()
   const title = 'provider' in flow && flow.provider ? providerTitle(flow.provider) : ''
 
+  const screen = { children, className: 'z-(--z-onboarding)' }
+
   if (flow.status === 'starting') {
-    return <Status>{t.onboarding.startingSignIn(title)}</Status>
+    return <SetupScreen {...screen} progress={0.4} step="starting" title={t.onboarding.startingSignIn(title)} />
   }
 
   if (flow.status === 'submitting') {
-    return <Status>{t.onboarding.verifyingCode(title)}</Status>
+    return <SetupScreen {...screen} progress={0.75} step="submitting" title={t.onboarding.verifyingCode(title)} />
   }
 
   if (flow.status === 'success') {
-    return <DecodedLabel text={t.onboarding.connectedPicking(title)} />
+    return <SetupScreen {...screen} progress={0.9} step="success" title={t.onboarding.connectedPicking(title)} />
   }
 
   if (flow.status === 'confirming_model') {
-    return <ConfirmingModelPanel flow={flow} leaving={leaving} onBegin={onBegin} profile={ctx.profile} />
+    return (
+      <ConfirmingModelPanel flow={flow} leaving={leaving} onBegin={onBegin} profile={ctx.profile}>
+        {children}
+      </ConfirmingModelPanel>
+    )
   }
 
   if (flow.status === 'error') {
     return (
-      <div className="grid gap-3">
-        <div className="flex items-center gap-1.5 text-sm text-destructive">
-          <ErrorIcon className="shrink-0" size="0.875rem" />
+      <SetupScreen
+        {...screen}
+        footer={
+          <>
+            <Button className="-ml-2" onClick={cancelOnboardingFlow} variant="ghost">
+              {t.onboarding.pickDifferentProvider}
+            </Button>
+            {flow.provider && (
+              <Button onClick={() => flow.provider && void startProviderOAuth(flow.provider, ctx)}>
+                {t.onboarding.tryAgain}
+              </Button>
+            )}
+          </>
+        }
+        progress={0.4}
+        step="error"
+        title={title ? t.onboarding.signInWith(title) : t.onboarding.headerTitle}
+      >
+        {children}
+        <div className="flex items-start gap-1.5 text-sm text-destructive" role="alert">
+          <ErrorIcon className="mt-0.5 shrink-0" size="0.875rem" />
           <span>{flow.message || t.onboarding.signInFailed}</span>
         </div>
-        <div className="flex justify-end gap-2">
-          <Button onClick={cancelOnboardingFlow} variant="outline">
-            {t.onboarding.pickDifferentProvider}
-          </Button>
-          {flow.provider && (
-            <Button onClick={() => flow.provider && void startProviderOAuth(flow.provider, ctx)}>
-              {t.onboarding.tryAgain}
-            </Button>
-          )}
-        </div>
-      </div>
+      </SetupScreen>
     )
   }
 
   if (flow.status === 'awaiting_user') {
     return (
-      <Step title={t.onboarding.signInWith(title)}>
+      <Step close={children} title={t.onboarding.signInWith(title)}>
         <ol className="list-decimal space-y-1 pl-5 text-sm text-muted-foreground">
           <li>{t.onboarding.openedBrowser(title)}</li>
           <li>{t.onboarding.authorizeThere}</li>
@@ -116,7 +132,7 @@ export function FlowPanel({
 
   if (flow.status === 'external_pending') {
     return (
-      <Step title={t.onboarding.signInWith(title)}>
+      <Step close={children} title={t.onboarding.signInWith(title)}>
         <p className="text-sm text-muted-foreground">{t.onboarding.externalPending(title)}</p>
         <CodeBlock copied={flow.copied} onCopy={() => void copyExternalCommand()} text={flow.provider.cli_command} />
         <FlowFooter
@@ -138,7 +154,7 @@ export function FlowPanel({
   }
 
   return (
-    <Step title={t.onboarding.signInWith(title)}>
+    <Step close={children} title={t.onboarding.signInWith(title)}>
       <p className="text-sm text-muted-foreground">{t.onboarding.deviceCodeOpened(title)}</p>
       <DeviceCode code={flow.start.user_code} copied={flow.copied} onCopy={() => void copyDeviceCode()} />
       <FlowFooter left={<DocsLink href={flow.start.verification_url}>{t.onboarding.reopenVerification}</DocsLink>}>
@@ -152,12 +168,12 @@ export function FlowPanel({
   )
 }
 
-function Step({ children, title }: { children: React.ReactNode; title: string }) {
+function Step({ children, close, title }: { children: React.ReactNode; close?: React.ReactNode; title: string }) {
   return (
-    <div className="grid gap-4">
-      <h3 className="text-sm font-semibold">{title}</h3>
-      {children}
-    </div>
+    <SetupScreen className="z-(--z-onboarding)" progress={0.6} step="sign-in" title={title}>
+      {close}
+      <div className="grid gap-5">{children}</div>
+    </SetupScreen>
   )
 }
 
@@ -170,7 +186,7 @@ function DeviceCode({ code, copied, onCopy }: { code: string; copied: boolean; o
   return (
     <button
       aria-label={t.onboarding.copy}
-      className="group flex w-full items-center justify-center gap-1.5"
+      className="group flex w-full flex-wrap items-center gap-1.5"
       onClick={onCopy}
       type="button"
     >
@@ -182,7 +198,7 @@ function DeviceCode({ code, copied, onCopy }: { code: string; copied: boolean; o
         ) : (
           <span
             className={cn(
-              'flex size-10 items-center justify-center rounded-md border font-mono text-xl font-semibold uppercase transition-colors',
+              'flex size-10 phone:size-8 items-center justify-center rounded-md border font-mono text-xl font-semibold uppercase transition-colors',
               copied
                 ? 'border-primary/50 text-primary'
                 : 'border-(--stroke-float) text-foreground group-hover:border-(--ui-stroke-secondary)'
@@ -215,7 +231,7 @@ function CodeBlock({ copied, onCopy, text }: { copied: boolean; onCopy: () => vo
 
 function FlowFooter({ children, left }: { children: React.ReactNode; left?: React.ReactNode }) {
   return (
-    <div className="flex items-center justify-between gap-3">
+    <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="min-w-0">{left}</div>
       <div className="flex items-center gap-3">{children}</div>
     </div>
@@ -233,19 +249,19 @@ function CancelBtn({ size = 'default' }: { size?: 'default' | 'sm' }) {
 }
 
 function ConfirmingModelPanel({
+  children,
   flow,
   leaving,
   onBegin,
   profile
 }: {
+  children?: React.ReactNode
   flow: Extract<OnboardingFlow, { status: 'confirming_model' }>
   leaving: boolean
   onBegin: () => void
   profile?: string
 }) {
   const { t } = useI18n()
-  const scrambledModel = useScramble(flow.currentModel, leaving)
-  const scrambledBegin = useScramble(t.onboarding.startChatting, leaving)
   // Local state controls whether the model picker dialog is open.
   // We reuse the existing ModelPickerDialog component (the same picker
   // available from the chat shell) rather than building an inline
@@ -268,61 +284,41 @@ function ConfirmingModelPanel({
   const freeTier = providerRow?.free_tier
 
   return (
-    <div className="grid place-items-center gap-7 py-6 text-center">
-      <DecodedLabel leaving={leaving} text={t.onboarding.connectedProvider(flow.label)} />
-
-      <div
-        className={cn(
-          'grid justify-items-center gap-1.5 transition duration-[360ms] ease-out',
-          leaving ? 'opacity-0 saturate-0' : 'opacity-100 saturate-100'
-        )}
-      >
-        <div className="flex items-center gap-2">
-          <span className="font-mono text-[0.625rem] uppercase tracking-[0.2em] text-muted-foreground">
+    <SetupScreen
+      className="z-(--z-onboarding)"
+      footer={
+        <Button autoFocus className="phone:h-12 phone:w-full" disabled={flow.saving} onClick={onBegin} size="lg">
+          {flow.saving ? <Loader2 className="animate-spin" /> : null}
+          {t.onboarding.startChatting}
+        </Button>
+      }
+      leaving={leaving}
+      progress={1}
+      step="connected"
+      title={
+        <span className="inline-flex items-center gap-2.5">
+          {t.onboarding.connectedProvider(flow.label)}
+          <SetupTick className="size-6" />
+        </span>
+      }
+    >
+      {children}
+      <div className="flex items-center justify-between gap-3 border-y border-(--ui-stroke-tertiary) py-3">
+        <div className="min-w-0">
+          <p className="text-xs text-muted-foreground">
             {t.onboarding.defaultModel}
-          </span>
-          {freeTier === true && (
-            <span className="rounded-sm bg-emerald-500/15 px-1 py-0.5 text-[0.6rem] font-semibold uppercase tracking-wide text-emerald-600 dark:text-emerald-400">
-              {t.onboarding.freeTier}
-            </span>
-          )}
-          {freeTier === false && (
-            <span className="rounded-sm bg-primary/15 px-1 py-0.5 text-[0.6rem] font-semibold uppercase tracking-wide text-primary">
-              {t.onboarding.pro}
-            </span>
+            {typeof freeTier === 'boolean' ? ` (${freeTier ? t.onboarding.freeTier : t.onboarding.pro})` : null}
+          </p>
+          <p className="truncate text-base">{flow.currentModel}</p>
+          {price && (price.input || price.output) && (
+            <p className="text-xs text-muted-foreground tabular-nums">
+              {price.free ? t.onboarding.free : t.onboarding.price(price.input || '?', price.output || '?')}
+            </p>
           )}
         </div>
-        <p className="font-mono text-base">
-          <GlyphText text={scrambledModel} />
-        </p>
-        {price && (price.input || price.output) && (
-          <p className="font-mono text-xs text-muted-foreground">
-            {price.free ? t.onboarding.free : t.onboarding.price(price.input || '?', price.output || '?')}
-          </p>
-        )}
-        <Button
-          className="mt-0.5 text-xs"
-          disabled={flow.saving}
-          onClick={() => setPickerOpen(true)}
-          size="inline"
-          variant="text"
-        >
+        <Button disabled={flow.saving} onClick={() => setPickerOpen(true)} variant="outline">
           {t.onboarding.change}
         </Button>
-      </div>
-
-      <div
-        className={cn(
-          'transition duration-[360ms] ease-out',
-          leaving ? 'opacity-0 saturate-0' : 'opacity-100 saturate-100'
-        )}
-      >
-        <HackeryButton
-          disabled={flow.saving}
-          label={<GlyphText text={scrambledBegin} />}
-          loading={flow.saving}
-          onClick={onBegin}
-        />
       </div>
 
       {/*
@@ -344,7 +340,7 @@ function ConfirmingModelPanel({
         open={pickerOpen}
         profile={profile}
       />
-    </div>
+    </SetupScreen>
   )
 }
 

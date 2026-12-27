@@ -2445,8 +2445,8 @@ export const zhHant = defineLocale({
   },
 
   onboarding: {
-    headerTitle: '開始設定 JettsTUI',
-    headerDesc: '連線模型提供方即可開始聊天。大多數選項只需一次點擊。',
+    headerTitle: '連接模型',
+    headerDesc: '選擇執行 AI 的提供方。之後可在設定中變更。',
     preparingInstall: 'JettsTUI 正在完成安裝。首次執行通常不到一分鐘。',
     starting: '正在啟動 JettsTUI…',
     lookingUpProviders: '正在查詢提供方...',
