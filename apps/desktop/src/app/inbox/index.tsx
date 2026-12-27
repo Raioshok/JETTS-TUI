@@ -205,14 +205,14 @@ function NeedsYouCard({ onOpen, request, title }: { onOpen: () => void; request:
           <div className="flex gap-2">
             <Button
               disabled={busy}
-              onClick={() => void send(() => answerApproval(request.runtimeId, 'once'))}
+              onClick={() => void send(() => answerApproval(approval, 'once'))}
               size="sm"
             >
               {c.allow}
             </Button>
             <Button
               disabled={busy}
-              onClick={() => void send(() => answerApproval(request.runtimeId, 'deny'))}
+              onClick={() => void send(() => answerApproval(approval, 'deny'))}
               size="sm"
               variant="outline"
             >

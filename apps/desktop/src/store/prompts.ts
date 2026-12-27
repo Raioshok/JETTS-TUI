@@ -67,9 +67,8 @@ function keyedPromptStore<T extends KeyedPrompt>(): PromptStore<T> {
   }
 }
 
-// Approval is session-keyed on the backend (one in-flight approval per session,
-// resolved via approval.respond {choice, session_id}). It carries no request_id,
-// unlike sudo/secret which are _block()-style request/response.
+// Several approvals can wait in one session (subagents, execute_code). They are
+// shown one at a time, oldest first, and each answer names its request.
 export interface ApprovalRequest extends KeyedPrompt {
   // false when the backend won't honor a permanent allow (tirith warning) → hide "Always allow".
   allowPermanent?: boolean
@@ -78,6 +77,10 @@ export interface ApprovalRequest extends KeyedPrompt {
   description: string
   /** Ties a desktop notification's buttons to this request, not to a later one. */
   notificationId?: string
+  /** Raised while another waited, so the tool row on screen may not be its own. */
+  queued?: boolean
+  /** Absent from backends that only answer the oldest request. */
+  requestId?: string
   smartDenied?: boolean
 }
 
@@ -102,8 +105,48 @@ const $approvalInlineAnchors = atom<Record<string, number>>({})
 export const $approvalRequest = approval.$active
 /** Every parked approval by runtime session id, for surfaces that list them all. */
 export const $approvalRequests = approval.$all
-export const setApprovalRequest = approval.set
-export const clearApprovalRequest = approval.clear
+
+// Behind the one shown, by session. Not rendered, so not an atom.
+const approvalQueues = new Map<string, ApprovalRequest[]>()
+
+/** Show a request, or line it up behind the one already shown in its session. */
+export function setApprovalRequest(request: ApprovalRequest): void {
+  const key = keyFor(request.sessionId)
+
+  if (approval.$all.get()[key]) {
+    approvalQueues.set(key, [...(approvalQueues.get(key) ?? []), { ...request, queued: true }])
+  } else {
+    approval.set(request)
+  }
+}
+
+/** Every approval waiting in a session: the one shown first, then the rest. */
+export function pendingApprovals(sessionId: string | null): ApprovalRequest[] {
+  const key = keyFor(sessionId)
+  const shown = approval.$all.get()[key]
+
+  return shown ? [shown, ...(approvalQueues.get(key) ?? [])] : []
+}
+
+/** Drop an answered request and show the next one waiting in its session. */
+export function settleApprovalRequest(request: ApprovalRequest): void {
+  const [shown, ...rest] = pendingApprovals(request.sessionId).filter(waiting => waiting !== request)
+
+  if (!shown) {
+    clearApprovalRequest(request.sessionId)
+
+    return
+  }
+
+  approvalQueues.set(keyFor(request.sessionId), rest)
+  approval.set(shown)
+}
+
+/** Drop every approval waiting in a session (its turn ended). */
+export function clearApprovalRequest(sessionId: string | null): void {
+  approvalQueues.delete(keyFor(sessionId))
+  approval.clear(sessionId)
+}
 
 /** The prompt request for one specific session — the tile counterpart of the
  *  active-session `$*Request` views (same map, fixed key). */
@@ -168,6 +211,7 @@ export function sessionAwaitingInput(sessionId: string | null) {
 // or every parked prompt when no session is given (global reset / tests).
 export function clearAllPrompts(sessionId?: string | null): void {
   if (sessionId === undefined) {
+    approvalQueues.clear()
     approval.reset()
     sudo.reset()
     secret.reset()
@@ -176,7 +220,7 @@ export function clearAllPrompts(sessionId?: string | null): void {
     return
   }
 
-  approval.clear(sessionId)
+  clearApprovalRequest(sessionId)
   sudo.clear(sessionId)
   secret.clear(sessionId)
 }

@@ -69,7 +69,7 @@ export type GatewayEventPayload = {
   /** background.complete: which `/background` prompt this answers. */
   task_id?: string
   chunk?: string
-  // clarify.request
+  // clarify.request (request_id: also approval / sudo / secret)
   request_id?: string
   question?: string
   choices?: string[] | null

@@ -21,6 +21,7 @@ import tempfile
 import threading
 import time
 import unicodedata
+import uuid
 from typing import Optional
 from jettstui.config import cfg_get
 
@@ -2212,13 +2213,16 @@ def unregister_gateway_notify(session_key: str) -> None:
 
 def resolve_gateway_approval(session_key: str, choice: str,
                              resolve_all: bool = False,
-                             reason: Optional[str] = None) -> int:
+                             reason: Optional[str] = None,
+                             request_id: Optional[str] = None) -> int:
     """Called by the gateway's /approve or /deny handler to unblock
     waiting agent thread(s).
 
     When *resolve_all* is True every pending approval in the session is
-    resolved at once (``/approve all``).  Otherwise only the oldest one
-    is resolved (FIFO).
+    resolved at once (``/approve all``).  With *request_id* only that request
+    is resolved, and nothing when it is no longer waiting: an answer must never
+    reach a command the user was not shown.  Otherwise the oldest one is
+    resolved (FIFO).
 
     *reason* is an optional free-text explanation attached to an explicit
     deny (``/deny <reason>``).  It is relayed back to the agent in the
@@ -2233,6 +2237,10 @@ def resolve_gateway_approval(session_key: str, choice: str,
         if resolve_all:
             targets = list(queue)
             queue.clear()
+        elif request_id:
+            targets = [e for e in queue if e.data.get("request_id") == request_id]
+            for entry in targets:
+                queue.remove(entry)
         else:
             targets = [queue.pop(0)]
         if not queue:
@@ -3252,6 +3260,8 @@ def _await_gateway_decision(session_key: str, notify_cb, approval_data: dict,
     primary_key = approval_data.get("pattern_key", "")
     all_keys = approval_data.get("pattern_keys", [primary_key])
 
+    # Lets a client answer this exact request when several are waiting.
+    approval_data = {**approval_data, "request_id": uuid.uuid4().hex}
     entry = _ApprovalEntry(approval_data)
     with _lock:
         _gateway_queues.setdefault(session_key, []).append(entry)

@@ -10,7 +10,7 @@ import {
   setNativeNotifyKind
 } from './native-notifications'
 import { __resetNativeNotifyBaselineForTests, markNativeNotifyBaseline } from './notify-baseline'
-import { $approvalRequest, setApprovalRequest } from './prompts'
+import { $approvalRequest, clearAllPrompts, setApprovalRequest } from './prompts'
 import { $activeSessionId, setActiveSessionId } from './session'
 
 const desktopWindow = window as unknown as { jettstuiDesktop?: Window['jettstuiDesktop'] }
@@ -205,6 +205,7 @@ describe('respondToApprovalAction', () => {
   })
 
   afterEach(() => {
+    clearAllPrompts()
     $gateway.set(null)
   })
 
@@ -222,6 +223,17 @@ describe('respondToApprovalAction', () => {
     setApprovalRequest({ command: 'rm -rf /', description: 'dangerous', notificationId: 'n1', sessionId: 'bg' })
     await respondToApprovalAction('bg', 'reject:n1')
     expect(request).toHaveBeenCalledWith('approval.respond', { choice: 'deny', session_id: 'bg' })
+  })
+
+  it('answers the request its own notification was about, not the one shown', async () => {
+    setActiveSessionId('bg')
+    setApprovalRequest({ command: 'a', description: 'd', notificationId: 'n1', requestId: 'r1', sessionId: 'bg' })
+    setApprovalRequest({ command: 'b', description: 'd', notificationId: 'n2', requestId: 'r2', sessionId: 'bg' })
+
+    await respondToApprovalAction('bg', 'approve:n2')
+
+    expect(request).toHaveBeenCalledWith('approval.respond', { choice: 'once', request_id: 'r2', session_id: 'bg' })
+    expect($approvalRequest.get()?.command).toBe('a')
   })
 
   it('never answers a newer request from an old notification', async () => {

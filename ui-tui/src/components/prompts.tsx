@@ -121,7 +121,7 @@ function PromptChoices({ choices, sel, t }: PromptChoicesProps) {
   )
 }
 
-export function ApprovalPrompt({ cols = 80, onChoice, req, t }: ApprovalPromptProps) {
+export function ApprovalPrompt({ cols = 80, onChoice, req, t, waiting = 0 }: ApprovalPromptProps) {
   const [sel, setSel] = useState(0)
   const [shownReq, setShownReq] = useState(req)
   const [settled, setSettled] = useState(false)
@@ -177,7 +177,7 @@ export function ApprovalPrompt({ cols = 80, onChoice, req, t }: ApprovalPromptPr
       cols={cols}
       hint={!settled && strayKeys ? 'Pause typing to choose, Esc for no' : 'Enter to choose, Esc for no'}
       t={t}
-      title="Run this command?"
+      title={`Run this command?${waiting ? ` (${waiting} more waiting)` : ''}`}
     >
       <Box flexDirection="column" marginTop={1} paddingLeft={3}>
         {shown.map((line, i) => (
@@ -325,6 +325,8 @@ interface ApprovalPromptProps {
   onChoice: (s: string) => void
   req: ApprovalReq
   t: Theme
+  /** Other commands waiting behind this one. */
+  waiting?: number
 }
 
 interface ClarifyPromptProps {

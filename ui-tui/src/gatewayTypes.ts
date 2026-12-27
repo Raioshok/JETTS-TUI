@@ -351,7 +351,8 @@ export interface ClarifyRespondResponse {
 }
 
 export interface ApprovalRespondResponse {
-  ok?: boolean
+  /** How many requests the answer reached: 0 when it had already ended. */
+  resolved?: number
 }
 
 export interface SudoRespondResponse {
@@ -675,6 +676,7 @@ export type GatewayEvent =
         choices?: string[]
         command: string
         description: string
+        request_id?: string
         smart_denied?: boolean
       }
       session_id?: string

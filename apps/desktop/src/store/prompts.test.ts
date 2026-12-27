@@ -10,9 +10,11 @@ import {
   clearApprovalRequest,
   clearSecretRequest,
   clearSudoRequest,
+  pendingApprovals,
   setApprovalRequest,
   setSecretRequest,
-  setSudoRequest
+  setSudoRequest,
+  settleApprovalRequest
 } from './prompts'
 import { $activeSessionId } from './session'
 
@@ -55,6 +57,34 @@ describe('approval prompt store', () => {
     clearApprovalRequest('s1')
 
     expect($approvalRequest.get()).toBeNull()
+  })
+
+  it('shows several requests one at a time, oldest first', () => {
+    const at = (requestId: string) => ({ command: requestId, description: 'd', requestId, sessionId: 's1' })
+
+    setApprovalRequest(at('a'))
+    setApprovalRequest(at('b'))
+
+    const first = $approvalRequest.get()!
+
+    expect(first.command).toBe('a')
+
+    settleApprovalRequest(first)
+    settleApprovalRequest(first)
+    expect($approvalRequest.get()?.command).toBe('b')
+
+    settleApprovalRequest($approvalRequest.get()!)
+    expect($approvalRequest.get()).toBeNull()
+  })
+
+  it('leaves nothing waiting once the turn ends', () => {
+    setApprovalRequest({ command: 'a', description: 'd', sessionId: 's1' })
+    setApprovalRequest({ command: 'b', description: 'd', sessionId: 's1' })
+    clearAllPrompts('s1')
+
+    expect(pendingApprovals('s1')).toEqual([])
+    setApprovalRequest({ command: 'c', description: 'd', sessionId: 's1' })
+    expect(pendingApprovals('s1').map(waiting => waiting.command)).toEqual(['c'])
   })
 
   it('carries allowPermanent so the bar can hide "Always allow"', () => {

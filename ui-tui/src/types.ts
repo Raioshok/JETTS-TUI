@@ -95,6 +95,9 @@ export interface ApprovalReq {
   choices?: string[]
   command: string
   description: string
+  /** Ties the answer to this command when several are waiting. */
+  requestId?: string
+  sessionId?: string
   smartDenied?: boolean
 }
 

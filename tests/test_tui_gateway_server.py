@@ -14232,3 +14232,55 @@ def test_session_usage_adds_account_limits_only_when_asked(monkeypatch):
 
     monkeypatch.setattr(account_usage, "fetch_account_usage", broken)
     assert usage(limits=True)["limits"] == []
+
+
+def test_approval_answer_reaches_the_named_request_only(monkeypatch):
+    """Two commands wait; the answer runs the one it names, whatever the order."""
+    import threading
+
+    from tools import approval
+
+    sent = []
+    decisions = {}
+    monkeypatch.setitem(
+        server._sessions, "two-sid", {"agent": None, "session_key": "two-key"}
+    )
+    monkeypatch.setattr(server, "_emit", lambda event, sid, payload: sent.append(payload))
+
+    def ask(command):
+        decisions[command] = approval._await_gateway_decision(
+            "two-key",
+            lambda data: server._emit_approval_request("two-sid", data),
+            {"command": command, "description": command},
+        )
+
+    threads = []
+    for index, command in enumerate(("first", "second")):
+        thread = threading.Thread(target=ask, args=(command,), daemon=True)
+        thread.start()
+        threads.append(thread)
+        deadline = time.monotonic() + 10
+        while len(sent) <= index and time.monotonic() < deadline:
+            time.sleep(0.01)
+
+    ids = {payload["command"]: payload["request_id"] for payload in sent}
+
+    def answer(choice, request_id):
+        return server.handle_request(
+            {
+                "id": "1",
+                "method": "approval.respond",
+                "params": {"session_id": "two-sid", "choice": choice, "request_id": request_id},
+            }
+        )["result"]["resolved"]
+
+    assert answer("once", ids["second"]) == 1
+    threads[1].join(10)
+    assert decisions["second"]["choice"] == "once"
+    assert "first" not in decisions
+
+    # Answering it again must not spill over to the one still waiting.
+    assert answer("always", ids["second"]) == 0
+    assert answer("deny", ids["first"]) == 1
+    threads[0].join(10)
+    assert decisions["first"]["choice"] == "deny"

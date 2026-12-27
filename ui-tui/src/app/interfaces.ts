@@ -285,6 +285,8 @@ export interface OverlayState {
   agents: boolean
   agentsInitialHistoryIndex: number
   approval: ApprovalReq | null
+  /** Commands waiting behind the one shown, oldest first. */
+  approvalQueue: ApprovalReq[]
   clarify: ClarifyReq | null
   confirm: ConfirmReq | null
   /** Ambient widget apps — glanceable dock, non-blocking (never in $isBlocked). */
@@ -420,6 +422,7 @@ export interface UseComposerStateResult {
 
 export interface InputHandlerActions {
   activateLiveSession: (id: string) => void
+  answerApproval: (choice: string) => void
   answerClarify: (answer: string) => void
   appendMessage: (msg: Msg) => void
   die: () => void

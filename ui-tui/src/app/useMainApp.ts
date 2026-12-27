@@ -21,6 +21,7 @@ import { composeTabTitle, fmtProjectCwdBranch, shortCwd } from '../domain/paths.
 import { sessionScopedModelArg } from '../domain/slash.js'
 import { type GatewayClient } from '../gatewayClient.js'
 import type {
+  ApprovalRespondResponse,
   ClarifyRespondResponse,
   ClipboardPasteResponse,
   ConfigSetResponse,
@@ -48,7 +49,7 @@ import { createSlashHandler } from './createSlashHandler.js'
 import { planGatewayRecovery } from './gatewayRecovery.js'
 import { getInputSelection } from './inputSelectionStore.js'
 import { type GatewayRpc, type TranscriptRow } from './interfaces.js'
-import { $overlayState, patchOverlayState } from './overlayStore.js'
+import { $overlayState, getOverlayState, patchOverlayState, settleApproval } from './overlayStore.js'
 import { $goodVibesTick } from './petFlashStore.js'
 import { scrollWithSelectionBy } from './scroll.js'
 import { turnController } from './turnController.js'
@@ -687,6 +688,37 @@ export function useMainApp(gw: GatewayClient) {
     }
   }, [rpc, stdout, ui.sid])
 
+  const answerApproval = useCallback(
+    async (choice: string) => {
+      const req = getOverlayState().approval
+
+      if (!req) {
+        return
+      }
+
+      const r = await rpc<ApprovalRespondResponse>('approval.respond', {
+        choice,
+        request_id: req.requestId,
+        session_id: req.sessionId ?? ui.sid
+      })
+
+      if (!r) {
+        return
+      }
+
+      settleApproval(req)
+
+      if (r.resolved === 0) {
+        sys('that request had already ended, so your answer was not used')
+      } else {
+        patchTurnState({ outcome: choice === 'deny' ? 'denied' : `approved (${choice})` })
+      }
+
+      patchUiState({ status: getOverlayState().approval ? 'approval needed' : 'running…' })
+    },
+    [rpc, sys, ui.sid]
+  )
+
   const answerClarify = useCallback(
     (answer: string) => {
       const clarify = overlay.clarify
@@ -791,6 +823,7 @@ export function useMainApp(gw: GatewayClient) {
   const { pagerPageSize } = useInputHandlers({
     actions: {
       activateLiveSession: session.activateLiveSession,
+      answerApproval,
       answerClarify,
       appendMessage,
       die,
@@ -966,16 +999,6 @@ export function useMainApp(gw: GatewayClient) {
   const respondWith = useCallback(
     (method: string, params: Record<string, unknown>, done: () => void) => rpc(method, params).then(r => r && done()),
     [rpc]
-  )
-
-  const answerApproval = useCallback(
-    (choice: string) =>
-      respondWith('approval.respond', { choice, session_id: ui.sid }, () => {
-        patchOverlayState({ approval: null })
-        patchTurnState({ outcome: choice === 'deny' ? 'denied' : `approved (${choice})` })
-        patchUiState({ status: 'running…' })
-      }),
-    [respondWith, ui.sid]
   )
 
   const answerSudo = useCallback(

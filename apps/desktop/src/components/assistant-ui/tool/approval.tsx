@@ -22,10 +22,10 @@ import { $gateway } from '@/store/gateway'
 import { notifyError } from '@/store/notifications'
 import {
   type ApprovalRequest,
-  clearApprovalRequest,
   registerApprovalInlineAnchor,
   sessionApprovalInlineVisible,
-  sessionApprovalRequest
+  sessionApprovalRequest,
+  settleApprovalRequest
 } from '@/store/prompts'
 
 import type { ToolPart } from './fallback-model'
@@ -62,10 +62,13 @@ export const PendingToolApproval: FC<{ part: ToolPart }> = ({ part }) => {
   return <InlineApprovalBar request={request} />
 }
 
+// A new request gets a fresh bar: no spinner or open dialog left from the last one.
+const barKey = (request: ApprovalRequest) => request.requestId ?? request.notificationId
+
 const InlineApprovalBar: FC<{ request: ApprovalRequest }> = ({ request }) => {
   useEffect(() => registerApprovalInlineAnchor(request.sessionId), [request.sessionId])
 
-  return <ApprovalBar request={request} surface="inline" />
+  return <ApprovalBar key={barKey(request)} request={request} surface="inline" />
 }
 
 export const PendingApprovalFallback: FC = () => {
@@ -94,7 +97,7 @@ export const PendingApprovalFallback: FC = () => {
             <span className="min-w-0 truncate text-(--ui-text-tertiary)">{request.description}</span>
           )}
         </div>
-        <ApprovalBar request={request} surface="floating" />
+        <ApprovalBar key={barKey(request)} request={request} surface="floating" />
       </div>
     </div>
   )
@@ -114,7 +117,8 @@ const ApprovalBar: FC<{ request: ApprovalRequest; surface: 'floating' | 'inline'
   // a pending row can't be expanded (no result yet), so the full command was
   // previously only reachable via the "Always allow" modal. Let the user reveal
   // it inline instead — "expand, Run" (2 clicks) rather than the modal dance.
-  const [showCommand, setShowCommand] = useState(false)
+  // Open from the start when the row above may belong to another command.
+  const [showCommand, setShowCommand] = useState(Boolean(request.queued))
   const busy = submitting !== null
   // false when the backend won't honor a permanent allow (tirith warning) → hide "Always allow".
   const allowPermanent = request.allowPermanent !== false
@@ -127,9 +131,9 @@ const ApprovalBar: FC<{ request: ApprovalRequest; surface: 'floating' | 'inline'
   const respond = useCallback(
     async (choice: ApprovalChoice) => {
       // Another bar (or the keyboard path) may have already resolved this
-      // approval; the map is the single source of truth, so bail if this
-      // session's request is gone.
-      if (busy || !sessionApprovalRequest(request.sessionId).get()) {
+      // approval; the map is the single source of truth, so bail unless this
+      // is still the request shown.
+      if (busy || sessionApprovalRequest(request.sessionId).get() !== request) {
         return
       }
 
@@ -144,16 +148,17 @@ const ApprovalBar: FC<{ request: ApprovalRequest; surface: 'floating' | 'inline'
       try {
         await gateway.request<{ resolved?: boolean }>('approval.respond', {
           choice,
+          request_id: request.requestId,
           session_id: request.sessionId ?? undefined
         })
         triggerHaptic(choice === 'deny' ? 'cancel' : 'submit')
-        clearApprovalRequest(request.sessionId)
+        settleApprovalRequest(request)
       } catch (error) {
         notifyError(error, copy.sendFailed)
         setSubmitting(null)
       }
     },
-    [busy, copy.gatewayDisconnected, copy.sendFailed, gateway, request.sessionId]
+    [busy, copy.gatewayDisconnected, copy.sendFailed, gateway, request]
   )
 
   // ⌘/Ctrl+Enter → Run, Esc → Reject.

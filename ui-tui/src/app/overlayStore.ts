@@ -1,11 +1,14 @@
 import { atom, computed } from 'nanostores'
 
+import type { ApprovalReq } from '../types.js'
+
 import type { OverlayState } from './interfaces.js'
 
 const buildOverlayState = (): OverlayState => ({
   agents: false,
   agentsInitialHistoryIndex: 0,
   approval: null,
+  approvalQueue: [],
   clarify: null,
   confirm: null,
   ambient: [],
@@ -63,6 +66,24 @@ export const getOverlayState = () => $overlayState.get()
 
 export const patchOverlayState = (next: Partial<OverlayState> | ((state: OverlayState) => OverlayState)) =>
   $overlayState.set(typeof next === 'function' ? next($overlayState.get()) : { ...$overlayState.get(), ...next })
+
+/** Show a command to approve, or line it up behind the one already on screen. */
+export const queueApproval = (req: ApprovalReq) =>
+  patchOverlayState(state =>
+    state.approval ? { ...state, approvalQueue: [...state.approvalQueue, req] } : { ...state, approval: req }
+  )
+
+/** Drop an answered request and show the next one waiting. */
+export const settleApproval = (req: ApprovalReq) =>
+  patchOverlayState(state => {
+    if (state.approval !== req) {
+      return { ...state, approvalQueue: state.approvalQueue.filter(waiting => waiting !== req) }
+    }
+
+    const [next = null, ...rest] = state.approvalQueue
+
+    return { ...state, approval: next, approvalQueue: rest }
+  })
 
 /** Full reset — used by session/turn teardown and tests. */
 export const resetOverlayState = () => $overlayState.set(buildOverlayState())

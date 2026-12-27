@@ -5,7 +5,7 @@ import { persistString, storedString } from '@/lib/storage'
 
 import { $gateway } from './gateway'
 import { withinNativeNotifyBaseline } from './notify-baseline'
-import { clearApprovalRequest, sessionApprovalRequest } from './prompts'
+import { type ApprovalRequest, pendingApprovals, settleApprovalRequest } from './prompts'
 import { $activeSessionId } from './session'
 
 // Native OS notifications (Electron `Notification`), separate from the in-app
@@ -184,17 +184,21 @@ export function dispatchNativeNotification(input: NativeNotificationInput): void
   })
 }
 
-/** Answer a session's pending approval from outside its transcript. Rejects
+/** Answer one pending approval from outside its transcript. Rejects
  *  when the answer did not reach the backend, leaving the prompt parked. */
-export async function answerApproval(sessionId: null | string, choice: 'deny' | 'once'): Promise<void> {
+export async function answerApproval(approval: ApprovalRequest, choice: 'deny' | 'once'): Promise<void> {
   const gateway = $gateway.get()
 
   if (!gateway) {
     throw new Error(translateNow('assistant.approval.gatewayDisconnected'))
   }
 
-  await gateway.request('approval.respond', { choice, session_id: sessionId ?? undefined })
-  clearApprovalRequest(sessionId)
+  await gateway.request('approval.respond', {
+    choice,
+    request_id: approval.requestId,
+    session_id: approval.sessionId ?? undefined
+  })
+  settleApprovalRequest(approval)
 }
 
 // Resolve a pending approval from a notification button, mirroring the in-app
@@ -204,12 +208,15 @@ export async function respondToApprovalAction(sessionId: null | string, actionId
   const [action, notificationId] = actionId.split(':')
   const choice = action === 'approve' ? 'once' : action === 'reject' ? 'deny' : null
 
-  if (!choice || !notificationId || sessionApprovalRequest(sessionId).get()?.notificationId !== notificationId) {
+  const approval = pendingApprovals(sessionId).find(waiting => waiting.notificationId === notificationId)
+
+  // Without an id the backend answers the oldest request, which is the one shown.
+  if (!choice || !notificationId || !approval || (approval.queued && !approval.requestId)) {
     return
   }
 
   try {
-    await answerApproval(sessionId, choice)
+    await answerApproval(approval, choice)
   } catch {
     // Leave the prompt parked so the user can still resolve it in-app.
   }

@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { createGatewayEventHandler } from '../app/createGatewayEventHandler.js'
-import { getOverlayState, patchOverlayState, resetOverlayState } from '../app/overlayStore.js'
+import { getOverlayState, patchOverlayState, resetOverlayState, settleApproval } from '../app/overlayStore.js'
 import { turnController } from '../app/turnController.js'
 import { getTurnState, resetTurnState } from '../app/turnStore.js'
 import { getUiState, patchUiState, resetUiState } from '../app/uiStore.js'
@@ -1090,6 +1090,26 @@ describe('createGatewayEventHandler', () => {
     } as any)
 
     expect(getOverlayState().approval).toMatchObject({ choices: ['once', 'deny'], smartDenied: true })
+  })
+
+  it('keeps the first command on screen while others wait, then shows them in order', () => {
+    const onEvent = createGatewayEventHandler(buildCtx([]))
+
+    for (const id of ['a', 'b', 'c']) {
+      onEvent({ payload: { command: `run ${id}`, description: id, request_id: id }, type: 'approval.request' } as any)
+    }
+
+    const first = getOverlayState().approval!
+
+    expect(first).toMatchObject({ command: 'run a', requestId: 'a' })
+
+    settleApproval(first)
+    expect(getOverlayState().approval).toMatchObject({ command: 'run b', requestId: 'b' })
+
+    // A second answer to the same request must not skip the one now shown.
+    settleApproval(first)
+    expect(getOverlayState().approval).toMatchObject({ requestId: 'b' })
+    expect(getOverlayState().approvalQueue).toHaveLength(1)
   })
 
   it('still surfaces terminal turn failures as errors', () => {
