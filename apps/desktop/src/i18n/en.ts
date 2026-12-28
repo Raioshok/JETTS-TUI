@@ -3171,6 +3171,7 @@ export const en: Translations = {
         failedToOpen: 'Failed to open',
         searched: 'Searched',
         searching: 'Searching',
+        notRun: "Didn't run",
         ran: 'Ran',
         running: 'Running',
         ranCode: 'Ran code',

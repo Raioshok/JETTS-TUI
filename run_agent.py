@@ -2305,6 +2305,25 @@ class AIAgent:
         return f"{detail}{hint}"
 
     @staticmethod
+    def _upstream_error_detail(body: Dict[str, Any], status_code: Optional[int]) -> str:
+        """The real reason behind OpenRouter's "Provider returned error", or ""."""
+        # The SDK usually hands over the inner ``error`` object as the body.
+        error = body["error"] if isinstance(body.get("error"), dict) else body
+        metadata = error.get("metadata")
+        if error.get("message") != "Provider returned error" or not isinstance(metadata, dict):
+            return ""
+        provider = str(metadata.get("provider_name") or "The provider")
+        if status_code == 404:
+            return f"{provider} is not serving this model right now. Choose another model."
+        raw = metadata.get("raw")
+        try:
+            raw = json.loads(raw)
+        except (TypeError, ValueError):
+            pass
+        detail = AIAgent._coerce_api_error_detail(raw).strip()
+        return redact_sensitive_text(f"{provider}: {detail}") if detail else ""
+
+    @staticmethod
     def _coerce_api_error_detail(value: Any) -> str:
         """Return a display-safe string for structured provider error fields."""
         if isinstance(value, str):
@@ -2379,7 +2398,7 @@ class AIAgent:
             if msg:
                 status_code = getattr(error, "status_code", None)
                 prefix = f"HTTP {status_code}: " if status_code else ""
-                msg = AIAgent._coerce_api_error_detail(msg)
+                msg = AIAgent._upstream_error_detail(body, status_code) or AIAgent._coerce_api_error_detail(msg)
                 return AIAgent._decorate_xai_entitlement_error(f"{prefix}{msg[:300]}")
 
         # SDK may leave body empty while httpx still has the payload (#36109).

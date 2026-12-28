@@ -1364,7 +1364,9 @@ function dynamicTitle(
 
     if (command) {
       const action =
-        part.toolName === 'execute_code'
+        result.status === 'blocked' || result.user_consent === false
+          ? translateNow('assistant.tool.actions.notRun')
+          : part.toolName === 'execute_code'
           ? verb(translateNow('assistant.tool.actions.runningCode'), translateNow('assistant.tool.actions.ranCode'))
           : verb(translateNow('assistant.tool.actions.running'), translateNow('assistant.tool.actions.ran'))
 

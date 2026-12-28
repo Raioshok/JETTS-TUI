@@ -3312,6 +3312,7 @@ export const zh: Translations = {
         failedToOpen: '打开失败',
         searched: '已搜索',
         searching: '正在搜索',
+        notRun: '未运行',
         ran: '已运行',
         running: '正在运行',
         ranCode: '已运行代码',

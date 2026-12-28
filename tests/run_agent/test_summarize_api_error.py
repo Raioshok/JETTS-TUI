@@ -79,3 +79,37 @@ def test_unread_streaming_response_does_not_crash_and_falls_back_to_exception_me
     assert "HTTP 429" in summary
     assert "Gemini HTTP 429: quota exceeded" in summary
 
+
+def _make_upstream_error(status_code: int, raw: Any, wrapped: bool = False) -> Exception:
+    """OpenRouter's envelope around an error from the provider it routed to."""
+    inner = {
+        "message": "Provider returned error",
+        "code": status_code,
+        "metadata": {"raw": raw, "provider_name": "Acme"},
+    }
+    err = Exception("Provider returned error")
+    err.status_code = status_code
+    err.body = {"error": inner} if wrapped else inner
+    return err
+
+
+def test_openrouter_envelope_shows_the_upstream_reason():
+    for wrapped in (False, True):
+        summary = AIAgent._summarize_api_error(
+            _make_upstream_error(429, "m:free is temporarily rate-limited upstream. Please retry shortly.", wrapped)
+        )
+        assert summary.startswith("HTTP 429: Acme: ")
+        assert "retry shortly" in summary
+
+    nested = AIAgent._summarize_api_error(_make_upstream_error(400, '{"error": {"message": "context too long"}}'))
+    assert "context too long" in nested and "{" not in nested
+
+
+def test_openrouter_missing_upstream_model_says_what_to_do():
+    summary = AIAgent._summarize_api_error(_make_upstream_error(404, '{"detail": "Function \'8c55\': Not found"}'))
+    assert "Choose another model" in summary
+    assert "8c55" not in summary
+
+
+def test_openrouter_envelope_without_details_keeps_the_original_message():
+    assert "Provider returned error" in AIAgent._summarize_api_error(_make_upstream_error(502, None))

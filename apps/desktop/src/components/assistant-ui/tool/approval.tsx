@@ -116,6 +116,7 @@ const ApprovalBar: FC<{ request: ApprovalRequest; surface: 'floating' | 'inline'
   // Open from the start: the pending row cuts the command short ("Running echo hi"
   // for `echo hi > file`), and nobody should say yes to a part they can't see.
   const [showCommand, setShowCommand] = useState(true)
+  const [moreOpen, setMoreOpen] = useState(false)
   const busy = submitting !== null
   // false when the backend won't honor a permanent allow (tirith warning) → hide "Always allow".
   const allowPermanent = request.allowPermanent !== false
@@ -161,8 +162,9 @@ const ApprovalBar: FC<{ request: ApprovalRequest; surface: 'floating' | 'inline'
   // ⌘/Ctrl+Enter → Run, Esc → Reject.
   // While the confirm dialog is open it owns the keyboard (Esc closes it), so
   // the strip-level shortcuts stand down to avoid denying the whole approval.
+  // Same for the options menu, where Esc (and Android's Back) only closes it.
   useEffect(() => {
-    if (confirmAlways) {
+    if (confirmAlways || moreOpen) {
       return
     }
 
@@ -179,7 +181,7 @@ const ApprovalBar: FC<{ request: ApprovalRequest; surface: 'floating' | 'inline'
     window.addEventListener('keydown', onKeyDown, true)
 
     return () => window.removeEventListener('keydown', onKeyDown, true)
-  }, [confirmAlways, respond])
+  }, [confirmAlways, moreOpen, respond])
 
   return (
     <div
@@ -189,25 +191,25 @@ const ApprovalBar: FC<{ request: ApprovalRequest; surface: 'floating' | 'inline'
       {request.isEdit && surface === 'inline' && (
         <div className="mb-1.5 break-words text-xs text-foreground">{request.description}</div>
       )}
-      <div className="flex items-center gap-2.5">
-        <div className="inline-flex h-6 items-stretch overflow-hidden rounded-md border border-primary/25 bg-primary/10 text-primary">
+      <div className="flex flex-wrap items-center gap-2.5">
+        <div className="inline-flex h-6 shrink-0 items-stretch phone:h-10 overflow-hidden rounded-md border border-primary/25 bg-primary/10 text-primary">
           <Button
-            className="h-full gap-1 rounded-none px-2 text-xs font-medium text-primary hover:bg-primary/15 hover:text-primary"
+            className="h-full gap-1 rounded-none px-2 text-xs font-medium phone:px-4 phone:text-sm text-primary hover:bg-primary/15 hover:text-primary"
             disabled={busy}
             onClick={() => void respond('once')}
             size="xs"
             variant="ghost"
           >
             {submitting === 'once' ? <Loader2 className="size-3 animate-spin" /> : request.isEdit ? copy.allowEdit : copy.run}
-            {submitting !== 'once' && <span className="text-[0.625rem] text-primary/60">{isMac ? '⌘⏎' : 'Ctrl⏎'}</span>}
+            {submitting !== 'once' && <span className="text-[0.625rem] text-primary/60 phone:hidden">{isMac ? '⌘⏎' : 'Ctrl⏎'}</span>}
           </Button>
           {hasMoreOptions && <span aria-hidden className="w-px self-stretch bg-primary/20" />}
           {hasMoreOptions && (
-            <DropdownMenu>
+            <DropdownMenu onOpenChange={setMoreOpen} open={moreOpen}>
               <DropdownMenuTrigger asChild>
                 <Button
                   aria-label={copy.moreOptions}
-                  className="h-full w-5 rounded-none px-0 text-primary hover:bg-primary/15 hover:text-primary"
+                  className="h-full w-5 rounded-none px-0 phone:w-10 text-primary hover:bg-primary/15 hover:text-primary"
                   disabled={busy}
                   size="xs"
                   variant="ghost"
@@ -240,20 +242,20 @@ const ApprovalBar: FC<{ request: ApprovalRequest; surface: 'floating' | 'inline'
         </div>
 
         <Button
-          className="h-6 gap-1.5 rounded-md px-1.5 text-xs font-normal text-(--ui-text-tertiary) hover:text-foreground"
+          className="h-6 gap-1.5 rounded-md px-1.5 text-xs phone:h-10 phone:px-3 phone:text-sm font-normal text-(--ui-text-tertiary) hover:text-foreground"
           disabled={busy}
           onClick={() => void respond('deny')}
           size="xs"
           variant="ghost"
         >
           {submitting === 'deny' ? <Loader2 className="size-3 animate-spin" /> : copy.reject}
-          {submitting !== 'deny' && <span className="text-[0.625rem] opacity-55">Esc</span>}
+          {submitting !== 'deny' && <span className="text-[0.625rem] opacity-55 phone:hidden">Esc</span>}
         </Button>
 
         {hasCommand && (
           <Button
             aria-expanded={showCommand}
-            className="h-6 gap-1 rounded-md px-1.5 text-xs font-normal text-(--ui-text-tertiary) hover:text-foreground"
+            className="h-6 gap-1 rounded-md px-1.5 text-xs phone:h-10 phone:px-3 phone:text-sm font-normal text-(--ui-text-tertiary) hover:text-foreground"
             onClick={() => setShowCommand(value => !value)}
             size="xs"
             variant="ghost"

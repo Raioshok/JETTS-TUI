@@ -67,6 +67,20 @@ describe('PendingToolApproval', () => {
     expect(container.innerHTML).toBe('')
   })
 
+  it('closing the options menu with Escape does not reject the command', async () => {
+    const request = mockGateway()
+    setRequest()
+    render(<PendingToolApproval part={part('terminal')} />)
+
+    fireEvent.keyDown(screen.getByRole('button', { name: 'More approval options' }), { key: 'Enter' })
+    fireEvent.keyDown(await screen.findByRole('menu'), { key: 'Escape' })
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull())
+    expect(request).not.toHaveBeenCalled()
+
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    await waitFor(() => expect(request).toHaveBeenCalledWith('approval.respond', expect.objectContaining({ choice: 'deny' })))
+  })
+
   it('renders the inline run/reject controls on the pending terminal row', () => {
     setRequest('chmod -R 777 /tmp/x')
     render(<PendingToolApproval part={part('terminal')} />)

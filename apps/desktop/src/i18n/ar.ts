@@ -2781,6 +2781,7 @@ export const ar = defineLocale({
         opening: 'جار الفتح',
         searched: 'تم البحث',
         searching: 'جار البحث',
+        notRun: 'لم يتم تشغيل',
         ran: 'تم التشغيل',
         running: 'جار التشغيل',
         ranCode: 'تم تشغيل الكود',

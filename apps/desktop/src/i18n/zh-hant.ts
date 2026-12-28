@@ -2942,6 +2942,7 @@ export const zhHant = defineLocale({
         failedToOpen: '開啟失敗',
         searched: '已搜尋',
         searching: '正在搜尋',
+        notRun: '未執行',
         ran: '已執行',
         running: '正在執行',
         ranCode: '已執行程式碼',

@@ -3047,6 +3047,7 @@ export const ja = defineLocale({
         failedToOpen: 'オープン失敗',
         searched: '検索完了',
         searching: '検索中',
+        notRun: '未実行',
         ran: '実行完了',
         running: '実行中',
         ranCode: 'コード実行完了',

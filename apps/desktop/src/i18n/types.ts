@@ -2661,6 +2661,7 @@ export interface Translations extends WorkspacePageStrings {
         failedToOpen: string
         searched: string
         searching: string
+        notRun: string
         ran: string
         running: string
         ranCode: string

@@ -77,6 +77,16 @@ describe('buildToolView terminal exit-code status', () => {
     )
   })
 
+  it('does not claim a rejected command ran', () => {
+    const args = { command: 'rm -rf x' }
+
+    const title = (result: Record<string, unknown>) =>
+      buildToolView(part({ args, result, toolName: 'terminal' }), '').title
+
+    expect(title({ exit_code: 0, output: '' })).toMatch(/^Ran /)
+    expect(title({ error: 'BLOCKED', exit_code: -1, status: 'blocked' })).toMatch(/^Didn't run /)
+  })
+
   it('keeps the command and exit code for the terminal transcript', () => {
     const view = buildToolView(
       part({

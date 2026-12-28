@@ -3222,6 +3222,7 @@ export const pt = defineLocale({
         failedToOpen: 'Falha ao abrir',
         searched: 'Pesquisou',
         searching: 'Pesquisando',
+        notRun: 'Não executou',
         ran: 'Executou',
         running: 'Executando',
         ranCode: 'Executou código',
