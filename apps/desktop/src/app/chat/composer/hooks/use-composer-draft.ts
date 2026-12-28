@@ -97,7 +97,7 @@ export function useComposerDraft({
   const queueEditStateRef = useRef<QueueEditState | null>(queueEditRef.current)
   queueEditStateRef.current = queueEditRef.current
 
-  const [focusRequestId, setFocusRequestId] = useState(0)
+  const [focusRequested, setFocusRequested] = useState(false)
 
   const focusInput = useCallback(() => {
     focusComposerInput(editorRef.current)
@@ -105,7 +105,7 @@ export function useComposerDraft({
   }, [target])
 
   const requestMainFocus = useCallback(() => {
-    setFocusRequestId(id => id + 1)
+    setFocusRequested(true)
   }, [])
 
   // The single write path for programmatic draft mutations: mirror → AUI state →
@@ -148,10 +148,12 @@ export function useComposerDraft({
   )
 
   useEffect(() => {
-    if (!inputDisabled) {
+    // On a phone, only opening a chat must not bring up the keyboard over it.
+    if (!inputDisabled && (focusRequested || !document.documentElement.hasAttribute('data-phone'))) {
       focusInput()
+      setFocusRequested(false)
     }
-  }, [focusInput, focusKey, focusRequestId, inputDisabled])
+  }, [focusInput, focusKey, focusRequested, inputDisabled])
 
   useEffect(() => {
     if (inputDisabled) {
@@ -170,7 +172,7 @@ export function useComposerDraft({
         return
       }
 
-      setFocusRequestId(id => id + 1)
+      setFocusRequested(true)
     })
 
     const offInsert = onComposerInsertRequest(({ mode, target: requested, text }) => {

@@ -1,4 +1,4 @@
-import type * as React from 'react'
+import * as React from 'react'
 
 import { cn } from '@/lib/utils'
 
@@ -57,6 +57,13 @@ export function SetupScreen({
   title,
   ...props
 }: SetupScreenProps) {
+  // A phone keyboard left open by the chat would cover most of the choices.
+  React.useEffect(() => {
+    if (document.documentElement.hasAttribute('data-phone')) {
+      (document.activeElement as HTMLElement | null)?.blur()
+    }
+  }, [])
+
   return (
     <div
       className={cn(
