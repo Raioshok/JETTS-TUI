@@ -417,6 +417,7 @@ export function AppearanceSettings() {
             wide
           />
 
+          {window.jettstuiDesktop?.zoom && (
           <ListRow
             action={
               <SegmentedControl
@@ -431,6 +432,7 @@ export function AppearanceSettings() {
             description={a.uiScaleDesc(zoomPercent)}
             title={a.uiScaleTitle}
           />
+          )}
 
           <ListRow
             action={

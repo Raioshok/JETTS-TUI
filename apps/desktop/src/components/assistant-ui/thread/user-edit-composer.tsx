@@ -806,10 +806,20 @@ export const UserEditComposer: FC<UserEditComposerProps> = ({ cwd, gateway, sess
                 {copy.attachingFile}
               </span>
             )}
+            {/* Esc cancels too, but a phone has no Esc key. */}
+            <button
+              aria-label={t.common.cancel}
+              className={cn('absolute right-12 bottom-1 hidden size-9 phone:grid', USER_ACTION_ICON_BUTTON_CLASS)}
+              onClick={() => aui.composer().cancel()}
+              onPointerDown={event => event.preventDefault()}
+              type="button"
+            >
+              <Codicon name="close" size="1rem" />
+            </button>
             <Tip label={copy.sendEdited}>
               <button
                 aria-label={copy.sendEdited}
-                className={cn('absolute right-2 bottom-2 size-5', USER_ACTION_ICON_BUTTON_CLASS)}
+                className={cn('absolute right-2 bottom-2 size-5 phone:right-1 phone:bottom-1 phone:size-9', USER_ACTION_ICON_BUTTON_CLASS)}
                 disabled={!canSubmit || submitting || staging}
                 onClick={() => {
                   const editor = editorRef.current

@@ -19,7 +19,7 @@ import {
 } from '@/store/composer-status'
 import { openReview } from '@/store/review'
 import { $activeSessionId, $currentCwd, $currentModel, $currentUsage } from '@/store/session'
-import { $sessionDetailsFits, $sessionDetailsVisible } from '@/store/session-details'
+import { $sessionDetailsFits, $sessionDetailsFloating, $sessionDetailsVisible } from '@/store/session-details'
 import { openSessionInNewWindow } from '@/store/windows'
 
 import { AGENTS_ROUTE, navigateToWorkspacePage } from '../routes'
@@ -30,6 +30,7 @@ const SHOWN_FILES = 6
 
 /** The main chat plus its details column. */
 export function ChatWithDetails({ children }: { children: ReactNode }) {
+  const { t } = useI18n()
   const ref = useRef<HTMLDivElement>(null)
   const hasSession = Boolean(useStore($activeSessionId))
   const visible = useStore($sessionDetailsVisible) && hasSession
@@ -48,6 +49,14 @@ export function ChatWithDetails({ children }: { children: ReactNode }) {
   return (
     <div className="relative flex h-full min-w-0" ref={ref}>
       <div className="h-full min-w-0 flex-1">{children}</div>
+      {visible && !fits && (
+        <button
+          aria-label={t.common.close}
+          className="absolute inset-0 z-20 hidden bg-black/30 phone:block"
+          onClick={() => $sessionDetailsFloating.set(false)}
+          type="button"
+        />
+      )}
       {visible && <SessionDetails floating={!fits} />}
     </div>
   )

@@ -27,6 +27,33 @@ test('Back unwinds one layer at a time and then leaves the app', () => {
   expect(goBack()).toBe(false)
 })
 
+test('Back closes an open menu before the sidebar behind it', () => {
+  $phoneMenuOpen.set(true)
+  document.body.innerHTML = '<div role="menu" data-state="open"></div>'
+  const keys: string[] = []
+  const onKey = (event: KeyboardEvent) => keys.push(event.key)
+  document.addEventListener('keydown', onKey)
+
+  expect(goBack()).toBe(true)
+  expect(keys).toEqual(['Escape'])
+  expect($phoneMenuOpen.get()).toBe(true)
+
+  document.removeEventListener('keydown', onKey)
+  document.body.innerHTML = ''
+  expect(goBack()).toBe(true)
+  expect($phoneMenuOpen.get()).toBe(false)
+})
+
+test('Back stops editing a message instead of leaving the app', () => {
+  document.body.innerHTML = '<div data-slot="aui_edit-composer-root"><div contenteditable="true"></div></div>'
+  const onKey = vi.fn()
+  document.querySelector('[contenteditable]')!.addEventListener('keydown', onKey)
+
+  expect(goBack()).toBe(true)
+  expect(onKey).toHaveBeenCalledOnce()
+  document.body.innerHTML = ''
+})
+
 test('Back uses the way back a setup screen offers', () => {
   document.body.innerHTML = '<div class="setup-screen"><button data-phone-back></button></div>'
   const clicked = vi.fn()

@@ -19,6 +19,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Codicon } from '@/components/ui/codicon'
 import { ColorSwatches } from '@/components/ui/color-swatches'
+import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { CopyButton } from '@/components/ui/copy-button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
@@ -152,6 +153,7 @@ function useSessionActions({
   const r = t.sidebar.row
   const [renameOpen, setRenameOpen] = useState(false)
   const [usageOpen, setUsageOpen] = useState(false)
+  const [deleteOpen, setDeleteOpen] = useState(false)
   const tiles = useStore($sessionTiles)
   const selectedStoredSessionId = useStore($selectedStoredSessionId)
 
@@ -318,7 +320,7 @@ function useSessionActions({
       label: t.common.delete,
       onSelect: () => {
         triggerHaptic('warning')
-        onDelete?.()
+        setDeleteOpen(true)
       },
       variant: 'destructive'
     }
@@ -383,6 +385,15 @@ function useSessionActions({
         open={renameOpen}
         profile={profile}
         sessionId={sessionId}
+      />
+      <ConfirmDialog
+        confirmLabel={t.common.delete}
+        destructive
+        dismissOnConfirm
+        onClose={() => setDeleteOpen(false)}
+        onConfirm={() => onDelete?.()}
+        open={deleteOpen}
+        title={t.settings.sessions.deleteConfirm(title)}
       />
       <SessionUsageDialog onOpenChange={setUsageOpen} open={usageOpen} sessionId={sessionId} title={title} />
     </>

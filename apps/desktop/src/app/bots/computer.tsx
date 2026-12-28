@@ -60,7 +60,7 @@ export function BotsComputer({ enabled, profile }: BotsComputerProps) {
         </span>
         <FieldHint>{current ? b.computerHint(current) : b.computerNoneHint}</FieldHint>
       </div>
-      <div aria-labelledby="bots-computer" className="flex items-center gap-2" role="group">
+      <div aria-labelledby="bots-computer" className="flex flex-wrap items-center gap-2" role="group">
         <Select
           disabled={!computer.data || choose.isPending}
           onValueChange={value => choose.mutate(value === NO_COMPUTER ? null : value)}

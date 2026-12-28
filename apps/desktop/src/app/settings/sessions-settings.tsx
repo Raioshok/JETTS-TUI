@@ -119,7 +119,7 @@ export function SessionsSettings() {
 
   return (
     <SettingsContent>
-      <DefaultProjectDirSetting />
+      {window.jettstuiDesktop?.settings && <DefaultProjectDirSetting />}
 
       <AutoArchiveSetting />
 

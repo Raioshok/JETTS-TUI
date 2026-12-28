@@ -16,6 +16,7 @@ import {
 import { useStickToBottom } from 'use-stick-to-bottom'
 
 import { useComposerScope } from '@/app/chat/composer/scope'
+import { useResizeObserver } from '@/hooks/use-resize-observer'
 import { useI18n } from '@/i18n'
 import { cn } from '@/lib/utils'
 import {
@@ -279,6 +280,17 @@ const ThreadMessageListInner: FC<ThreadMessageListProps> = ({
   const threadContentTopPad = secondaryWindow
     ? 'pt-[calc(var(--titlebar-height)+0.75rem)]'
     : 'pt-[calc(var(--titlebar-height)-0.5rem)]'
+
+  // The hook above follows its content only. When the box itself shrinks (a phone
+  // keyboard opens), keep the last lines, and any approval there, in view.
+  useResizeObserver(
+    useCallback(() => {
+      if (isAtBottom) {
+        void scrollToBottom('instant')
+      }
+    }, [isAtBottom, scrollToBottom]),
+    scrollRef
+  )
 
   useEffect(() => setThreadAtBottom(scrollTarget, isAtBottom), [isAtBottom, scrollTarget])
   useEffect(() => () => resetThreadScroll(scrollTarget), [scrollTarget])

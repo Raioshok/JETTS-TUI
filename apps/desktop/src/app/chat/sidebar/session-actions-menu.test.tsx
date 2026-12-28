@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { atom } from 'nanostores'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -21,6 +21,7 @@ vi.mock('@/i18n', () => ({
   useI18n: () => ({
     t: {
       common: { cancel: 'Cancel', close: 'Close', delete: 'Delete', save: 'Save' },
+      settings: { sessions: { deleteConfirm: (title: string) => `Permanently delete "${title}"?` } },
       sidebar: {
         projects: { menuAppearance: 'Appearance', noColor: 'No color' },
         usage: {
@@ -87,9 +88,9 @@ vi.mock('@/store/windows', () => ({
   openSessionInNewWindow: vi.fn()
 }))
 
-function renderMenu() {
+function renderMenu(onDelete?: () => void) {
   return render(
-    <SessionActionsMenu sessionId="s1" title="My session">
+    <SessionActionsMenu onDelete={onDelete} sessionId="s1" title="My session">
       <button aria-label="Session actions" type="button">
         ⋮
       </button>
@@ -98,6 +99,19 @@ function renderMenu() {
 }
 
 describe('SessionActionsMenu', () => {
+  it('asks before deleting a chat', async () => {
+    const onDelete = vi.fn()
+    renderMenu(onDelete)
+
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Session actions' }), { key: 'Enter' })
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Delete' }))
+    expect(await screen.findByText('Permanently delete "My session"?')).toBeTruthy()
+    expect(onDelete).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    await waitFor(() => expect(onDelete).toHaveBeenCalledOnce())
+  })
+
   it('opens the dropdown on click without a tooltip on the kebab', async () => {
     renderMenu()
 

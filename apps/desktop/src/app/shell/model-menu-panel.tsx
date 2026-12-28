@@ -24,6 +24,7 @@ import { currentPickerSelection, displayModelName, modelDisplayParts } from '@/l
 import { DEFAULT_REASONING_EFFORT, reasoningEffortLabel } from '@/lib/reasoning-effort'
 import { normalize } from '@/lib/text'
 import { cn } from '@/lib/utils'
+import { $phone } from '@/phone/store'
 import { $modelPresets, applyModelPreset, modelPresetKey } from '@/store/model-presets'
 import {
   $visibleModels,
@@ -67,6 +68,7 @@ interface ProviderGroup {
 
 export function ModelMenuPanel({ gateway, onSelectModel, profile = 'default', requestGateway }: ModelMenuPanelProps) {
   const { t } = useI18n()
+  const phone = useStore($phone)
   const copy = t.shell.modelMenu
   const closeMenu = useContext(ModelMenuCloseContext)
   const [search, setSearch] = useState('')
@@ -307,19 +309,25 @@ export function ModelMenuPanel({ gateway, onSelectModel, profile = 'default', re
                     // Clicking the row commits the model and closes the picker; the
                     // edit submenu (reasoning/fast) is reached by HOVER, so you can
                     // still tweak those without the click dismissing everything.
+                    // A finger cannot hover, so on a phone tapping the model in use
+                    // opens that submenu instead.
+                    const opensOptions = phone && isCurrent
+
                     const activate = () => {
                       if (!isCurrent) {
                         void selectFamily(family, group.provider)
                       }
 
-                      closeMenu()
+                      if (!opensOptions) {
+                        closeMenu()
+                      }
                     }
 
                     return (
                       <DropdownMenuSub key={`${group.provider.slug}:${family.id}`}>
                         <DropdownMenuSubTrigger
                           className={dropdownMenuRow}
-                          hideChevron
+                          hideChevron={!opensOptions}
                           onClick={activate}
                           onKeyDown={event => {
                             if (event.key === 'Enter' || event.key === ' ') {

@@ -52,7 +52,7 @@ export function BotsView() {
       ) : !selected ? (
         <BotTemplates onPick={setCreating} />
       ) : (
-        <PanelBody>
+        <PanelBody className="phone:block phone:space-y-4 phone:overflow-y-auto">
           <PanelList>
             {list.map(bot => (
               <PanelListRow
@@ -66,7 +66,7 @@ export function BotsView() {
               />
             ))}
           </PanelList>
-          <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-6 overflow-y-auto pb-8">
+          <div className="relative flex min-h-0 min-w-0 flex-1 flex-col gap-6 overflow-y-auto pb-8 phone:overflow-visible">
             <BotDetail
               bot={selected}
               // A new Bot with accounts can do nothing before it is signed in.

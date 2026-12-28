@@ -81,6 +81,21 @@ describe('PendingToolApproval', () => {
     await waitFor(() => expect(request).toHaveBeenCalledWith('approval.respond', expect.objectContaining({ choice: 'deny' })))
   })
 
+  it('leaves the approval alone while another menu or page is open over it', () => {
+    const request = mockGateway()
+    setRequest()
+    render(
+      <>
+        <div data-overlay-surface="" />
+        <PendingToolApproval part={part('terminal')} />
+      </>
+    )
+
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+    fireEvent.keyDown(document.body, { ctrlKey: true, key: 'Enter' })
+    expect(request).not.toHaveBeenCalled()
+  })
+
   it('renders the inline run/reject controls on the pending terminal row', () => {
     setRequest('chmod -R 777 /tmp/x')
     render(<PendingToolApproval part={part('terminal')} />)

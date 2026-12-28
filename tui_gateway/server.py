@@ -8045,6 +8045,13 @@ def _session_pending_kind(sid: str) -> str:
             continue
         event, _payload = _pending_prompt_payloads.get(rid, ("input.request", {}))
         return str(event).removesuffix(".request")
+    # Command approvals wait in tools.approval, not in _pending.
+    session_key = str((_sessions.get(sid) or {}).get("session_key") or "")
+    if session_key:
+        from tools.approval import has_blocking_approval
+
+        if has_blocking_approval(session_key):
+            return "approval"
     return ""
 
 

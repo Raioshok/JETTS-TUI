@@ -7,8 +7,10 @@ import { Button } from '@/components/ui/button'
 import { useI18n } from '@/i18n'
 import { getElevenLabsVoices, getJettsTUIConfigSchema, saveJettsTUIConfig } from '@/jettstui'
 import { configChanges } from '@/lib/config-changes'
+import { reconcileApprovalModeForProfile } from '@/store/approval-mode'
 import { $keepAwake, setKeepAwake } from '@/store/keep-awake'
 import { notifyError } from '@/store/notifications'
+import { $activeGatewayProfile } from '@/store/profile'
 import { repoDiscoveryPolicyFromConfig, repoDiscoveryPolicySignature, scanAndRecordRepos } from '@/store/projects'
 import type { ConfigFieldSchema, JettsTUIConfigRecord } from '@/types/jettstui'
 
@@ -156,6 +158,13 @@ export function ConfigSettings({
           // reflect the edit without their own refetch.
           savedConfigRef.current = config
           setJettsTUIConfigCache(config)
+
+          // The composer's mode button shows this setting for a new chat.
+          const approvals = getNested(config, 'approvals.mode')
+
+          if (typeof approvals === 'string') {
+            reconcileApprovalModeForProfile($activeGatewayProfile.get(), approvals)
+          }
 
           if (saveVersionRef.current === v) {
             const discoverySignature = repoDiscoveryPolicySignature(repoDiscoveryPolicyFromConfig(config))

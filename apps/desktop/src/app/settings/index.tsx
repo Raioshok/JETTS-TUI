@@ -1,3 +1,4 @@
+import { useStore } from '@nanostores/react'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 
@@ -22,6 +23,7 @@ import {
   Wrench,
   Zap
 } from '@/lib/icons'
+import { $phone } from '@/phone/store'
 import { notify, notifyError } from '@/store/notifications'
 import type { JettsTUIConfigRecord } from '@/types/jettstui'
 
@@ -59,6 +61,7 @@ const SETTINGS_VIEWS: readonly SettingsViewId[] = [
 
 export function SettingsView({ onClose, onConfigSaved, onMainModelChanged }: SettingsPageProps) {
   const { t } = useI18n()
+  const phone = useStore($phone)
   const navigate = useNavigate()
   const { hash, pathname, search } = useLocation()
 
@@ -219,20 +222,28 @@ export function SettingsView({ onClose, onConfigSaved, onMainModelChanged }: Set
       label: t.settings.nav.providers,
       onSelect: () => setActiveView('providers')
     },
-    {
-      active: activeView === 'gateway',
-      icon: Globe,
-      id: 'gateway',
-      label: t.settings.nav.gateway,
-      onSelect: () => setActiveView('gateway')
-    },
-    {
-      active: activeView === 'keybinds',
-      icon: Keyboard,
-      id: 'keybinds',
-      label: t.settings.nav.keybinds,
-      onSelect: () => setActiveView('keybinds')
-    },
+    ...('getConnectionConfig' in window.jettstuiDesktop
+      ? [
+          {
+            active: activeView === 'gateway',
+            icon: Globe,
+            id: 'gateway',
+            label: t.settings.nav.gateway,
+            onSelect: () => setActiveView('gateway')
+          }
+        ]
+      : []),
+    ...(!phone
+      ? [
+          {
+            active: activeView === 'keybinds',
+            icon: Keyboard,
+            id: 'keybinds',
+            label: t.settings.nav.keybinds,
+            onSelect: () => setActiveView('keybinds')
+          }
+        ]
+      : []),
     {
       active: activeView === 'keys',
       children: [

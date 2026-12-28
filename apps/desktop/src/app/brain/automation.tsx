@@ -69,7 +69,7 @@ export function BrainAutomation({
   }
 
   return (
-    <div className="grid min-h-0 max-w-3xl flex-1 content-start gap-8 overflow-y-auto pb-8">
+    <div className="relative grid min-h-0 max-w-3xl flex-1 grid-cols-[minmax(0,1fr)] content-start gap-8 overflow-y-auto pb-8">
       <section className="grid gap-3">
         <h2 className="text-sm font-medium">{c.keepUpToDate}</h2>
         {jobs.error && <p className="text-xs text-destructive">{errorText(jobs.error)}</p>}
@@ -210,7 +210,7 @@ function AutomationCard({
     <article className="flex flex-wrap items-center gap-3 rounded-xl border border-(--ui-stroke-tertiary) bg-(--ui-bg-elevated) p-4">
       <div className="min-w-60 flex-1">
         <h3 className="text-[0.8125rem] font-medium">{title}</h3>
-        <p className="mt-0.5 text-xs leading-5 text-(--ui-text-tertiary)">{description}</p>
+        <p className="mt-0.5 text-xs leading-5 wrap-anywhere text-(--ui-text-tertiary)">{description}</p>
         {job && (
           <RowButton
             className="mt-1 text-xs text-(--ui-text-secondary) underline-offset-2 hover:underline"

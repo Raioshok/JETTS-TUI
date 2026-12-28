@@ -13228,6 +13228,17 @@ def _idle_evictable_session(now):
     }
 
 
+def test_waiting_command_approval_reports_session_as_waiting(monkeypatch):
+    from tools import approval
+
+    session = {"session_key": "key-waiting", "running": True}
+    monkeypatch.setitem(server._sessions, "sid-waiting", session)
+    assert server._session_live_status("sid-waiting", session) == "working"
+
+    monkeypatch.setitem(approval._gateway_queues, "key-waiting", [object()])
+    assert server._session_live_status("sid-waiting", session) == "waiting"
+
+
 def test_session_is_evictable_when_idle_dead_and_quiescent(monkeypatch):
     monkeypatch.setattr(server, "_session_pending_kind", lambda sid: "")
     now = time.time()

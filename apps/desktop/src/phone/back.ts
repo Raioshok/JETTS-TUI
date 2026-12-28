@@ -2,16 +2,12 @@
 // leaves the app when nothing here takes the event.
 
 import { appViewForPath } from '@/app/routes'
+import { openOverlay } from '@/lib/open-overlay'
+import { $sessionDetailsFloating } from '@/store/session-details'
 
 import { $phone, $phoneMenuOpen, $phoneView, showPhoneView } from './store'
 
 export function goBack(): boolean {
-  if ($phoneMenuOpen.get()) {
-    $phoneMenuOpen.set(false)
-
-    return true
-  }
-
   // Setup screens cover everything and name their own way back.
   const setupBack = document.querySelector<HTMLElement>('.setup-screen [data-phone-back]')
 
@@ -21,10 +17,18 @@ export function goBack(): boolean {
     return true
   }
 
-  // Dialogs, menus and overlays all close on Escape.
-  if (document.querySelector('[role="dialog"][data-state="open"], [role="menu"][data-state="open"], [data-overlay-surface]')) {
-    const target = document.activeElement ?? document.body
+  // Dialogs, menus, overlays and a message being edited all close on Escape.
+  const editing = document.querySelector('[data-slot="aui_edit-composer-root"] [contenteditable]')
+
+  if (openOverlay() || (editing && !$phoneMenuOpen.get())) {
+    const target = openOverlay() ? (document.activeElement ?? document.body) : editing!
     target.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, code: 'Escape', key: 'Escape' }))
+
+    return true
+  }
+
+  if ($phoneMenuOpen.get()) {
+    $phoneMenuOpen.set(false)
 
     return true
   }
@@ -37,6 +41,12 @@ export function goBack(): boolean {
 
   if (appViewForPath(window.location.hash.slice(1) || '/') !== 'chat') {
     window.location.hash = '#/'
+
+    return true
+  }
+
+  if ($sessionDetailsFloating.get()) {
+    $sessionDetailsFloating.set(false)
 
     return true
   }

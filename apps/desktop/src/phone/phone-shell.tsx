@@ -176,7 +176,7 @@ function PhoneMenu({ children, open }: { children: ReactNode; open: boolean }) {
     setMounted(true)
     panel.current?.focus()
 
-    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && $phoneMenuOpen.set(false)
+    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && !event.defaultPrevented && $phoneMenuOpen.set(false)
     window.addEventListener('keydown', onKey)
 
     return () => window.removeEventListener('keydown', onKey)

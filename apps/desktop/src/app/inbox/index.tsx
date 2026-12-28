@@ -226,7 +226,14 @@ function NeedsYouCard({ onOpen, request, title }: { onOpen: () => void; request:
           {question.choices && question.choices.length > 0 && (
             <div className="flex flex-wrap gap-2">
               {question.choices.map(choice => (
-                <Button disabled={busy} key={choice} onClick={() => reply(choice)} size="sm" variant="outline">
+                <Button
+                  className="h-auto min-h-8 max-w-full shrink text-left whitespace-normal wrap-anywhere"
+                  disabled={busy}
+                  key={choice}
+                  onClick={() => reply(choice)}
+                  size="sm"
+                  variant="outline"
+                >
                   {choice}
                 </Button>
               ))}

@@ -93,10 +93,12 @@ export function PluginsSettings() {
       <p className="mb-4 text-[length:var(--conversation-caption-font-size)] text-(--ui-text-tertiary)">{p.blurb}</p>
 
       <div className="mb-4 flex items-center gap-2">
-        <Button onClick={() => void revealPluginsDir()} size="sm" variant="outline">
-          <Codicon name="folder-opened" size="0.8rem" />
-          {p.openFolder}
-        </Button>
+        {window.jettstuiDesktop?.openDir && (
+          <Button onClick={() => void revealPluginsDir()} size="sm" variant="outline">
+            <Codicon name="folder-opened" size="0.8rem" />
+            {p.openFolder}
+          </Button>
+        )}
         <Button
           onClick={() => {
             triggerHaptic('selection')

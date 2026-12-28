@@ -17,6 +17,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { useI18n } from '@/i18n'
 import { triggerHaptic } from '@/lib/haptics'
 import { AlertCircle, ChevronDown, Loader2 } from '@/lib/icons'
+import { openOverlay } from '@/lib/open-overlay'
 import { cn } from '@/lib/utils'
 import { $gateway } from '@/store/gateway'
 import { notifyError } from '@/store/notifications'
@@ -116,7 +117,6 @@ const ApprovalBar: FC<{ request: ApprovalRequest; surface: 'floating' | 'inline'
   // Open from the start: the pending row cuts the command short ("Running echo hi"
   // for `echo hi > file`), and nobody should say yes to a part they can't see.
   const [showCommand, setShowCommand] = useState(true)
-  const [moreOpen, setMoreOpen] = useState(false)
   const busy = submitting !== null
   // false when the backend won't honor a permanent allow (tirith warning) → hide "Always allow".
   const allowPermanent = request.allowPermanent !== false
@@ -162,13 +162,18 @@ const ApprovalBar: FC<{ request: ApprovalRequest; surface: 'floating' | 'inline'
   // ⌘/Ctrl+Enter → Run, Esc → Reject.
   // While the confirm dialog is open it owns the keyboard (Esc closes it), so
   // the strip-level shortcuts stand down to avoid denying the whole approval.
-  // Same for the options menu, where Esc (and Android's Back) only closes it.
   useEffect(() => {
-    if (confirmAlways || moreOpen) {
+    if (confirmAlways) {
       return
     }
 
     const onKeyDown = (event: KeyboardEvent) => {
+      // Whatever lies over the chat owns the keyboard: Esc (and Android's Back)
+      // closes that, and must not answer an approval behind it.
+      if (openOverlay()) {
+        return
+      }
+
       if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
         event.preventDefault()
         void respond('once')
@@ -181,14 +186,14 @@ const ApprovalBar: FC<{ request: ApprovalRequest; surface: 'floating' | 'inline'
     window.addEventListener('keydown', onKeyDown, true)
 
     return () => window.removeEventListener('keydown', onKeyDown, true)
-  }, [confirmAlways, moreOpen, respond])
+  }, [confirmAlways, respond])
 
   return (
     <div
       className={cn(surface === 'inline' ? 'mt-1 ps-5' : 'mt-2')}
       data-slot={surface === 'inline' ? 'tool-approval-inline' : 'tool-approval-actions'}
     >
-      {request.isEdit && surface === 'inline' && (
+      {request.description && surface === 'inline' && (
         <div className="mb-1.5 break-words text-xs text-foreground">{request.description}</div>
       )}
       <div className="flex flex-wrap items-center gap-2.5">
@@ -205,7 +210,7 @@ const ApprovalBar: FC<{ request: ApprovalRequest; surface: 'floating' | 'inline'
           </Button>
           {hasMoreOptions && <span aria-hidden className="w-px self-stretch bg-primary/20" />}
           {hasMoreOptions && (
-            <DropdownMenu onOpenChange={setMoreOpen} open={moreOpen}>
+            <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
                   aria-label={copy.moreOptions}
