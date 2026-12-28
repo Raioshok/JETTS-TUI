@@ -15,7 +15,7 @@ downloaded programs. That is why it cannot go on the Play Store.
 
 ## Build
 
-You need JDK 17, the Android SDK (platform 35) and Python 3. Commit first: the APK carries
+You need JDK 17, the Android SDK (platform 35, NDK 28.2.13676358) and Python 3. Commit first: the APK carries
 the JettsTUI source from `HEAD`.
 
 ```bash

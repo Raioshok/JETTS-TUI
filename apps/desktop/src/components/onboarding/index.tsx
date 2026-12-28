@@ -547,7 +547,7 @@ export function ApiKeyForm({
   return (
     <div className="grid gap-4">
       {canGoBack ? (
-        <Button className="-mt-2 -ml-2 justify-self-start font-medium" onClick={onBack} size="xs" type="button" variant="text">
+        <Button className="-mt-2 -ml-2 justify-self-start font-medium" data-phone-back onClick={onBack} size="xs" type="button" variant="text">
           <ChevronLeft className="size-3" />
           {t.onboarding.backToSignIn}
         </Button>

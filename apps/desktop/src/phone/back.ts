@@ -12,6 +12,15 @@ export function goBack(): boolean {
     return true
   }
 
+  // Setup screens cover everything and name their own way back.
+  const setupBack = document.querySelector<HTMLElement>('.setup-screen [data-phone-back]')
+
+  if (setupBack) {
+    setupBack.click()
+
+    return true
+  }
+
   // Dialogs, menus and overlays all close on Escape.
   if (document.querySelector('[role="dialog"][data-state="open"], [role="menu"][data-state="open"], [data-overlay-surface]')) {
     const target = document.activeElement ?? document.body
