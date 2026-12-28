@@ -33,7 +33,7 @@ import { revealDesktopPane } from '@/store/pane-focus'
 import { flashPetActivity, markPetUnread, setPetActivity } from '@/store/pet'
 import { $activeGatewayProfile, normalizeProfileKey } from '@/store/profile'
 import { followActiveSessionCwd } from '@/store/projects'
-import { clearAllPrompts, setApprovalRequest, setSecretRequest, setSudoRequest } from '@/store/prompts'
+import { clearAllPrompts, pendingApprovals, setApprovalRequest, setSecretRequest, setSudoRequest } from '@/store/prompts'
 import {
   $currentCwd,
   $currentModel,
@@ -893,6 +893,13 @@ export function useGatewayEventHandler(deps: GatewayEventDeps) {
         // surfaces once the user focuses that chat.
         const command = typeof payload?.command === 'string' ? payload.command : ''
         const description = typeof payload?.description === 'string' ? payload.description : 'dangerous command'
+        const requestId = typeof payload?.request_id === 'string' ? payload.request_id : undefined
+
+        // Opening a chat announces what it waits on again.
+        if (requestId && pendingApprovals(sessionId ?? null).some(waiting => waiting.requestId === requestId)) {
+          return
+        }
+
         const notificationId = crypto.randomUUID()
 
         setApprovalRequest({
@@ -905,7 +912,7 @@ export function useGatewayEventHandler(deps: GatewayEventDeps) {
           description,
           isEdit: payload?.pattern_key === 'file_edit',
           notificationId,
-          requestId: typeof payload?.request_id === 'string' ? payload.request_id : undefined,
+          requestId,
           sessionId: sessionId ?? null,
           smartDenied: payload?.smart_denied === true
         })

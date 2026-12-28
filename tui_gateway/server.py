@@ -8055,6 +8055,27 @@ def _session_pending_kind(sid: str) -> str:
     return ""
 
 
+def _reannounce_pending(sid: str, session: dict) -> None:
+    """Ask again what the session waits on, for a client that (re)opened it.
+
+    Each request is announced once. A client that was restarted meanwhile would
+    otherwise show a stuck chat with nothing to answer. Clients skip a request
+    id they already hold.
+    """
+    from tools.approval import waiting_approvals
+
+    with _prompt_lock:
+        prompts = [
+            _pending_prompt_payloads[rid]
+            for rid, (owner_sid, _ev) in _pending.items()
+            if owner_sid == sid and rid in _pending_prompt_payloads
+        ]
+    for event, payload in prompts:
+        _emit(event, sid, payload)
+    for data in waiting_approvals(str(session.get("session_key") or "")):
+        _emit_approval_request(sid, data)
+
+
 def _rewind_stored_retry(session: dict, content: str) -> None:
     """Make /retry replace the last exchange on disk too, not just in memory.
 
@@ -8296,6 +8317,8 @@ def _live_session_payload(
         payload["inflight"] = inflight
     if queued:
         payload["queued"] = queued
+    if transport is not None:
+        _reannounce_pending(sid, session)
     return payload
 
 

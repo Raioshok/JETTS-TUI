@@ -196,6 +196,12 @@ const ApprovalBar: FC<{ request: ApprovalRequest; surface: 'floating' | 'inline'
       {request.description && surface === 'inline' && (
         <div className="mb-1.5 break-words text-xs text-foreground">{request.description}</div>
       )}
+      {/* Above the buttons, so those stay last and in view over a phone keyboard. */}
+      {showCommand && hasCommand && (
+        <pre className="mb-1.5 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-md border border-(--ui-stroke-tertiary) bg-(--ui-chat-surface-background) px-2.5 py-1.5 font-mono text-xs leading-snug text-foreground">
+          {request.command.trim()}
+        </pre>
+      )}
       <div className="flex flex-wrap items-center gap-2.5">
         <div className="inline-flex h-6 shrink-0 items-stretch phone:h-10 overflow-hidden rounded-md border border-primary/25 bg-primary/10 text-primary">
           <Button
@@ -270,12 +276,6 @@ const ApprovalBar: FC<{ request: ApprovalRequest; surface: 'floating' | 'inline'
           </Button>
         )}
       </div>
-
-      {showCommand && hasCommand && (
-        <pre className="mt-1.5 max-h-40 overflow-auto whitespace-pre-wrap break-words rounded-md border border-(--ui-stroke-tertiary) bg-(--ui-chat-surface-background) px-2.5 py-1.5 font-mono text-xs leading-snug text-foreground">
-          {request.command.trim()}
-        </pre>
-      )}
 
       <Dialog onOpenChange={setConfirmAlways} open={confirmAlways}>
         <DialogContent className="max-w-md">

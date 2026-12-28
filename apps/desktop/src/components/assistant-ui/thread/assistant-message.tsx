@@ -221,7 +221,8 @@ const MessageAge: FC = () => {
   const createdAt = useAuiState(s => s.message.createdAt)
   const date = createdAt ? new Date(createdAt) : null
 
-  if (!date || Number.isNaN(date.getTime())) {
+  // A turn restored mid-run has no time yet and reads as 1970.
+  if (!date || !(date.getFullYear() > 1970)) {
     return null
   }
 

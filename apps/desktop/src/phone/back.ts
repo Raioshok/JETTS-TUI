@@ -5,7 +5,7 @@ import { appViewForPath } from '@/app/routes'
 import { openOverlay } from '@/lib/open-overlay'
 import { $sessionDetailsFloating } from '@/store/session-details'
 
-import { $phone, $phoneMenuOpen, $phoneView, showPhoneView } from './store'
+import { $phone, $phoneMenuOpen, $phoneView, returnToChat, showPhoneView } from './store'
 
 export function goBack(): boolean {
   // Setup screens cover everything and name their own way back.
@@ -40,7 +40,7 @@ export function goBack(): boolean {
   }
 
   if (appViewForPath(window.location.hash.slice(1) || '/') !== 'chat') {
-    window.location.hash = '#/'
+    returnToChat()
 
     return true
   }

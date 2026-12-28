@@ -4,10 +4,12 @@
 import { atom } from 'nanostores'
 
 import { $terminalTakeover, setTerminalTakeover } from '@/app/right-sidebar/store'
+import { NEW_CHAT_ROUTE, sessionRoute } from '@/app/routes'
 import { PANE_TOGGLE_REVEAL_EVENT } from '@/components/pane-shell'
 import { $revealedPane } from '@/components/pane-shell/tree/store'
 import { CHAT_SIDEBAR_PANE_ID, FILE_BROWSER_PANE_ID } from '@/store/layout'
 import { $reviewOpen, openReview, REVIEW_PANE_ID } from '@/store/review'
+import { $selectedStoredSessionId } from '@/store/session'
 
 const PHONE_QUERY = '(max-width: 640px), (max-height: 480px) and (pointer: coarse)'
 
@@ -28,6 +30,12 @@ export function showPhoneView(id: string): void {
   }
 
   $phoneView.set(id)
+}
+
+/** Leave a page for the chat that was open before it. */
+export function returnToChat(): void {
+  const id = $selectedStoredSessionId.get()
+  window.location.hash = `#${id ? sessionRoute(id) : NEW_CHAT_ROUTE}`
 }
 
 const PANE_BY_ALIAS: Record<string, string> = { [FILE_BROWSER_PANE_ID]: 'files', [REVIEW_PANE_ID]: 'review' }

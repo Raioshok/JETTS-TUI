@@ -2,6 +2,7 @@ import { ContextMenu as ContextMenuPrimitive } from 'radix-ui'
 import * as React from 'react'
 
 import { Codicon } from '@/components/ui/codicon'
+import { submenuOffset } from '@/lib/submenu-offset'
 import { cn } from '@/lib/utils'
 
 function ContextMenu({ ...props }: React.ComponentProps<typeof ContextMenuPrimitive.Root>) {
@@ -158,6 +159,7 @@ function ContextMenuSubContent({
         )}
         collisionPadding={collisionPadding}
         data-slot="context-menu-sub-content"
+        sideOffset={submenuOffset()}
         {...props}
       />
     </ContextMenuPrimitive.Portal>

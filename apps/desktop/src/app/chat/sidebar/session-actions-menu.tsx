@@ -28,6 +28,7 @@ import { renameSession } from '@/jettstui'
 import { triggerHaptic } from '@/lib/haptics'
 import { PROFILE_SWATCHES } from '@/lib/profile-color'
 import { exportSession } from '@/lib/session-export'
+import { $phone } from '@/phone/store'
 import { activeGateway } from '@/store/gateway'
 import { notify, notifyError } from '@/store/notifications'
 import {
@@ -151,6 +152,7 @@ function useSessionActions({
 }: SessionActions) {
   const { t } = useI18n()
   const r = t.sidebar.row
+  const phone = useStore($phone)
   const [renameOpen, setRenameOpen] = useState(false)
   const [usageOpen, setUsageOpen] = useState(false)
   const [deleteOpen, setDeleteOpen] = useState(false)
@@ -165,7 +167,7 @@ function useSessionActions({
   // OPEN — where else this session can go. A tab surface IS a tab already,
   // so it only offers the window hop (and its own Close, below).
   const openItems: ActionItemSpec[] = [
-    ...(surface === 'row' && !onScreen
+    ...(surface === 'row' && !onScreen && !phone
       ? [
           spec({
             disabled: !sessionId,
@@ -178,7 +180,7 @@ function useSessionActions({
           })
         ]
       : []),
-    ...(canOpenSessionWindow()
+    ...(canOpenSessionWindow() && !phone
       ? [
           spec({
             disabled: !sessionId,

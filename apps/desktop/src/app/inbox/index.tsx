@@ -198,7 +198,7 @@ function NeedsYouCard({ onOpen, request, title }: { onOpen: () => void; request:
         <>
           <p className="text-sm text-(--ui-text-secondary)">{approval.description || c.wantsToRun}</p>
           {approval.command && (
-            <pre className="max-h-40 overflow-auto rounded-lg bg-(--ui-bg-tertiary) px-3 py-2 font-mono text-xs whitespace-pre-wrap">
+            <pre className="max-h-40 overflow-auto rounded-lg bg-(--ui-bg-tertiary) px-3 py-2 font-mono text-xs whitespace-pre-wrap wrap-anywhere">
               {approval.command}
             </pre>
           )}

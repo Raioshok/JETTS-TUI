@@ -17,7 +17,7 @@ import { openCommandPalette } from '@/store/command-palette'
 import { $activeSessionId } from '@/store/session'
 import { toggleSessionDetails } from '@/store/session-details'
 
-import { $phoneMenuOpen, $phoneView, showPhoneView, watchPhoneReveals } from './store'
+import { $phoneMenuOpen, $phoneView, returnToChat, showPhoneView, watchPhoneReveals } from './store'
 import { PhoneTerminal } from './terminal'
 import { useKeyboardOpen } from './use-keyboard-open'
 
@@ -34,8 +34,9 @@ export function PhoneShell() {
   const hasSession = Boolean(useStore($activeSessionId))
   // A closed chat tab or preview has no pane left to show.
   const view = panes.some(pane => pane.id === wanted) ? wanted : 'workspace'
-  const tab = TAB_OF[view] ?? 'chat'
   const appView = appViewForPath(location.pathname)
+  // Pages from the menu belong to no tab.
+  const tab = TAB_OF[view] ?? (appView === 'chat' ? 'chat' : '')
 
   useEffect(watchPhoneReveals, [])
 
@@ -103,7 +104,13 @@ export function PhoneShell() {
                 item.id === tab ? 'text-foreground' : 'text-(--ui-text-tertiary)'
               )}
               key={item.id}
-              onClick={() => showPhoneView(item.view)}
+              onClick={() => {
+                showPhoneView(item.view)
+
+                if (item.id === 'chat' && appView !== 'chat') {
+                  returnToChat()
+                }
+              }}
               type="button"
             >
               <span

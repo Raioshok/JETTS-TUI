@@ -62,6 +62,7 @@ vi.mock('@/i18n', () => ({
     }
   })
 }))
+vi.mock('@/phone/store', () => ({ $phone: atom(false) }))
 vi.mock('@/lib/haptics', () => ({ triggerHaptic: vi.fn() }))
 vi.mock('@/lib/profile-color', () => ({ PROFILE_SWATCHES: [] }))
 vi.mock('@/lib/session-export', () => ({ exportSession: vi.fn() }))

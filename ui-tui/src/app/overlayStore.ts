@@ -69,9 +69,14 @@ export const patchOverlayState = (next: Partial<OverlayState> | ((state: Overlay
 
 /** Show a command to approve, or line it up behind the one already on screen. */
 export const queueApproval = (req: ApprovalReq) =>
-  patchOverlayState(state =>
-    state.approval ? { ...state, approvalQueue: [...state.approvalQueue, req] } : { ...state, approval: req }
-  )
+  patchOverlayState(state => {
+    // Opening a session announces what it waits on again.
+    if (req.requestId && [state.approval, ...state.approvalQueue].some(held => held?.requestId === req.requestId)) {
+      return state
+    }
+
+    return state.approval ? { ...state, approvalQueue: [...state.approvalQueue, req] } : { ...state, approval: req }
+  })
 
 /** Drop an answered request and show the next one waiting. */
 export const settleApproval = (req: ApprovalReq) =>

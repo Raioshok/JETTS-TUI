@@ -1,5 +1,7 @@
 import { afterEach, expect, test, vi } from 'vitest'
 
+import { $selectedStoredSessionId } from '@/store/session'
+
 import { goBack } from './back'
 import { $phone, $phoneMenuOpen, $phoneView } from './store'
 
@@ -25,6 +27,15 @@ test('Back unwinds one layer at a time and then leaves the app', () => {
   expect(goBack()).toBe(true)
   expect(window.location.hash).toBe('#/')
   expect(goBack()).toBe(false)
+})
+
+test('Back returns from a page to the chat that was open', () => {
+  $selectedStoredSessionId.set('abc')
+  window.location.hash = '#/inbox'
+
+  expect(goBack()).toBe(true)
+  expect(window.location.hash).toBe('#/abc')
+  $selectedStoredSessionId.set(null)
 })
 
 test('Back closes an open menu before the sidebar behind it', () => {

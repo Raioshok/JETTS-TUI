@@ -19,6 +19,7 @@ import {
   REASONING_EFFORTS,
   resolveReasoningEffort
 } from '@/lib/reasoning-effort'
+import { submenuOffset } from '@/lib/submenu-offset'
 import { setModelPreset } from '@/store/model-presets'
 import { notifyError } from '@/store/notifications'
 import {
@@ -103,7 +104,7 @@ export function ModelEditSubmenu(props: ModelEditSubmenuProps) {
   // the sub actually opens — eagerly running the body's hooks/JSX for every
   // row made opening the menu itself lag on large catalogs.
   return (
-    <DropdownMenuSubContent className="w-52 p-0" sideOffset={4}>
+    <DropdownMenuSubContent className="w-52 p-0" sideOffset={submenuOffset(4)}>
       <ModelEditSubmenuBody {...props} />
     </DropdownMenuSubContent>
   )

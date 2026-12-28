@@ -13235,8 +13235,17 @@ def test_waiting_command_approval_reports_session_as_waiting(monkeypatch):
     monkeypatch.setitem(server._sessions, "sid-waiting", session)
     assert server._session_live_status("sid-waiting", session) == "working"
 
-    monkeypatch.setitem(approval._gateway_queues, "key-waiting", [object()])
+    waiting = approval._ApprovalEntry({"command": "rm -rf x", "description": "delete", "request_id": "r1"})
+    monkeypatch.setitem(approval._gateway_queues, "key-waiting", [waiting])
     assert server._session_live_status("sid-waiting", session) == "waiting"
+
+    # A client that was restarted gets the question again.
+    sent = []
+    monkeypatch.setattr(server, "_emit", lambda event, sid, payload=None: sent.append((event, sid, payload)))
+    server._reannounce_pending("sid-waiting", session)
+    assert [(event, sid, p["request_id"], p["command"]) for event, sid, p in sent] == [
+        ("approval.request", "sid-waiting", "r1", "rm -rf x")
+    ]
 
 
 def test_session_is_evictable_when_idle_dead_and_quiescent(monkeypatch):

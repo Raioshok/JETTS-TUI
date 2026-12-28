@@ -2286,6 +2286,12 @@ def has_blocking_approval(session_key: str) -> bool:
         return bool(queue)
 
 
+def waiting_approvals(session_key: str) -> list[dict]:
+    """The requests a session is blocked on, oldest first, as first announced."""
+    with _lock:
+        return [dict(e.data) for e in _gateway_queues.get(session_key) or []]
+
+
 def submit_pending(session_key: str, approval: dict):
     """Store a pending approval request for a session."""
     with _lock:
