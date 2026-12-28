@@ -37,8 +37,11 @@ export function closeFileActionDialog(): void {
 // path matches renders an edit input in place of its label; F2 / Enter (on a
 // focused row) and the context-menu "Rename" all set this.
 export const $renamingPath = atom<null | string>(null)
+/** The entry being named was only just made, so its placeholder name goes entirely. */
+export const $namingNewEntry = atom(false)
 
-export function beginInlineRename(path: string): void {
+export function beginInlineRename(path: string, isNew = false): void {
+  $namingNewEntry.set(isNew)
   $renamingPath.set(path)
 }
 
@@ -88,7 +91,7 @@ export async function createFileEntry(parent: string, kind: 'file' | 'folder'): 
     })
 
     notifyWorkspaceChanged()
-    beginInlineRename(path)
+    beginInlineRename(path, true)
   } catch (error) {
     notifyError(error, translateNow('errors.genericFailure'))
   }

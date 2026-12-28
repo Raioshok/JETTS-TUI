@@ -15,6 +15,7 @@ import { IS_MAC } from '@/lib/keybinds/combo'
 import { cn } from '@/lib/utils'
 import {
   $fileActionDialog,
+  $namingNewEntry,
   beginInlineRename,
   cancelInlineRename,
   closeFileActionDialog,
@@ -183,7 +184,7 @@ export function InlineRenameInput({ className, name, path }: InlineRenameInputPr
       onClick={event => event.stopPropagation()}
       onDoubleClick={event => event.stopPropagation()}
       onFocus={event => {
-        const dot = event.currentTarget.value.lastIndexOf('.')
+        const dot = $namingNewEntry.get() ? -1 : event.currentTarget.value.lastIndexOf('.')
         event.currentTarget.setSelectionRange(0, dot > 0 ? dot : event.currentTarget.value.length)
       }}
       onKeyDown={event => {

@@ -1170,6 +1170,11 @@ code {
   top: var(--sticky-human-top);
 }
 
+/* No gap: the reply would show through between the header and the bubble. */
+:root[data-phone] [data-slot='aui_user-message-root'] {
+  top: 0;
+}
+
 [data-slot='aui_user-message-root'],
 [data-slot='aui_edit-composer-root'] {
   --human-msg-line-height: 1.3;
