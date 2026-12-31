@@ -688,6 +688,7 @@ export function useMessageStream({
     appendAssistantDelta,
     appendReasoningDelta,
     completeAssistantMessage,
+    flushQueuedDeltas,
     handleGatewayEvent,
     finalizeInterimAssistantMessage,
     upsertToolCall

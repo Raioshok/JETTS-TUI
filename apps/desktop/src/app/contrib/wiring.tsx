@@ -363,7 +363,7 @@ export function ContribWiring({ children }: { children: ReactNode }) {
     }
   }, [activeSessionIdRef, busyRef, selectedStoredSessionIdRef, updateSessionState])
 
-  const { handleGatewayEvent } = useMessageStream({
+  const { flushQueuedDeltas, handleGatewayEvent } = useMessageStream({
     activeGatewayProfile,
     activeSessionIdRef,
     hydrateFromStoredSession,
@@ -415,6 +415,7 @@ export function ContribWiring({ children }: { children: ReactNode }) {
     busyRef,
     creatingSessionRef,
     ensureSessionState,
+    flushStreamDeltas: flushQueuedDeltas,
     getRouteToken,
     getRoutedStoredSessionId,
     navigate,

@@ -1383,6 +1383,61 @@ describe('resumeSession warm-cache mapping integrity', () => {
     expect(sessionStateByRuntimeIdRef.current.has('rt-recycled')).toBe(false)
   })
 
+  it('leaves the previous chat before waiting for another profile’s backend', async () => {
+    const backend = deferred<undefined>()
+    vi.mocked(ensureGatewayProfile).mockReturnValueOnce(backend.promise as never)
+    vi.mocked(getSessionMessages).mockResolvedValue({ messages: [], session_id: 'stored-A' } as never)
+    setSessions([storedSession({ id: 'stored-A' })])
+    setActiveSessionId('rt-previous')
+
+    let resume: ((storedSessionId: string, replaceRoute?: boolean) => Promise<unknown>) | null = null
+    render(
+      <ResumeHarness
+        onReady={r => (resume = r)}
+        requestGateway={vi.fn(async () => ({ info: {}, messages: [], session_key: 'stored-A' }) as never)}
+        runtimeIdByStoredSessionIdRef={{ current: new Map([['stored-A', 'rt-A']]) }}
+        sessionStateByRuntimeIdRef={{ current: new Map([['rt-A', clientState('stored-A')]]) }}
+      />
+    )
+    await waitFor(() => expect(resume).not.toBeNull())
+    const done = resume!('stored-A', true)
+
+    expect($activeSessionId.get()).toBe('rt-A')
+    backend.resolve(undefined)
+    await done
+  })
+
+  it('keeps live text in the reply row rebuilt on return', async () => {
+    const states: ClientSessionState[] = []
+    vi.mocked(getSessionMessages).mockResolvedValue({ messages: [], session_id: 'stored-A' } as never)
+
+    let resume: ((storedSessionId: string, replaceRoute?: boolean) => Promise<unknown>) | null = null
+    render(
+      <ResumeHarness
+        onReady={r => (resume = r)}
+        onStateUpdate={(_, state) => states.push(state)}
+        requestGateway={vi.fn(
+          async () =>
+            ({
+              inflight: { assistant: 'half an ans', streaming: true, user: 'go' },
+              info: {},
+              messages: [],
+              running: true,
+              session_id: 'rt-A',
+              session_key: 'stored-A'
+            }) as never
+        )}
+        runtimeIdByStoredSessionIdRef={{ current: new Map([['stored-A', 'rt-A']]) }}
+        sessionStateByRuntimeIdRef={{ current: new Map([['rt-A', clientState('stored-A')]]) }}
+      />
+    )
+    await waitFor(() => expect(resume).not.toBeNull())
+    await resume!('stored-A', true)
+
+    const state = states.at(-1)!
+    expect(state.streamId).toBe(state.messages.at(-1)!.id)
+  })
+
   it('honours a warm cache entry whose stored id matches and refreshes its persisted transcript', async () => {
     // Correctly-wired mapping: 'rt-A' <-> 'stored-A'. The fast-path should trust
     // it and never reach session.resume. session.activate refreshes the live

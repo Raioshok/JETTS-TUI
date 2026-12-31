@@ -12,6 +12,7 @@ import {
   chatMessageArraysEquivalent,
   chatMessagesEquivalent,
   chatPartsEquivalent,
+  holdsLiveTurn,
   isSessionGoneError,
   preserveLocalPendingTurnMessages,
   reconcileResumeMessages,
@@ -24,6 +25,39 @@ const msg = (id: string, role: ChatMessage['role'], text: string, extra: Partial
   ({ id, role, parts: [{ type: 'text', text }], ...extra }) as ChatMessage
 
 const session = (over: Partial<SessionInfo>): SessionInfo => over as SessionInfo
+
+describe('returning to a chat', () => {
+  const live = [
+    msg('u', 'user', 'go'),
+    msg('assistant-stream-1-1', 'assistant', 'Using a tool.', { interim: true, pending: false }),
+    msg('assistant-stream-1-2', 'assistant', 'All done', { pending: true })
+  ]
+
+  it('trusts the local running turn only when it covers the gateway snapshot', () => {
+    const inflight = { assistant: 'Using a tool. All', streaming: true, user: 'go' }
+
+    expect(holdsLiveTurn(live, { inflight })).toBe(true)
+    expect(holdsLiveTurn(live, { inflight: { ...inflight, assistant: 'Using a tool. All done and more' } })).toBe(false)
+    expect(holdsLiveTurn(live, { inflight: { ...inflight, user: 'another prompt' } })).toBe(false)
+  })
+
+  it('does not add local rows of a finished tool turn below its stored reply', () => {
+    const stored = [msg('s-u', 'user', 'go'), msg('s-a', 'assistant', 'Using a tool. All done')]
+    const settled = live.map(message => ({ ...message, pending: false }))
+
+    expect(preserveLocalPendingTurnMessages(stored, settled)).toEqual(stored)
+  })
+
+  it('does not add a tool line to a stored row that has its own', () => {
+    const call = (toolCallId: string, result?: unknown) =>
+      ({ args: {}, argsText: '', result, toolCallId, toolName: 'terminal', type: 'tool-call' }) as never
+
+    const row = (id: string, part: never): ChatMessage => ({ id, parts: [{ text: 'x', type: 'text' }, part], role: 'assistant' })
+    const stored = row('s-a', call('call_1', { status: 'blocked' }))
+
+    expect(reconcileResumeMessages([stored], [row('l-a', call('live-1'))])).toEqual([stored])
+  })
+})
 
 describe('applyRuntimeInfo approval mode', () => {
   beforeEach(() => {

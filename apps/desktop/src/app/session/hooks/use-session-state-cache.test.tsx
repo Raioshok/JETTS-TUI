@@ -32,6 +32,7 @@ interface HarnessProps {
   activeSessionId: string | null
   onReady: (cache: Cache) => void
   selectedStoredSessionId: string | null
+  viewBusy?: boolean
 }
 
 describe('useSessionStateCache — stored-id rotation provenance', () => {
@@ -82,8 +83,8 @@ describe('useSessionStateCache — stored-id rotation provenance', () => {
   })
 })
 
-function Harness({ activeSessionId, onReady, selectedStoredSessionId }: HarnessProps) {
-  const busyRef: MutableRefObject<boolean> = { current: false }
+function Harness({ activeSessionId, onReady, selectedStoredSessionId, viewBusy = false }: HarnessProps) {
+  const busyRef: MutableRefObject<boolean> = { current: viewBusy }
 
   const cache = useSessionStateCache({
     activeSessionId,
@@ -91,7 +92,7 @@ function Harness({ activeSessionId, onReady, selectedStoredSessionId }: HarnessP
     selectedStoredSessionId,
     setAwaitingResponse: () => undefined,
     setBusy: () => undefined,
-    setMessages: () => undefined
+    setMessages: messages => $messages.set(messages)
   })
 
   onReady(cache)
@@ -525,6 +526,29 @@ describe('useSessionStateCache — turn start paints without waiting for a frame
       cache.updateSessionState('fg-runtime', state => ({ ...state, turnStartedAt: 2_000 }))
     })
     expect($turnStartedAt.get()).toBe(1_000)
+  })
+})
+
+describe('switching to a chat that is still replying', () => {
+  afterEach(() => {
+    cleanup()
+    $messages.set([])
+  })
+
+  it('paints it at once, without waiting for a frame', () => {
+    const reply = (id: string): ChatMessage => ({ id, parts: [{ text: id, type: 'text' }], role: 'assistant' })
+    let cache!: Cache
+    render(<Harness activeSessionId="rt-a" onReady={c => (cache = c)} selectedStoredSessionId="a" viewBusy />)
+
+    act(() => {
+      cache.updateSessionState('rt-b', state => ({ ...state, busy: true, messages: [reply('from-b')] }), 'b')
+      cache.updateSessionState('rt-a', state => ({ ...state, busy: true, messages: [reply('from-a')] }), 'a')
+      cache.resetViewSync()
+      cache.activeSessionIdRef.current = 'rt-b'
+      cache.syncSessionStateToView('rt-b', cache.sessionStateByRuntimeIdRef.current.get('rt-b')!)
+    })
+
+    expect($messages.get().map(message => message.id)).toEqual(['from-b'])
   })
 })
 

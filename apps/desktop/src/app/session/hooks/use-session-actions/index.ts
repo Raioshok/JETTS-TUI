@@ -82,7 +82,9 @@ import {
   applyStoredSessionPreviewRuntimeInfo,
   type BranchMessage,
   chatMessageArraysEquivalent,
+  holdsLiveTurn,
   isSessionGoneError,
+  liveProjectionRowId,
   patchSessionWorkspace,
   preserveLocalPendingTurnMessages,
   reconcileResumeMessages,
@@ -100,6 +102,7 @@ interface SessionActionsOptions {
   busyRef: MutableRefObject<boolean>
   creatingSessionRef: MutableRefObject<boolean>
   ensureSessionState: (sessionId: string, storedSessionId?: string | null) => ClientSessionState
+  flushStreamDeltas?: (sessionId: string) => void
   getRouteToken: () => string
   getRoutedStoredSessionId: () => null | string
   navigate: NavigateFunction
@@ -206,6 +209,7 @@ export function useSessionActions({
   busyRef,
   creatingSessionRef,
   ensureSessionState,
+  flushStreamDeltas,
   getRouteToken,
   getRoutedStoredSessionId,
   navigate,
@@ -617,13 +621,22 @@ export function useSessionActions({
         return { runtimeId, state }
       }
 
-      if (!takeWarmCache()) {
+      const warmAtClick = takeWarmCache()
+
+      if (!warmAtClick || warmAtClick.state.released) {
         setActiveSessionId(null)
         activeSessionIdRef.current = null
 
         if (!resumedSameSelectedSession) {
           setMessages([])
         }
+      } else if (!resumedSameSelectedSession) {
+        // The awaits below can take seconds (another profile's backend starting).
+        // Leaving the previous chat bound until then shows, and streams, its
+        // messages under this one.
+        setActiveSessionId(warmAtClick.runtimeId)
+        activeSessionIdRef.current = warmAtClick.runtimeId
+        syncSessionStateToView(warmAtClick.runtimeId, warmAtClick.state)
       }
 
       // Swap the single live gateway to this session's profile before any
@@ -739,12 +752,21 @@ export function useSessionActions({
             } else {
               const runtimeInfo = applyRuntimeInfo(activated.info)
 
-              let activatedMessages =
-                activated.messages.length || activated.inflight || activated.queued
-                  ? reconcileAuthoritativeMessages(activated.messages, cachedViewState.messages, activated)
-                  : cachedViewState.messages
-
               const running = Boolean(activated.running ?? cachedViewState.busy)
+
+              // Text still queued is already inside the snapshot; apply it first
+              // or it is added a second time on top.
+              flushStreamDeltas?.(cachedRuntimeId)
+
+              const liveMessages =
+                sessionStateByRuntimeIdRef.current.get(cachedRuntimeId)?.messages ?? cachedViewState.messages
+
+              let activatedMessages =
+                running && holdsLiveTurn(liveMessages, activated)
+                  ? liveMessages
+                  : activated.messages.length || activated.inflight || activated.queued
+                    ? reconcileAuthoritativeMessages(activated.messages, liveMessages, activated)
+                    : liveMessages
 
               // While idle, the persisted REST transcript is the display
               // authority: session.activate returns the runtime's compressed
@@ -776,6 +798,7 @@ export function useSessionActions({
                   ...state,
                   ...(runtimeInfo ?? {}),
                   messages: activatedMessages,
+                  streamId: running ? (liveProjectionRowId(activatedMessages, cachedRuntimeId) ?? state.streamId) : null,
                   busy: running,
                   awaitingResponse: running
                 }),
@@ -992,6 +1015,7 @@ export function useSessionActions({
             messages: messagesForView,
             busy: resumedRunning,
             awaitingResponse: resumedRunning && !recoveredInFlightTail,
+            streamId: resumedRunning ? liveProjectionRowId(messagesForView, resumed.session_id) : null,
             ...(inFlightRecovery.applied
               ? {
                   sawAssistantPayload: true,
@@ -1107,6 +1131,7 @@ export function useSessionActions({
       activeSessionIdRef,
       busyRef,
       copy,
+      flushStreamDeltas,
       requestGateway,
       resetViewSync,
       runtimeIdByStoredSessionIdRef,

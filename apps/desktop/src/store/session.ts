@@ -210,6 +210,20 @@ export function resolveComposerSessionKey(
   return row ? sessionPinId(row) : selectedSessionId
 }
 
+/**
+ * Whether `composerKey` is the durable key of a chat filed under another (tip)
+ * id, so its draft and queue belong there. Mid-switch the route's key is already
+ * the next chat's while the selection is still the last one: not a match.
+ */
+export const isDurableKeyOf = (
+  selectedSessionId: string | null | undefined,
+  composerKey: string | null,
+  sessions: readonly Pick<SessionInfo, '_lineage_root_id' | 'id'>[]
+): boolean =>
+  Boolean(composerKey) &&
+  selectedSessionId !== composerKey &&
+  resolveComposerSessionKey(selectedSessionId, sessions) === composerKey
+
 /** Merge a fresh server session page into the in-memory list, keeping any
  *  row the server omitted that we still want visible — both still-"working"
  *  sessions and pinned sessions.

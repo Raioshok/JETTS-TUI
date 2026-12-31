@@ -295,7 +295,10 @@ export function useSessionStateCache({
       // until the next frame Electron chose to run — over a second when the
       // window isn't focused.
       const startsTurn = state.busy && !busyRef.current
-      const isCriticalTransition = !state.busy || state.needsInput || startsTurn
+      // A thread switch too: until it is painted, the previous chat's messages
+      // stay on screen under the new chat.
+      const switchesThread = viewSessionIdRef.current !== sessionId
+      const isCriticalTransition = !state.busy || state.needsInput || startsTurn || switchesThread
 
       if (isCriticalTransition) {
         if (viewSyncRafRef.current !== null && typeof window !== 'undefined') {

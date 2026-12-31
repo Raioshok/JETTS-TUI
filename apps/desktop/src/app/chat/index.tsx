@@ -38,6 +38,7 @@ import {
   $introSeed,
   $resumeExhaustedSessionId,
   $sessions,
+  isDurableKeyOf,
   resolveComposerSessionKey,
   sessionMatchesStoredId,
   sessionPinId
@@ -322,13 +323,13 @@ export function ChatView({
   // When the tip row arrives after compression, migrate any tip-keyed stash onto
   // the durable lineage key before the composer remounts onto that key.
   useEffect(() => {
-    if (!selectedSessionId || !queueSessionKey || selectedSessionId === queueSessionKey) {
+    if (!isDurableKeyOf(selectedSessionId, queueSessionKey, sessions)) {
       return
     }
 
     migrateSessionDraft(selectedSessionId, queueSessionKey)
     migrateQueuedPrompts(selectedSessionId, queueSessionKey)
-  }, [queueSessionKey, selectedSessionId])
+  }, [queueSessionKey, selectedSessionId, sessions])
 
   // Transcript-side stops (the streaming message's hover Stop, the runtime's
   // cancel) are explicit halts, same as the composer's Stop button: park any

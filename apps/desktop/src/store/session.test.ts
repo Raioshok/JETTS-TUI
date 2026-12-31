@@ -12,6 +12,7 @@ import {
   $unreadFinishedSessionIds,
   applyConfiguredDefaultProjectDir,
   getRememberedSessionId,
+  isDurableKeyOf,
   mergeSessionPage,
   rememberedSessionProfile,
   resolveComposerSessionKey,
@@ -86,6 +87,18 @@ describe('sessionPinId', () => {
     // After auto-compression the entry surfaces under a fresh tip id but keeps
     // the original root — pinning on the root keeps the pin stable.
     expect(sessionPinId(session({ id: 'tip', _lineage_root_id: 'root' }))).toBe('root')
+  })
+})
+
+describe('isDurableKeyOf', () => {
+  const sessions = [session({ id: 'chat-a' }), session({ _lineage_root_id: 'root-b', id: 'tip-b' })]
+
+  it('accepts only the chat’s own lineage key, never another chat’s', () => {
+    expect(isDurableKeyOf('tip-b', 'root-b', sessions)).toBe(true)
+    // Mid-switch: route on B, selection still on A.
+    expect(isDurableKeyOf('chat-a', 'root-b', sessions)).toBe(false)
+    expect(isDurableKeyOf('chat-a', 'chat-a', sessions)).toBe(false)
+    expect(isDurableKeyOf(null, null, sessions)).toBe(false)
   })
 })
 

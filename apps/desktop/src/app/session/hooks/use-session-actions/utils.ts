@@ -60,8 +60,9 @@ function withAppendedText(message: ChatMessage, suffix: string): ChatMessage {
  * Preserved only when the rows are the SAME turn: identical text, or the
  * authoritative text extending the cached one (another delta landed). Anything
  * else may be a different turn at the same role ordinal — compression rewrites
- * history — and must not inherit foreign parts. Tool calls dedupe on
- * `toolCallId` so a row that already carries them is left alone.
+ * history — and must not inherit foreign parts. A row that already carries tool
+ * calls is a stored one and complete: live ids can differ from stored ids, so
+ * adding to it would show a rejected command a second time, as "Ran".
  */
 function preserveStructuralParts(message: ChatMessage, previous: ChatMessage): ChatMessage {
   const carried = previous.parts.filter(part => part.type === 'reasoning' || part.type === 'tool-call')
@@ -72,13 +73,8 @@ function preserveStructuralParts(message: ChatMessage, previous: ChatMessage): C
 
   const hasReasoning = message.parts.some(part => part.type === 'reasoning')
 
-  const presentToolCallIds = new Set(
-    message.parts.flatMap(part => (part.type === 'tool-call' ? [part.toolCallId] : []))
-  )
-
-  const missing = carried.filter(part =>
-    part.type === 'reasoning' ? !hasReasoning : !presentToolCallIds.has(part.toolCallId)
-  )
+  const hasToolCalls = message.parts.some(part => part.type === 'tool-call')
+  const missing = carried.filter(part => (part.type === 'reasoning' ? !hasReasoning : !hasToolCalls))
 
   return missing.length ? { ...message, parts: [...missing, ...message.parts] } : message
 }
@@ -347,7 +343,24 @@ export function preserveLocalPendingTurnMessages(
     }
   }
 
-  const latestAuthoritativeUser = [...nextMessages].reverse().find(message => message.role === 'user')
+  const latestAuthoritativeUserIndex = nextMessages.findLastIndex(message => message.role === 'user')
+  const latestAuthoritativeUser = nextMessages[latestAuthoritativeUserIndex]
+  const latestPreviousUser = previousMessages.findLast(message => message.role === 'user')
+
+  // One reply can be several local rows but a single stored one (tool turns), so
+  // ordinals drift. When the server already carries this turn's reply, the local
+  // rows are copies of it.
+  const replies =
+    latestAuthoritativeUser &&
+    latestPreviousUser &&
+    textWithoutImageRefs(chatMessageText(latestAuthoritativeUser)) ===
+      textWithoutImageRefs(chatMessageText(latestPreviousUser))
+      ? nextMessages.slice(latestAuthoritativeUserIndex + 1).filter(message => message.role === 'assistant')
+      : []
+
+  const hasReply = replies.length > 0
+  const hasLiveReply = replies.some(message => message.pending)
+
   const preserved: ChatMessage[] = []
 
   for (const message of previousMessages) {
@@ -364,6 +377,10 @@ export function preserveLocalPendingTurnMessages(
       message.role === 'assistant' && (message.pending === true || message.id.startsWith('assistant-stream-'))
 
     if ((!isOptimisticUser && !isPendingAssistant) || nextIds.has(message.id)) {
+      continue
+    }
+
+    if (isPendingAssistant && (message.pending ? hasLiveReply : hasReply)) {
       continue
     }
 
@@ -504,6 +521,35 @@ export function appendLiveSessionProjection(
   }
 
   return projected.length ? [...messages, ...projected] : messages
+}
+
+/** The projected row live text must keep growing; any other id forks the reply. */
+export const liveProjectionRowId = (messages: ChatMessage[], sessionId: string): string | null =>
+  messages.find(message => message.id === `assistant-stream-${sessionId}` && message.pending)?.id ?? null
+
+/**
+ * Whether the local copy of a running turn already holds everything the
+ * gateway's text-only snapshot of it does. A background chat keeps receiving
+ * its events, so its own rows (tool calls, reasoning, sealed interim text) beat
+ * rows rebuilt from that snapshot. False after a missed stretch (reconnect).
+ */
+export function holdsLiveTurn(
+  messages: ChatMessage[],
+  { inflight, queued }: Pick<SessionResumeResponse, 'inflight' | 'queued'>
+): boolean {
+  const userIndex = messages.findLastIndex(message => message.role === 'user')
+
+  if (!inflight || inflight.error || inflight.corrections?.length || queued || userIndex < 0) {
+    return false
+  }
+
+  const compact = (text: string) => textWithoutImageRefs(text).replace(/\s+/g, '')
+  const localReply = messages.slice(userIndex + 1).map(chatMessageText).join('')
+
+  return (
+    compact(chatMessageText(messages[userIndex])) === compact(inflight.user ?? '') &&
+    compact(localReply).startsWith(compact(inflight.assistant ?? ''))
+  )
 }
 
 export interface BranchMessage {
