@@ -24,13 +24,13 @@ test('gateway_auth_failed error is summarized as gateway auth, not provider key'
   expect(lastMessage()).not.toMatch(/OpenAI/i)
 })
 
-test('provider invalid_api_key error still maps to the OpenAI summary', () => {
+test('provider invalid_api_key error maps to a summary that names no vendor', () => {
   notifyError(
     new Error('401 {"error": {"message": "Incorrect API key provided", "code": "invalid_api_key"}}'),
     'Request failed'
   )
 
-  expect(lastMessage()).toMatch(/OpenAI rejected the API key/i)
+  expect(lastMessage()).toMatch(/provider rejected the API key/i)
 })
 
 test('a chat switch clears chat notifications but keeps app-level confirmations', () => {

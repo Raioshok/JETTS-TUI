@@ -137,8 +137,8 @@ export const zhHant = defineLocale({
       gatewayAuthFailed: '閘道認證失敗 — 請檢查你的 API_SERVER_KEY。',
       methodNotAllowed: '桌面後端拒絕了該請求 (405 Method Not Allowed)。請嘗試重新啟動 JettsTUI Desktop。',
       microphonePermission: '麥克風權限已被拒絕。',
-      openaiRejectedApiKey: 'OpenAI 拒絕了該 API 金鑰。',
-      openaiRejectedApiKeyWithStatus: status => `OpenAI 拒絕了該 API 金鑰 (${status} invalid_api_key)。`,
+      openaiRejectedApiKey: '提供者拒絕了該 API 金鑰。',
+      openaiRejectedApiKeyWithStatus: status => `提供者拒絕了該 API 金鑰 (${status} invalid_api_key)。`,
       openaiTtsNeedsKey: 'OpenAI TTS 需要 VOICE_TOOLS_OPENAI_KEY 或 OPENAI_API_KEY。'
     },
     voice: {

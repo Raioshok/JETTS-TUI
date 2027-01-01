@@ -124,8 +124,8 @@ export const ar = defineLocale({
       elevenLabsRejectedKey: 'رفض ElevenLabs مفتاح API (401).',
       methodNotAllowed: 'رفضت خلفية سطح المكتب هذا الطلب (405 Method Not Allowed). جرب إعادة تشغيل JettsTUI Desktop.',
       microphonePermission: 'تم رفض إذن الميكروفون.',
-      openaiRejectedApiKey: 'رفض OpenAI مفتاح API.',
-      openaiRejectedApiKeyWithStatus: status => `رفض OpenAI مفتاح API (${status} invalid_api_key).`,
+      openaiRejectedApiKey: 'رفض المزوّد مفتاح API.',
+      openaiRejectedApiKeyWithStatus: status => `رفض المزوّد مفتاح API (${status} invalid_api_key).`,
       openaiTtsNeedsKey: 'يتطلب OpenAI TTS المفتاح VOICE_TOOLS_OPENAI_KEY أو OPENAI_API_KEY.'
     },
     voice: {

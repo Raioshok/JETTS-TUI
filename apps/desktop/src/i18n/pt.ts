@@ -143,8 +143,8 @@ export const pt = defineLocale({
       methodNotAllowed:
         'O backend do desktop rejeitou essa solicitação (405 Method Not Allowed). Tente reiniciar o JettsTUI Desktop.',
       microphonePermission: 'A permissão do microfone foi negada.',
-      openaiRejectedApiKey: 'A OpenAI rejeitou a chave de API.',
-      openaiRejectedApiKeyWithStatus: status => `A OpenAI rejeitou a chave de API (${status} invalid_api_key).`,
+      openaiRejectedApiKey: 'O provedor rejeitou a chave de API.',
+      openaiRejectedApiKeyWithStatus: status => `O provedor rejeitou a chave de API (${status} invalid_api_key).`,
       openaiTtsNeedsKey: 'O TTS da OpenAI precisa de VOICE_TOOLS_OPENAI_KEY ou OPENAI_API_KEY.'
     },
     voice: {

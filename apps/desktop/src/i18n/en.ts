@@ -141,8 +141,8 @@ export const en: Translations = {
       methodNotAllowed:
         'The desktop backend rejected that request (405 Method Not Allowed). Try restarting JettsTUI Desktop.',
       microphonePermission: 'Microphone permission was denied.',
-      openaiRejectedApiKey: 'OpenAI rejected the API key.',
-      openaiRejectedApiKeyWithStatus: status => `OpenAI rejected the API key (${status} invalid_api_key).`,
+      openaiRejectedApiKey: 'The provider rejected the API key.',
+      openaiRejectedApiKeyWithStatus: status => `The provider rejected the API key (${status} invalid_api_key).`,
       openaiTtsNeedsKey: 'OpenAI TTS needs VOICE_TOOLS_OPENAI_KEY or OPENAI_API_KEY.'
     },
     voice: {

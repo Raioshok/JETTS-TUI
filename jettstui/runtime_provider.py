@@ -794,7 +794,31 @@ def has_named_custom_provider(requested_provider: str) -> bool:
         return False
 
 
-def find_custom_provider_identity(base_url: str) -> Optional[str]:
+def _entry_serves_model(entry: Dict[str, Any], model: Optional[str]) -> bool:
+    """True when a provider entry names ``model`` as its default or in its catalog."""
+    target = str(model or "").strip().lower()
+    if not target:
+        return False
+    for key in ("model", "default_model"):
+        value = entry.get(key)
+        if isinstance(value, str) and value.strip().lower() == target:
+            return True
+    models = entry.get("models")
+    if isinstance(models, dict):
+        return any(str(mid).strip().lower() == target for mid in models)
+    if isinstance(models, list):
+        for item in models:
+            mid = (item.get("id") or item.get("name")) if isinstance(item, dict) else item
+            if isinstance(mid, str) and mid.strip().lower() == target:
+                return True
+    return False
+
+
+def find_custom_provider_identity(
+    base_url: str,
+    model: Optional[str] = None,
+    config_provider: Optional[str] = None,
+) -> Optional[str]:
     """Map an endpoint URL back to its canonical ``custom:<name>`` menu key.
 
     Returns the ``custom:<normalized-name>`` slug of the first ``providers:``
@@ -809,6 +833,9 @@ def find_custom_provider_identity(base_url: str) -> Optional[str]:
     (and with it key_env/api_key/api_mode resolution via
     :func:`_get_named_custom_provider`) instead of failing with
     ``auth_unavailable`` or silently rebuilding with placeholder credentials.
+
+    Several entries can share one URL with different keys. ``model``, then
+    ``config_provider``, pick between them; otherwise the first entry wins.
     """
     target = _normalize_base_url_for_match(base_url)
     if not target:
@@ -818,6 +845,7 @@ def find_custom_provider_identity(base_url: str) -> Optional[str]:
     except Exception:
         return None
 
+    matches: list[tuple[str, Dict[str, Any]]] = []
     providers = config.get("providers")
     if isinstance(providers, dict):
         for ep_name, entry in providers.items():
@@ -827,22 +855,32 @@ def find_custom_provider_identity(base_url: str) -> Optional[str]:
                 entry.get("api") or entry.get("url") or entry.get("base_url") or ""
             )
             if _normalize_base_url_for_match(entry_url) == target:
-                return f"custom:{_normalize_custom_provider_name(str(ep_name))}"
+                matches.append(
+                    (f"custom:{_normalize_custom_provider_name(str(ep_name))}", entry)
+                )
 
-    try:
-        custom_providers = get_compatible_custom_providers(config)
-    except Exception:
-        custom_providers = None
-    for entry in custom_providers or []:
-        if not isinstance(entry, dict):
-            continue
-        name = entry.get("name")
-        if not isinstance(name, str) or not name.strip():
-            continue
-        if _normalize_base_url_for_match(entry.get("base_url")) == target:
-            return f"custom:{_normalize_custom_provider_name(name)}"
+    if not matches:
+        try:
+            custom_providers = get_compatible_custom_providers(config)
+        except Exception:
+            custom_providers = None
+        for entry in custom_providers or []:
+            if not isinstance(entry, dict):
+                continue
+            name = entry.get("name")
+            if not isinstance(name, str) or not name.strip():
+                continue
+            if _normalize_base_url_for_match(entry.get("base_url")) == target:
+                matches.append((f"custom:{_normalize_custom_provider_name(name)}", entry))
 
-    return None
+    if not matches:
+        return None
+    matches = [m for m in matches if _entry_serves_model(m[1], model)] or matches
+    configured = _normalize_custom_provider_name(config_provider or "")
+    return next(
+        (slug for slug, _ in matches if configured in {slug, slug.removeprefix("custom:")}),
+        matches[0][0],
+    )
 
 
 def find_custom_provider_identity_by_model(model: str) -> Optional[str]:
@@ -868,32 +906,12 @@ def find_custom_provider_identity_by_model(model: str) -> Optional[str]:
     except Exception:
         return None
 
-    def _entry_serves_model(entry: Dict[str, Any]) -> bool:
-        for key in ("model", "default_model"):
-            value = entry.get(key)
-            if isinstance(value, str) and value.strip().lower() == target:
-                return True
-        models = entry.get("models")
-        if isinstance(models, dict):
-            return any(
-                str(mid).strip().lower() == target for mid in models.keys()
-            )
-        if isinstance(models, list):
-            for item in models:
-                if isinstance(item, str) and item.strip().lower() == target:
-                    return True
-                if isinstance(item, dict):
-                    mid = item.get("id") or item.get("name")
-                    if isinstance(mid, str) and mid.strip().lower() == target:
-                        return True
-        return False
-
     providers = config.get("providers")
     if isinstance(providers, dict):
         for ep_name, entry in providers.items():
             if not isinstance(entry, dict):
                 continue
-            if _entry_serves_model(entry):
+            if _entry_serves_model(entry, target):
                 return f"custom:{_normalize_custom_provider_name(str(ep_name))}"
 
     try:
@@ -906,7 +924,7 @@ def find_custom_provider_identity_by_model(model: str) -> Optional[str]:
         name = entry.get("name")
         if not isinstance(name, str) or not name.strip():
             continue
-        if _entry_serves_model(entry):
+        if _entry_serves_model(entry, target):
             return f"custom:{_normalize_custom_provider_name(name)}"
 
     return None
@@ -951,9 +969,18 @@ def canonical_custom_identity(
     ``None`` (caller keeps whatever it had — bare ``"custom"`` only as a last
     resort, e.g. a genuine ad-hoc endpoint with no config entry).
     """
+    candidate = str(config_provider or "").strip()
+    if not candidate:
+        try:
+            candidate = str(_get_model_config().get("provider") or "").strip()
+        except Exception:
+            candidate = ""
+    if not candidate:
+        candidate = os.environ.get("JETTSTUI_INFERENCE_PROVIDER", "").strip()
+
     # 1. Reverse-lookup by endpoint URL.
     if base_url:
-        identity = find_custom_provider_identity(base_url)
+        identity = find_custom_provider_identity(base_url, model, candidate)
         if identity:
             return identity
 
@@ -964,15 +991,6 @@ def canonical_custom_identity(
             return identity
 
     # 3. Fall back to the configured provider when it names a real entry.
-    candidate = str(config_provider or "").strip()
-    if not candidate:
-        try:
-            candidate = str(_get_model_config().get("provider") or "").strip()
-        except Exception:
-            candidate = ""
-    if not candidate:
-        candidate = os.environ.get("JETTSTUI_INFERENCE_PROVIDER", "").strip()
-
     candidate_norm = _normalize_custom_provider_name(candidate)
     # A bare/non-routable candidate cannot heal a bare custom override.
     if not candidate_norm or candidate_norm in {"custom", "auto", "openrouter"}:

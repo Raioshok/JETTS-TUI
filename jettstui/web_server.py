@@ -7541,6 +7541,57 @@ def _custom_endpoint_id(raw: str, fallback: str = "custom") -> str:
     return slug or fallback
 
 
+def _shadows_builtin_provider(endpoint_id: str) -> bool:
+    """True when the bare id would route to a built-in provider and its key."""
+    from jettstui.auth import AuthError, resolve_provider
+
+    try:
+        return endpoint_id != "custom" and resolve_provider(endpoint_id) == endpoint_id
+    except AuthError:
+        return False
+
+
+def _custom_endpoint_provider_ref(endpoint_id: str) -> str:
+    """``model.provider`` value that reaches this endpoint, not a built-in namesake."""
+    return f"custom:{endpoint_id}" if _shadows_builtin_provider(endpoint_id) else endpoint_id
+
+
+def _saved_endpoint_runtime(endpoint_id: str, base_url: str) -> Dict[str, Any]:
+    """Key, headers and protocol chat would use for a saved endpoint.
+
+    Empty when nothing is saved or ``base_url`` is on another origin: a saved
+    secret must never be sent to a host it was not saved for.
+    """
+    from jettstui.runtime_provider import resolve_runtime_provider
+
+    if not endpoint_id.strip():
+        return {}
+    slug = _custom_endpoint_id(endpoint_id)
+    try:
+        saved = slug in (load_config().get("providers") or {})
+        runtime = dict(resolve_runtime_provider(requested=f"custom:{slug}" if saved else "custom"))
+    except Exception:
+        return {}
+    ours, theirs = (urllib.parse.urlparse(str(u or "")) for u in (base_url, runtime.get("base_url")))
+    if (ours.scheme, ours.netloc.lower()) != (theirs.scheme, theirs.netloc.lower()):
+        return {}
+    if runtime.get("api_key") == "no-key-required":
+        runtime["api_key"] = ""
+    return runtime
+
+
+def _provider_error_detail(resp: "Any", api_key: str) -> str:
+    """The endpoint's own error text, short and without the key it may echo."""
+    try:
+        error = resp.json().get("error")
+        text = error.get("message") if isinstance(error, dict) else error
+    except Exception:
+        return ""
+    if not isinstance(text, str):
+        return ""
+    return (text.replace(api_key, "[key]") if api_key else text).strip()[:200]
+
+
 def _models_from_custom_endpoint_entry(entry: Dict[str, Any]) -> List[str]:
     models: List[str] = []
     raw_models = entry.get("models")
@@ -7618,7 +7669,7 @@ def _custom_endpoint_response(cfg: Dict[str, Any]) -> Dict[str, Any]:
                 "discover_models": bool(raw_entry.get("discover_models", True)),
                 "has_api_key": has_api_key,
                 "api_key_preview": api_key_preview,
-                "is_current": endpoint_id == current_provider,
+                "is_current": current_provider == _custom_endpoint_provider_ref(endpoint_id),
                 "source": "providers",
             })
 
@@ -7664,7 +7715,9 @@ def _detach_main_model_from_provider(cfg: Dict[str, Any], provider_key: str) -> 
     model_cfg = cfg.get("model")
     if not isinstance(model_cfg, dict):
         return
-    if str(model_cfg.get("provider") or "").strip().lower() != provider_key:
+    if str(model_cfg.get("provider") or "").strip().lower() not in {
+        provider_key, f"custom:{provider_key}"
+    }:
         return
     for field in ("provider", "base_url", "api_key", "key_env"):
         model_cfg.pop(field, None)
@@ -7690,6 +7743,10 @@ def _write_custom_endpoint(cfg: Dict[str, Any], body: CustomEndpointUpdate) -> T
     providers = cfg.get("providers")
     if not isinstance(providers, dict):
         providers = {}
+    if endpoint_id not in providers and _shadows_builtin_provider(endpoint_id):
+        # A namesake of a built-in provider would be resolved with that
+        # provider's key and address by the model picker and saved chats.
+        endpoint_id = f"{endpoint_id}-custom"
     existing = providers.get(endpoint_id)
     if not isinstance(existing, dict):
         existing = {}
@@ -7755,7 +7812,7 @@ def _write_custom_endpoint(cfg: Dict[str, Any], body: CustomEndpointUpdate) -> T
 
     if body.make_default:
         cfg["model"] = _apply_main_model_assignment(
-            cfg.get("model", {}), endpoint_id, model, base_url
+            cfg.get("model", {}), _custom_endpoint_provider_ref(endpoint_id), model, base_url
         )
         if entry.get("key_env") and isinstance(cfg["model"], dict):
             cfg["model"]["key_env"] = entry["key_env"]
@@ -7809,7 +7866,8 @@ def activate_custom_endpoint(endpoint_id: str):
         if not model or not base_url:
             raise HTTPException(status_code=400, detail="custom endpoint is incomplete")
 
-        model_cfg = _apply_main_model_assignment(cfg.get("model", {}), provider_key, model, base_url)
+        provider_ref = _custom_endpoint_provider_ref(provider_key)
+        model_cfg = _apply_main_model_assignment(cfg.get("model", {}), provider_ref, model, base_url)
         if entry.get("key_env"):
             model_cfg["key_env"] = entry["key_env"]
             model_cfg.pop("api_key", None)
@@ -7817,7 +7875,7 @@ def activate_custom_endpoint(endpoint_id: str):
             model_cfg["api_key"] = entry["api_key"]
         cfg["model"] = model_cfg
         save_config(cfg)
-        return {"ok": True, "provider": provider_key, "model": model}
+        return {"ok": True, "provider": provider_ref, "model": model}
     except HTTPException:
         raise
     except Exception:
@@ -7853,28 +7911,58 @@ def delete_custom_endpoint(endpoint_id: str):
 async def validate_custom_endpoint(body: CustomEndpointUpdate):
     """Probe a custom endpoint by calling its OpenAI-compatible /models URL."""
     import httpx
+    from jettstui.models import _JETTSTUI_USER_AGENT
+    from jettstui.runtime_provider import _detect_api_mode_for_url
 
     base_url = (body.base_url or "").strip().rstrip("/")
     if not base_url:
         return {"ok": False, "reachable": True, "message": "Enter an endpoint URL first.", "models": []}
 
-    url = base_url + "/models"
-    headers = {"Accept": "application/json"}
-    if body.api_key and body.api_key.strip():
-        headers["Authorization"] = f"Bearer {body.api_key.strip()}"
+    # The panel never gets a saved key back, so a blank field means "the saved one".
+    saved = _saved_endpoint_runtime(body.id, base_url)
+    api_key = (body.api_key or "").strip() or saved.get("api_key", "")
+    anthropic = (saved.get("api_mode") or _detect_api_mode_for_url(base_url)) == "anthropic_messages"
 
+    # A bare python-httpx User-Agent gets a 403 from common firewalls.
+    headers = {"Accept": "application/json", "User-Agent": _JETTSTUI_USER_AGENT}
+    if api_key and anthropic:
+        headers.update({"x-api-key": api_key, "anthropic-version": "2023-06-01"})
+    elif api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
+    headers.update(saved.get("extra_headers") or {})
+
+    def result(ok: bool, message: str = "", models: Optional[List[str]] = None, reachable: bool = True):
+        return {"ok": ok, "reachable": reachable, "message": message, "models": models or []}
+
+    url = base_url + "/models"
     try:
         with httpx.Client(timeout=httpx.Timeout(8.0)) as client:
             resp = client.get(url, headers=headers)
+            models = _parse_model_ids(resp)
+            if not models and not re.search(r"/v\d", urllib.parse.urlparse(base_url).path):
+                models = _parse_model_ids(client.get(f"{base_url}/v1/models", headers=headers))
+                if models and not anthropic:
+                    return result(False, f"The address is missing /v1. Change it to {base_url}/v1.")
     except Exception:
-        return {"ok": False, "reachable": False, "message": f"Could not reach {url}.", "models": []}
+        return result(False, f"Could not reach {url}.", reachable=False)
 
-    if resp.status_code in (401, 403):
-        return {"ok": False, "reachable": True, "message": "The endpoint rejected the API key.", "models": []}
-    if not resp.is_success:
-        return {"ok": False, "reachable": True, "message": f"Endpoint returned HTTP {resp.status_code}.", "models": []}
+    if models or resp.is_success:
+        return result(True, models=models)
 
-    return {"ok": True, "reachable": True, "message": "", "models": _parse_model_ids(resp)}
+    status = resp.status_code
+    if status in (401, 403) and not api_key:
+        return result(False, "This endpoint needs an API key. Enter it, then test again.")
+    if status == 401:
+        message = "The endpoint rejected the API key (HTTP 401)."
+    elif status == 403:
+        message = (
+            "The endpoint refused to list its models (HTTP 403). "
+            "The key may still work in chat."
+        )
+    else:
+        message = f"Endpoint returned HTTP {status}."
+    detail = _provider_error_detail(resp, api_key)
+    return result(False, f"{message} It said: {detail}" if detail else message)
 
 
 @app.post("/api/providers/validate")
